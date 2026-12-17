@@ -175,6 +175,11 @@ try {
   await btn('Radera En kopia')
   await by('Öppna En kopia').waitFor({ state: 'detached' })
   await btn('Öppna Min testlåt')
+  // The outgoing project already says "Sparat lokalt". Wait for the
+  // selected song itself before simulating a browser restart.
+  await page.locator('dialog').waitFor({ state: 'detached' })
+  await page.getByText(head.title, { exact: true }).waitFor()
+  await page.locator('.clip').first().waitFor()
   await page.getByText('Sparat lokalt').waitFor()
   await page.reload()
   await page.getByText('Redo offline').waitFor()

@@ -76,6 +76,9 @@ try {
   await noOverflow()
   await page.reload()
   await page.locator('html.still.moreContrast.largeRead.visual').waitFor()
+  // Reload starts a new service worker check. The pilot requires the
+  // current page to be ready, even if the previous page already was.
+  await page.getByText('Redo offline', { exact: true }).waitFor({ timeout: 60000 })
   await btn('Musikskola')
   await btn('Åk 1–3')
   await page.locator('.soundGuide').waitFor()

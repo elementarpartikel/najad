@@ -23,7 +23,8 @@ function description(before: Song, after: Song) {
 // controls and typing share a checkpoint, so dragging does not fill the history.
 export function useVersions(p: Song, id: string, failed: boolean, notify: (s: string) => void) {
   const previous = useRef({ p, id, time: 0 }),
-    restoring = useRef(false)
+    restoring = useRef(false),
+    warned = useRef('')
   useEffect(() => {
     const old = previous.current
     previous.current = { p, id, time: old.id === id ? old.time : 0 }
@@ -32,9 +33,19 @@ export function useVersions(p: Song, id: string, failed: boolean, notify: (s: st
     restoring.current = false
     if (!label && Date.now() - old.time < 60000) return
     previous.current.time = Date.now()
-    void remember(old.p, id, label || 'Automatisk version').catch(() =>
-      notify('Versionshistoriken kunde inte sparas. Kontrollera ledigt utrymme och hämta en projektfil.'),
-    )
+    void remember(old.p, id, label || 'Automatisk version')
+      .then(() => {
+        if (warned.current === id) warned.current = ''
+      })
+      .catch((error) => {
+        if (warned.current === id || previous.current.id !== id) return
+        warned.current = id
+        notify(
+          error instanceof RangeError
+            ? error.message
+            : 'Versionshistoriken kunde inte sparas. Kontrollera ledigt utrymme och hämta en projektfil.',
+        )
+      })
   }, [p, id, failed])
   return () => {
     restoring.current = true
@@ -64,8 +75,12 @@ export function Versions({
     warn('')
     try {
       await task()
-    } catch {
-      warn('Kunde inte hantera versionen. Kontrollera ledigt utrymme och om versionen finns kvar.')
+    } catch (e) {
+      warn(
+        e instanceof RangeError
+          ? e.message
+          : 'Kunde inte hantera versionen. Kontrollera ledigt utrymme och om versionen finns kvar.',
+      )
     } finally {
       wait(false)
     }

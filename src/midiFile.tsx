@@ -65,6 +65,7 @@ function convert(l: Lane, p: Song, at: number) {
           Math.max(0.01, to - pos),
           velocity,
         ])
+      if (l.drums) break
       pos = to
     }
   }
@@ -97,7 +98,7 @@ export function timelineNotes(t: Track, p: Song, drums = false) {
         const pos = base + struckAt(x, s),
           start = Math.max(0, pos),
           to = Math.min(4 * c.len, pos + len, base + period)
-        if (to <= start) continue
+        if (to <= start || (drums && pos < 0)) continue
         if (result.length >= 30000) throw Error('För många toner. Välj ett kortare spår.')
         result.push([
           4 * c.start + start,
@@ -146,7 +147,9 @@ function midi(p: Song, tracks: Track[]) {
               : sound.kind === 3
                 ? 80
                 : 0
-      const channel = drums ? 9 : index++ % 15
+      if (!drums && index >= 15)
+        throw Error('MIDI har plats för 15 melodispår och en trumkanal. Exportera färre spår åt gången.')
+      const channel = drums ? 9 : index++
       const ch = !drums && channel >= 9 ? channel + 1 : channel
       const events: MidiEvent[] = []
       for (const [x, n, len, v] of notes) {
@@ -157,7 +160,7 @@ function midi(p: Song, tracks: Track[]) {
             type: 'noteOn',
             channel: ch,
             noteNumber: n,
-            velocity: bound(Math.round((v ?? 0.9) * 100), 1, 127),
+            velocity: bound(Math.round((v ?? 1) * 127), 1, 127),
             deltaTime: start,
           },
           { type: 'noteOff', channel: ch, noteNumber: n, velocity: 0, deltaTime: stop },
@@ -265,7 +268,7 @@ export function MidiFiles({
         <>
           <p>
             Typ 1 · 480 PPQ. Toner, trummor, anslag, spårnamn, tempo och taktart. Ljudfiler och effekter ingår
-            inte.
+            inte. Högst 15 melodispår och en gemensam trumkanal.
           </p>
           <select aria-label="Exportera MIDI-spår" value={id} onChange={(e) => pick(e.target.value)}>
             <option value="">Alla notspår ({playable.length})</option>

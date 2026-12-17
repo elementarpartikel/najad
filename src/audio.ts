@@ -17,11 +17,18 @@ export function unlock() {
 }
 const decoder = new OfflineAudioContext(2, 1, 44100)
 // Keep previews of an entire library from occupying hundreds of MB of RAM.
-const buffers = new Map<string | Sound, AudioBuffer>()
+function pool(mib: number) {
+  return { buffers: new Map<string | Sound, AudioBuffer>(), bytes: 0, limit: mib * 1024 * 1024 }
+}
+const libraryPool = pool(32)
+const recordingPool = pool(
+  ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4) <= 2 ? 56 : 104,
+)
 const loading = new Map<string | Sound, Promise<AudioBuffer>>()
-let bytes = 0
 const byteSize = (b: AudioBuffer) => b.length * b.numberOfChannels * 4
 function cached(key: string | Sound, load: () => Promise<AudioBuffer>) {
+  const cache = typeof key === 'string' && key.startsWith('user:') ? recordingPool : libraryPool
+  const { buffers } = cache
   const hit = buffers.get(key)
   if (hit) {
     buffers.delete(key)
@@ -32,11 +39,12 @@ function cached(key: string | Sound, load: () => Promise<AudioBuffer>) {
   if (pending) return pending
   const request = load()
     .then((b) => {
-      bytes += byteSize(b)
+      if (byteSize(b) > cache.limit) return b
+      cache.bytes += byteSize(b)
       buffers.set(key, b)
-      while (bytes > 48 * 1024 * 1024 && buffers.size) {
+      while (cache.bytes > cache.limit && buffers.size) {
         const first = buffers.keys().next().value!
-        bytes -= byteSize(buffers.get(first)!)
+        cache.bytes -= byteSize(buffers.get(first)!)
         buffers.delete(first)
       }
       return b
@@ -55,7 +63,6 @@ function assetKey(blob: Blob) {
   }
   return id
 }
-// Decoded recordings share the bounded cache with the factory instruments.
 export function decode(blob: Blob) {
   return cached(assetKey(blob), async () => decoder.decodeAudioData(await blob.arrayBuffer()))
 }
@@ -457,6 +464,7 @@ let live: Mix | undefined,
   origin = 0,
   bpm = 100,
   serial = 0
+let clickBus: GainNode | undefined
 let metronome: ReturnType<typeof setInterval> | undefined
 let cycle: Cycle | undefined
 const rawBeat = () => Math.max(0, ((context.currentTime - origin) * bpm) / 60)
@@ -491,10 +499,13 @@ export function monitorMaster(settings: Song['mastering']) {
 }
 export function mixChange(p: Song) {
   live?.update(p)
+  if (clickBus) clickBus.gain.value = p.master * 0.6
 }
 export function halt() {
   serial++
   clearInterval(metronome)
+  clickBus?.disconnect()
+  clickBus = undefined
   for (const node of playing) node.stop()
   playing = []
   live?.channels.forEach((ch) => ch.fx.clear())
@@ -502,13 +513,24 @@ export function halt() {
   live?.master.disconnect()
   live = undefined
 }
-export async function play(p: Song, from: number, click: boolean, onStart?: () => void, region?: Cycle) {
+export async function play(
+  p: Song,
+  from: number,
+  click: boolean,
+  onStart?: (delay: number) => void,
+  region?: Cycle,
+) {
   halt()
   const token = serial,
     ac = unlock()
   const data = await prepare(p, region?.start ?? from, region?.end)
   if (token !== serial) return false
   live = mixer(ac, p)
+  if (click) {
+    clickBus = ac.createGain()
+    clickBus.gain.value = p.master * 0.6
+    clickBus.connect(ac.destination)
+  }
   bpm = p.bpm
   cycle = region
   const start = ac.currentTime + 0.035,
@@ -531,12 +553,15 @@ export async function play(p: Song, from: number, click: boolean, onStart?: () =
   let nextPass = region?.end ?? Infinity
   const tick = () => {
     if (!live || token !== serial) return
-    const until = (ac.currentTime + 0.4 - origin) / seconds
+    const until = (ac.currentTime + (document.hidden ? 1.25 : 0.4) - origin) / seconds
     if (region) {
       const size = region.end - region.start
-      if (nextPass < rawBeat() - size) nextPass += Math.floor((rawBeat() - nextPass) / size) * size
+      // Resume at the audible offset after a throttled timer, without replaying missed attacks.
+      const now = rawBeat()
+      if (nextPass < now) nextPass += Math.floor((now - nextPass) / size) * size
       while (nextPass < until) {
-        pass(nextPass, region.start)
+        const late = Math.max(0, now - nextPass)
+        pass(nextPass + late, region.start + late)
         nextPass += size
       }
     }
@@ -556,7 +581,7 @@ export async function play(p: Song, from: number, click: boolean, onStart?: () =
           v = ac.createGain()
         osc.frequency.value = beat % barLength(p) === 0 ? 1500 : 950
         v.gain.setValueAtTime(0.42, t).exponentialRampToValueAtTime(0.001, t + 0.055)
-        osc.connect(v).connect(live.master)
+        osc.connect(v).connect(clickBus!)
         osc.start(t)
         osc.stop(t + 0.06)
       }
@@ -567,7 +592,7 @@ export async function play(p: Song, from: number, click: boolean, onStart?: () =
     tick()
     metronome = setInterval(tick, 85)
   }
-  onStart?.()
+  onStart?.(Math.max(0, start - ac.currentTime) + (ac.outputLatency || 0))
   return true
 }
 let previewNode: AudioBufferSourceNode | undefined,
@@ -729,7 +754,7 @@ export function editorTransport(
       fail()
     }
   })
-  return { time, stop, total }
+  return { time: recording ? () => time() - (ac.outputLatency || 0) / unit : time, stop, total }
 }
 export async function wav(p: Song) {
   const seconds = (end(p) * 60) / p.bpm

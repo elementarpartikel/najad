@@ -1,4 +1,4 @@
-# Najad Studio 0.10.2
+# Najad Studio 0.10.3
 
 En svenskspråkig musikstudio för Chrome. Inga elevkonton, externa typsnitt, analysverktyg eller molntjänster behövs. Inspelat och importerat ljud stannar på enheten när du arbetar i studion.
 
@@ -16,15 +16,17 @@ Den lokala adressen fungerar bara på datorn som kör servern. Använd samma adr
 
 ## Installera på Chromebook
 
-1. Packa upp **Najad-Studio-0.10.2-webb.zip** på en statisk HTTPS-webbserver. Samma innehåll finns i katalogen `dist`. Filerna kan ligga i exempelvis en egen katalog `/najad/`. Använd en stabil adress som slutar med snedstreck. Behåll mappstrukturen.
+1. Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome och fortsätt med steg 3. För egen drift kan du packa upp **Najad-Studio-0.10.3-webb.zip** på en statisk HTTPS-webbserver. Samma innehåll finns i katalogen `dist`. Filerna kan ligga i exempelvis en egen katalog `/najad/`. Använd en stabil adress som slutar med snedstreck. Behåll mappstrukturen.
 2. Kontrollera att servern levererar `sw.js` som JavaScript och `manifest.webmanifest` som `application/manifest+json`. Låt webbläsaren kontrollera om `sw.js` och `index.html` har ändrats. En inloggningssida eller omdirigering som ersätter en ljudfil eller ett skript kan förstöra offlinefunktionen. Zip-filen och dubbelklick på index.html kan inte installera en PWA.
 3. Öppna adressen i Chrome i elevens vanliga profil med nätverk. Välj **Arkiv → Installera appen** eller installationsknappen i Chrome. Skolans IT-administratör kan även lägga till webbappen via dess URL i Google Admin.
 4. Starta appen en gång med uppkoppling i varje elevprofil och vänta på **Redo offline**. Programmet och biblioteket är tillsammans cirka 45 MB. En genväg i startmenyn innebär inte i sig att alla ljud hunnit laddas ned.
 5. Om eleverna ska spela in, tillåt mikrofonen och gör en kort provtagning med hörlurar. Pilotlektionerna fungerar utan mikrofon. Kontrollera att kommunens policy tillåter mikrofon, fillagring, hämtning av projektfiler och användning av webbappen offline.
 
+I 0.10.3 kontrolleras varje fils innehåll vid installationen. Vid fel väljer du **Kontrollera offline → Försök igen** när du har nät. När **Uppdatering klar** visas, spara arbetet och stäng alla Najad-fönster och flikar. Vid nästa start tar den nya versionen över. Äldre versioner visar ännu inte det beskedet. Installationsrutan och lärarens pilotkontroll visar också om Chrome har beviljat beständig lagring. Skolans profilhantering kan fortfarande radera lokala data.
+
 ### Uppdatera från tidigare versioner
 
-Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att **Tillgänglighet** finns i **Arkiv** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
+Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.10.3** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
 
 ## Klassrumspilot i 0.10
 
@@ -103,7 +105,7 @@ Välj **Arkiv → Importera MIDI-fil**. Markera önskade spår och välj **Öppn
 
 Varje spår delas upp per kanal. Instrumentet vid första tonen matchas till ett lokalt ljud. Trummor på kanal 10 fördelas på fem trumljud. Anslag och sustainpedal läses in. Långa partier delas i klipp på högst åtta takter eller 32 fjärdedelar. En ton över en klippgräns kan få ett nytt anslag. Tempoväxlingar, pitch bend och övrig MIDI-automation följer inte med.
 
-I **Exportera → MIDI-fil** väljer du ett eller alla notspår. Typ 1 med 480 pulser per fjärdedel. Exporten tar med klippens placering, upprepningar, trummor, anslag och låtens transponering, även på tystade spår. Fler än 15 melodistämmor delar kanaler. För att behålla exakta ljud, inspelningar och effekter, spara även ett Najad-projekt eller en färdig WAV-mix.
+I **Exportera → MIDI-fil** väljer du ett eller alla notspår. Typ 1 med 480 pulser per fjärdedel. Exporten tar med klippens placering, upprepningar, trummor, anslag och låtens transponering, även på tystade spår. Högst 15 melodistämmor kan exporteras tillsammans. Trummor delar kanal 10. För att behålla exakta ljud, inspelningar och effekter, spara även ett Najad-projekt eller en färdig WAV-mix.
 
 ### Noter och utskrift
 
@@ -132,7 +134,7 @@ Dubbelklicka på ett ljudklipp. Välj att behålla, tysta eller klippa bort mark
 1. Anslut ett USB-keyboard. Öppna **Spela instrument**, Beatmaker eller ett befintligt notklipp. Klicka på **MIDI** längst ned i instrumentfönstret. [Chrome begär tillstånd för MIDI](https://developer.chrome.com/blog/web-midi-permission-prompt). Använd samma HTTPS-adress som vid installationen eller lokal provkörning via localhost.
 2. Välj ingång om det finns flera enheter. Spela fritt, använd steginmatning eller tryck på **Spela in** och vänta ut inräkningen. Vid inspelning sparas tonernas längd, anslagsstyrka och samtidiga toner. Sustainpedalen förlänger tonerna tills pedalen släpps. Välj **Lägg till i låten** eller **Spara ändringar**.
 3. I Beatmaker styr noterna 35 och 36 bastrumman, 38 och 40 virveln, 39 handklapp, 42 och 44 stängd hi-hat och 46 öppen hi-hat.
-4. Dra ur enheten eller tryck på urkopplingsknappen för att avsluta. Lyssningen avslutas när instrumentfönstret stängs. Om behörighet saknas kan du fortfarande spela med skärmtangenter eller bokstavstangenter. MIDI-stödet avser hårdvaruinmatning. Det omfattar inte import eller export av MIDI-filer, MIDI-utgång eller SysEx.
+4. Dra ur enheten eller tryck på urkopplingsknappen för att avsluta. Lyssningen avslutas när instrumentfönstret stängs. Om behörighet saknas kan du fortfarande spela med skärmtangenter eller bokstavstangenter. Studion kan läsa MIDI från ett keyboard och från filer samt exportera MIDI-filer. MIDI-utgång till hårdvara och SysEx stöds inte.
 
 ### Låtstruktur och textstudio
 
@@ -195,7 +197,7 @@ Välj **Lyssna på följden** och sedan **Lägg till ackordspår**. Följden bö
 
 ### På enklare Chromebooks
 
-Studion återanvänder ljud för likadana notmönster och förbereder bara klipp som ingår i uppspelningsområdet. Cachen för avkodat ljud och beräknade mönster har en gräns på 48 MiB. Uppspelning, redigering och export behöver dessutom eget arbetsminne. På enheter som rapporterar högst fyra logiska processorer eller högst 4 GB minne uppdateras spelhuvudet mer sällan. Ljudet följer fortfarande ljudklockan.
+Studion återanvänder ljud för likadana notmönster och förbereder bara klipp som ingår i uppspelningsområdet. Biblioteksljud och beräknade mönster har 32 MiB cache. Egna inspelningar har 56 MiB på enheter som rapporterar högst 2 GB minne och annars 104 MiB. Större enskilda ljud avkodas på nytt vid behov. Uppspelning, redigering och export behöver dessutom eget arbetsminne. På enheter som rapporterar högst fyra logiska processorer eller högst 4 GB minne uppdateras spelhuvudet mer sällan. Ljudet följer fortfarande ljudklockan.
 
 Testa den avsedda skolmodellen och elevprofilen med nätverket avstängt. Öppna en mall, spela in, använd sångstudion, spara en projektfil och prova att starta om enheten och exportera WAV. Börja med korta tagningar om minnet är begränsat.
 
@@ -281,7 +283,7 @@ Välj **Loopar** och sök efter *Norrsken*. Klicka på vart och ett av de fyra n
 - Klicka på tidslinjens linjal för att välja startpunkt. Dra ett ljud till ett spår, eller klicka på ljudnamnet för att lägga det på ett nytt spår.
 - Dubbelklicka på ett notklipp eller välj **Lägg till spår** för att skapa en egen melodi eller ett trumkomp. Välj takt 1 eller 2 och klicka på rutorna. Klicka på tangenterna till vänster för att provlyssna.
 - Flytta ett klipp genom att dra det. Trimma i kanterna, dra en loops högerkant för att upprepa den eller dela med saxen. Stäng av magneten för fri placering.
-- Klicka på den röda inspelningsknappen. När mikrofonen har tillåtits spelas kompet samtidigt. Stoppa med fyrkanten. Ett mikrofonspår skapas automatiskt om du inte redan markerat ett sådant.
+- Klicka på den röda inspelningsknappen. När mikrofonen har tillåtits spelas kompet samtidigt. Najad tar hänsyn till uppspelningens schemaläggning och webbläsarens rapporterade utgångsfördröjning. Mikrofon, ljudkort och headset kan ge ytterligare fördröjning. Stoppa med fyrkanten. Ett mikrofonspår skapas automatiskt om du inte redan markerat ett sådant.
 - **Arkiv → Spara projektfil** ger en redigerbar `.najad`-fil. **Exportera → WAV** ger en färdig ljudfil med spårens volym, panorering, tystning och solo.
 
 ## Skydda elevernas arbete
@@ -326,13 +328,13 @@ node tools/bench.mjs --large
 node tools/bench.mjs --large --production
 ```
 
-Testerna använder lokalt installerad Chrome med tillfällig profil. Det första testet kör med simulerad mikrofon och nätverket avstängt efter installation. Det andra kontrollerar PWA-manifestet och stänger både webbläsare och server innan det återöppnar projektet utan nätverk. Det tredje provar instrumentpanelen, effekterna, ljudpaketen, taktarten, loopområdet och WAV-filerna offline. Det fjärde testar bland annat inspelning av ackord i realtid, pianorullens verktyg, Beatmaker, mixern, projektexport och återöppning. Det femte mäter automatisering och samplerns tonhöjd i WAV samt testar vågformsredigering och flera lokala låtar offline.
+`npm test` kör grundprovet, `tools/regression.mjs` för redigering, elevsvar och MIDI samt `tools/offline-test.mjs` för installationsfel och uppdateringar under `/najad/`. Testerna använder lokalt installerad Chrome med tillfällig profil. Det första testet kör med simulerad mikrofon och nätverket avstängt efter installation. `cold-start.mjs` kontrollerar PWA-manifestet och stänger både webbläsare och server innan det återöppnar projektet utan nätverk. Det tredje provar instrumentpanelen, effekterna, ljudpaketen, taktarten, loopområdet och WAV-filerna offline. Det fjärde testar bland annat inspelning av ackord i realtid, pianorullens verktyg, Beatmaker, mixern, projektexport och återöppning. Det femte mäter automatisering och samplerns tonhöjd i WAV samt testar vågformsredigering och flera lokala låtar offline.
 
 Testet i `stage.mjs` provar MIDI-filer, notredigering och utskriftsvy, stämning med en testton, inspelning, förstärkare och elevläge. Testet i `stretch.mjs` mäter både tonhöjd och längd i WAV-filer och kontrollerar bortklippning och tystnad. Biblioteken midi-file, abcjs och Signalsmith Stretch distribueras lokalt. Licenser finns i `public/licenses.txt`.
 
 Testet i `harbour.mjs` stänger av nätverket och testservern, öppnar studion igen och provar direktstart med loopar, de tio ursprungliga övningarna, de nya ljudpaketen, separat körspår och versionshistoriken. Det jämför återställda projekt inklusive ljud byte för byte. En simulerad testton används för körstämman.
 
-Testet i `pilot.mjs` använder två rapporterade processorer och ett fönster på 1024 × 650. Efter avstängning av nät och server provar det hjälpinställningar, pilotkontroll, guide, sex lektionsfiler, de 14 nya övningarna, elevsvar och återkoppling. Det skapar klassrumsmaterialet i `pilot`. För uppdateringstestet, packa upp den gamla webbversionen i `checks/version-09` och kör `node tools/upgrade.mjs 0.9`.
+Testet i `pilot.mjs` använder två rapporterade processorer och ett fönster på 1024 × 650. Efter avstängning av nät och server provar det hjälpinställningar, pilotkontroll, guide, sex lektionsfiler, de 14 nya övningarna, elevsvar och återkoppling. Provfilerna hamnar i `checks/pilot`. Kör `node tools/pilot.mjs --publish` för att avsiktligt återskapa filerna i `pilot`. För uppdateringstestet, packa upp den gamla webbversionen i `checks/version-09` och kör `node tools/upgrade.mjs 0.9`.
 
 Skoltestet kontrollerar simulerad MIDI, låtdelar, text, mastering, elevsvar och återkoppling. Det skapar även uppgiften i `checks/Sista-bussen.najad`. Med `--production` provar belastningstestet dessutom aktiverad mastering, låtdelar och följande text med två rapporterade logiska processorer.
 

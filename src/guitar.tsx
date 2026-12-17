@@ -79,7 +79,7 @@ export function Guitar({
     const ac = audio.unlock(),
       input = ac.createMediaStreamSource(live),
       analyser = ac.createAnalyser()
-    analyser.fftSize = 4096
+    analyser.fftSize = 8192
     const buf = new Float32Array(analyser.fftSize)
     input.connect(analyser)
     const timer = setInterval(() => {
@@ -91,18 +91,37 @@ export function Guitar({
       input.disconnect()
     }
   }, [live])
-  // The dry signal is retained. Monitoring and the test loop share the same amp as mixdown.
+  // Keep the source running when the amp is adjusted.
+  const testInput = useRef<GainNode | null>(null)
+  useEffect(() => {
+    if (!test && !(live && monitor)) return
+    const input = audio.unlock().createGain()
+    testInput.current = input
+    const stream = live && monitor ? audio.unlock().createMediaStreamSource(live) : undefined
+    stream?.connect(input)
+    return () => {
+      stream?.disconnect()
+      input.disconnect()
+      testInput.current = null
+    }
+  }, [live, monitor, test])
   useEffect(() => {
     if (!test && !(live && monitor)) return
     const ac = audio.unlock(),
-      input = ac.createGain(),
+      input = testInput.current!,
       out = ac.createGain()
     out.gain.value = 0.28 * p.master
     const pre = settings ? ampChain(ac, input, settings) : input
     pre.connect(out).connect(ac.destination)
-    const stream = live && monitor ? ac.createMediaStreamSource(live) : undefined
-    stream?.connect(input)
-    const loop = ac.createBufferSource()
+    return () => {
+      input.disconnect()
+      out.disconnect()
+    }
+  }, [live, monitor, test, settings, p.master])
+  useEffect(() => {
+    if (!test) return
+    const input = testInput.current!
+    const loop = audio.unlock().createBufferSource()
     let alive = true,
       started = false
     if (test)
@@ -118,17 +137,16 @@ export function Guitar({
           started = true
         })
         .catch(() => {
+          if (!alive) return
           preview(false)
           info('Kunde inte provspela klippet.')
         })
     return () => {
       alive = false
       if (started) loop.stop()
-      stream?.disconnect()
-      input.disconnect()
-      out.disconnect()
+      loop.disconnect()
     }
-  }, [live, monitor, test, sample, settings])
+  }, [live, monitor, test, sample, p])
   function reference(n: number) {
     const ac = audio.unlock(),
       osc = ac.createOscillator(),

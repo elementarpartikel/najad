@@ -1,5 +1,6 @@
 import { parseMidi } from 'midi-file'
 import type { Note } from './music'
+import { gm } from './drumMap'
 
 export type Lane = { name: string; drums: boolean; program: number; notes: Note[] }
 export type MidiSong = { bpm: number; meter: string; lanes: Lane[]; changes: boolean }
@@ -36,7 +37,7 @@ function decode(data: ArrayBuffer): MidiSong {
       pedal = new Set<number>(),
       parts = new Map<number, Lane>()
     const active = new Map<number, Note>(),
-      sustained = new Map<number, Note[]>()
+      sustained = new Map<number, Map<number, Note>>()
     const finish = (n: Note, end: number) => {
       n[2] = Math.max(0.01, end - n[0])
     }
@@ -75,7 +76,7 @@ function decode(data: ArrayBuffer): MidiSong {
       if (!('channel' in e)) continue
       const ch = e.channel
       if (e.type === 'programChange') programs[ch] = e.programNumber
-      if (e.type === 'controller' && e.controllerType === 64) {
+      if (ch !== 9 && e.type === 'controller' && e.controllerType === 64) {
         if (e.value >= 64) pedal.add(ch)
         else {
           pedal.delete(ch)
@@ -89,34 +90,27 @@ function decode(data: ArrayBuffer): MidiSong {
         prev = active.get(key)
       if (!(pitch >= 0 && pitch < 128 && e.velocity >= 0 && e.velocity <= 127))
         throw Error('Ogiltig not i filen.')
+      const attack = e.type === 'noteOn' && e.velocity > 0
+      if (attack) {
+        const held = sustained.get(ch)?.get(pitch)
+        if (held) {
+          finish(held, x)
+          sustained.get(ch)!.delete(pitch)
+        }
+      }
       if (prev) {
-        if (pedal.has(ch)) {
-          if (!sustained.has(ch)) sustained.set(ch, [])
-          sustained.get(ch)!.push(prev)
+        if (!attack && pedal.has(ch)) {
+          if (!sustained.has(ch)) sustained.set(ch, new Map())
+          sustained.get(ch)!.set(pitch, prev)
         } else finish(prev, x)
         active.delete(key)
       }
       if (e.type === 'noteOn' && e.velocity) {
         if (++count > 30000) throw Error('Högst 30 000 toner per import. Dela upp låten i mindre filer.')
         if (!parts.has(ch)) parts.set(ch, { name, drums: ch === 9, program: programs[ch], notes: [] })
-        const n: Note = [
-          x,
-          ch === 9
-            ? [35, 36].includes(pitch)
-              ? 4
-              : [38, 40].includes(pitch)
-                ? 3
-                : pitch === 39
-                  ? 2
-                  : [46, 49, 51, 57].includes(pitch)
-                    ? 0
-                    : 1
-            : pitch,
-          1,
-          Math.max(0.01, e.velocity / 100),
-        ]
+        const n: Note = [x, ch === 9 ? (gm[pitch] ?? 2) : pitch, 1, e.velocity / 127]
         parts.get(ch)!.notes.push(n)
-        active.set(key, n)
+        if (ch !== 9) active.set(key, n)
       }
     }
     const end = (4 * tick) / header.ticksPerBeat!

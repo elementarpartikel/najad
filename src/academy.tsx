@@ -394,7 +394,7 @@ function Visual({ sound, label }: { sound: Sound; label: string }) {
   return (
     <div className="soundGuide" aria-live="polite" aria-atomic="true">
       <b>
-        {label} · {sound.voice} · {drum ? 'Slag i taktens åtta steg' : 'Toner i tidsordning'}
+        {label} · {drum ? 'Slag i taktens åtta steg' : 'Toner i tidsordning'}
       </b>
       <div aria-hidden="true" className="noteGuide">
         {ns.map(([x, n, l, v = 1], i) => (

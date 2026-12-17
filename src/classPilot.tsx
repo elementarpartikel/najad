@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { plans, planSong } from './plans'
 import { grades, gradeOf } from './grades'
-import { archive, openArchive, download, offline, testStorage } from './storage'
+import { archive, openArchive, download, testStorage } from './storage'
+import { offline, StorageStatus } from './offline'
+import { tasks } from './composition'
+import type { Assignment } from './music'
 import { fresh, find, end, type Song } from './music'
 import { quiet, preview, unlock, play, halt } from './audio'
 import { Download, Headphones, BookOpen } from 'lucide-react'
@@ -151,8 +154,10 @@ export function Inbox({ active, open, warn }: { active: boolean; warn: (v: boole
     for (const file of files) {
       try {
         const { lesson } = await openArchive(file)
-        if (!lesson?.task) throw Error()
-        const { task, done, code, response, feedback, practised } = lesson
+        if (!lesson) throw Error()
+        const task: Assignment | undefined = lesson.task ?? tasks.find((t) => t.id === lesson.id)
+        if (!task) throw Error()
+        const { done, code, response, feedback, practised } = lesson
         next.push({
           file,
           title: task.title,
@@ -353,6 +358,7 @@ export function Pilot() {
   }
   return (
     <div className="pilotPanel">
+      <StorageStatus />
       <div className="kicker">Före lektionen · varje elevprofil</div>
       <h3>Prova med nätet avstängt</h3>
       <p>

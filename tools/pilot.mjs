@@ -109,8 +109,9 @@ try {
   await noOverflow()
   await shot('bank10')
   const files = []
-  fs.mkdirSync('pilot', { recursive: true })
-  fs.copyFileSync('public/pilot.html', 'pilot/Pilotguide.html')
+  const output = process.argv.includes('--publish') ? 'pilot' : 'checks/pilot'
+  fs.mkdirSync(output, { recursive: true })
+  fs.copyFileSync('public/pilot.html', output + '/Pilotguide.html')
   const grades = ['Åk 1–3', 'Åk 4–6', 'Åk 7–9']
   for (const grade of grades) {
     await btn(grade)
@@ -121,7 +122,7 @@ try {
         song = decode(data)
       assert(song.tracks.length && song.lesson.task.exercise !== undefined)
       files.push(data)
-      await f.saveAs('pilot/' + grade + ' - ' + f.suggestedFilename())
+      await f.saveAs(output + '/' + grade + ' - ' + f.suggestedFilename())
     }
   }
   await by('Öppna som nytt projekt').last().click()

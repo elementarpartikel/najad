@@ -222,7 +222,7 @@ export function Region({
     el.setPointerCapture(e.pointerId)
     let next = cycle
     el.onpointermove = (ev) => {
-      next = adjust(part, (ev.clientX - e.clientX) / px)
+      next = Math.abs(ev.clientX - e.clientX) < 3 ? cycle : adjust(part, (ev.clientX - e.clientX) / px)
       set(next)
     }
     const finish = () => {
@@ -231,7 +231,7 @@ export function Region({
     }
     el.onpointerup = () => {
       finish()
-      update(next)
+      if (next.start !== start || next.end !== end) update(next)
     }
     el.onpointercancel = finish
   }

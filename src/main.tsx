@@ -1,5 +1,6 @@
 import {
   Fragment,
+  useEffectEvent,
   useEffect,
   useRef,
   useState,
@@ -81,9 +82,11 @@ import {
   names,
   lengthOf,
 } from './music'
-import { Btn, Range, Shape, Library, Modal, tint, icons } from './components'
+import { Btn, Range, Shape, Library, Modal, tint, icons, ErrorBoundary } from './components'
 import * as audio from './audio'
-import { archive, save, restore, openArchive, download, offline } from './storage'
+import { archive, save, restore, openArchive, download, IncompatibleProject } from './storage'
+import { useOffline, retryOffline, StorageStatus } from './offline'
+import { version } from '../package.json'
 import { Effects, Region } from './panels'
 import { presets } from './bank'
 import './style.css'
@@ -128,7 +131,6 @@ window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault()
   installer = e
 })
-const startOffline = offline().catch(() => false)
 function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean; initialId: string }) {
   const [student, simplify] = useState(() => studentSetting())
   const [guide, teach] = useState(student)
@@ -181,7 +183,8 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     [mode, modal] = useState(''),
     [menu, toggle] = useState(false)
   const [saved, status] = useState(failed ? 'Kunde inte läsa' : 'Sparar…'),
-    [ready, mark] = useState<boolean | null>(null)
+    offlineState = useOffline(),
+    ready = offlineState === 'ready'
   const [run, setRun] = useState(false),
     [record, setRec] = useState(false),
     [busy, wait] = useState('')
@@ -214,6 +217,8 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     lastChange = useRef({ key: '', at: 0 })
   const mic = useRef<MediaRecorder | null>(null),
     startRec = useRef(0)
+  const transport = useRef(0),
+    preparing = useRef(false)
   const active = useRef(false),
     [cut, cutter] = useState(false)
   const pendingFile = useRef<File | null>(null)
@@ -239,7 +244,12 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     clearTimeout(msgTimer.current)
     msgTimer.current = window.setTimeout(() => tell(''), 3600)
   }
-  const markRestore = useVersions(p, localId.current, failed, notify)
+  const markRestore = useVersions(p, localId.current, failed && p === initial, notify)
+  const lastMaster = useRef({ id: localId.current, level: p.master || 0.8 })
+  useEffect(() => {
+    if (p.master || lastMaster.current.id !== localId.current)
+      lastMaster.current = { id: localId.current, level: p.master || 0.8 }
+  }, [p])
   function viewVersions(project = { id: localId.current, title: p.title }) {
     setTimelineId(project)
     dialog('versions')
@@ -295,6 +305,8 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     }
   }
   function halt(reset = false) {
+    transport.current++
+    preparing.current = false
     if (mic.current?.state === 'recording') {
       mic.current.stop()
       wait('Bearbetar inspelning…')
@@ -312,31 +324,37 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     notify('Ljudet kunde inte läsas. Prova en annan ljudfil.')
   }
   function setRegion(next: Cycle) {
-    commit({ ...p, cycle: next }, false, 'cycle')
+    commit({ ...p, cycle: next }, true, 'cycle')
     repeat(true)
-    draw(next.start, true)
+    if (active.current) void begin(next.start, metro, true, next)
+    else draw(next.start, true)
   }
   function toggleLoop() {
     repeat(!loop)
-    if (run) void begin(cursor.current, metro, !loop)
+    if (active.current) void begin(cursor.current, metro, !loop)
   }
-  async function begin(at = cursor.current, met = metro, cycling = loop) {
+  async function begin(at = cursor.current, met = metro, cycling = loop, range = region) {
     silent()
     if (!songEnd) {
       notify('Lägg till ett ljud eller spela in först.')
       return
     }
     if (cycling) {
-      if (at < region.start || at >= region.end - 0.001) at = region.start
+      if (at < range.start || at >= range.end - 0.001) at = range.start
     } else if (at >= songEnd - 0.001) at = 0
     draw(at, true)
+    const request = ++transport.current
+    preparing.current = true
+    active.current = true
     try {
-      if (await audio.play(p, at, met, undefined, cycling ? region : undefined)) {
-        active.current = true
-        setRun(true)
-      }
+      const started = await audio.play(p, at, met, undefined, cycling ? range : undefined)
+      if (request !== transport.current) return
+      if (started) setRun(true)
+      else halt()
     } catch {
-      error()
+      if (request === transport.current) error()
+    } finally {
+      if (request === transport.current) preparing.current = false
     }
   }
   function pause() {
@@ -356,7 +374,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
       lastFrame = 0
     const tick = (now: number) => {
       if (!active.current) return
-      if (now - lastFrame < (lean ? 46 : 30)) {
+      if (preparing.current || now - lastFrame < (lean ? 46 : 30)) {
         id = requestAnimationFrame(tick)
         return
       }
@@ -387,7 +405,6 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
       measure(v.clientWidth - (v.querySelector('.rail')?.clientWidth || 0) - 16)
     })
     observer.observe(v)
-    startOffline.then(mark)
     return () => observer.disconnect()
   }, [])
   useEffect(() => {
@@ -468,6 +485,12 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
   }
   function change(t: Track, patch: Partial<Track>, key = '') {
     if (blocked) return
+    if (patch.effects && t.automation) {
+      const automation = { ...t.automation }
+      for (const effect of t.effects ?? [])
+        if (!patch.effects.some((e) => e.type === effect.type)) delete automation[effect.type]
+      patch = { ...patch, automation }
+    }
     commit({ ...p, tracks: p.tracks.map((a) => (a.id === t.id ? { ...a, ...patch } : a)) }, !patch.clips, key)
   }
   function replace(t: Track, c: Clip, replacements: Clip[]) {
@@ -588,11 +611,23 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     if (innerWidth <= 850) show(false)
     requestAnimationFrame(() => viewport.current?.scrollTo({ top: viewport.current.scrollHeight }))
   }
-  function add(sound: Sound, t?: Track, at = cursor.current, asset?: Blob, guitar?: { amp?: Amp }) {
+  function add(
+    sound: Sound,
+    t?: Track,
+    at = cursor.current,
+    asset?: Blob,
+    guitar?: { amp?: Amp },
+    delay = 0,
+  ) {
     if (record) return
     close()
     silent()
     const c = clip(sound, at, p.bpm)
+    const trim = (delay * p.bpm) / 60
+    if (trim > 0 && c.len > trim + 0.01) {
+      c.offset = trim
+      c.len -= trim
+    }
     const dest =
       t ||
       track(
@@ -623,6 +658,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     isMic = false,
     voice = false,
     guitar?: { amp?: Amp },
+    delay = 0,
   ) {
     wait('Läser ljud…')
     try {
@@ -634,7 +670,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
         file: 'user-' + uid(),
         seconds: buf.duration,
       }
-      add(s, t, at, blob, guitar)
+      add(s, t, at, blob, guitar, delay)
       if (voice) modal('vocals')
     } catch {
       error()
@@ -660,6 +696,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
       })
       const rec = new MediaRecorder(stream),
         chunks: Blob[] = []
+      let delay = 0
       const at = (startRec.current = cursor.current)
       const dest = !guitar && !voice && current?.kind === 5 ? current : undefined
       rec.ondataavailable = (e) => {
@@ -681,10 +718,16 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
           true,
           voice,
           guitar,
+          delay,
         )
       }
       mic.current = rec
-      if (!(await audio.play(p, at, metro, () => rec.start(1000)))) {
+      if (
+        !(await audio.play(p, at, metro, (latency) => {
+          delay = latency
+          rec.start(1000)
+        }))
+      ) {
         stream.getTracks().forEach((t) => t.stop())
         return
       }
@@ -739,8 +782,8 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     wait('Öppnar…')
     try {
       await newProject(await openArchive(blob))
-    } catch {
-      notify('Kunde inte öppna filen som ett Najad-projekt.')
+    } catch (e) {
+      notify(e instanceof IncompatibleProject ? e.message : 'Kunde inte öppna filen som ett Najad-projekt.')
     } finally {
       wait('')
     }
@@ -954,63 +997,64 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
       else if (!resize) seek(point)
     }
   }
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (
-        mode ||
-        busy ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement ||
-        (e.target instanceof HTMLInputElement && e.target.type !== 'range')
-      )
-        return
-      if (e.target instanceof HTMLInputElement && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key))
-        return
-      const k = e.key.toLowerCase(),
-        ctrl = e.ctrlKey || e.metaKey
-      if (k === 'escape') {
-        toggle(false)
-        silent()
-        cutter(false)
-        select('')
-        return
-      }
-      if (
-        e.altKey ||
-        (k === ' ' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible'))
-      )
-        return
-      if (k === ' ' && !e.repeat) {
-        e.preventDefault()
-        pause()
-        return
-      }
-      if (record) return
-      if (ctrl && ['s', 'z', 'y', 'd', 'o', 'c', 'x', 'v', 'a', 'g'].includes(k)) {
-        e.preventDefault()
-        if (k === 's') exportProject()
-        if (k === 'z' || k === 'y') history(k === 'z' && !e.shiftKey)
-        if (k === 'g') dialog('groups')
-        if (k === 'c') editClip('store')
-        if (k === 'x') editClip('cut')
-        if (k === 'v') editClip('paste')
-        if (k === 'a') editClip('all')
-        if (k === 'd') editClip('copy')
-        if (k === 'o') file.current?.click()
-      } else if (k === 'delete' || k === 'backspace') {
-        e.preventDefault()
-        editClip('delete')
-      } else if (k === 's' && !ctrl) editClip('split')
-      else if (k === 'home') halt(true)
-      else if (k === 'arrowleft' || k === 'arrowright') {
-        const delta = (k === 'arrowleft' ? -1 : 1) * (snap ? division : 0.25)
-        if (e.shiftKey && chosen && target) shiftClips(delta)
-        else seek(cursor.current + delta)
-      }
+  const handleKey = useEffectEvent((e: KeyboardEvent) => {
+    if (
+      mode ||
+      busy ||
+      e.target instanceof HTMLTextAreaElement ||
+      e.target instanceof HTMLSelectElement ||
+      (e.target instanceof HTMLInputElement && e.target.type !== 'range')
+    )
+      return
+    if (e.target instanceof HTMLInputElement && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key))
+      return
+    const k = e.key.toLowerCase(),
+      ctrl = e.ctrlKey || e.metaKey
+    if (k === 'escape') {
+      toggle(false)
+      silent()
+      cutter(false)
+      select('')
+      return
     }
+    if (
+      e.altKey ||
+      (k === ' ' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible'))
+    )
+      return
+    if (k === ' ' && !e.repeat) {
+      e.preventDefault()
+      pause()
+      return
+    }
+    if (record) return
+    if (ctrl && ['s', 'z', 'y', 'd', 'o', 'c', 'x', 'v', 'a', 'g'].includes(k)) {
+      e.preventDefault()
+      if (k === 's') exportProject()
+      if (k === 'z' || k === 'y') history(k === 'z' && !e.shiftKey)
+      if (k === 'g') dialog('groups')
+      if (k === 'c') editClip('store')
+      if (k === 'x') editClip('cut')
+      if (k === 'v') editClip('paste')
+      if (k === 'a') editClip('all')
+      if (k === 'd') editClip('copy')
+      if (k === 'o') file.current?.click()
+    } else if (k === 'delete' || k === 'backspace') {
+      e.preventDefault()
+      editClip('delete')
+    } else if (k === 's' && !ctrl) editClip('split')
+    else if (k === 'home') halt(true)
+    else if (k === 'arrowleft' || k === 'arrowright') {
+      const delta = (k === 'arrowleft' ? -1 : 1) * (snap ? division : 0.25)
+      if (e.shiftKey && chosen && target) shiftClips(delta)
+      else seek(cursor.current + delta)
+    }
+  })
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => handleKey(e)
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  })
+  }, [])
   const zone = {
     onDragOver: (e: DragEvent<HTMLDivElement>) => {
       e.preventDefault()
@@ -1212,7 +1256,14 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
             onClick={() => dialog('install')}
           >
             <span />
-            {ready ? 'Redo offline' : ready === null ? 'Förbereder offline' : 'Kontrollera offline'}
+            {
+              {
+                ready: 'Redo offline',
+                loading: 'Förbereder offline',
+                error: 'Kontrollera offline',
+                waiting: 'Uppdatering klar',
+              }[offlineState]
+            }
           </Btn>
           <Btn className="help" label="Hjälp" onClick={() => dialog('help')}>
             <CircleHelp />
@@ -1649,6 +1700,9 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
                                   style={{ left: item.start * px, width: Math.max(5, item.len * px - 2) }}
                                   onPointerDown={(e) => drag(e, t, c)}
                                   onDoubleClick={() => {
+                                    if (blocked) return
+                                    focus(t.id)
+                                    select(c.id)
                                     if (c.sound.notes) editNotes(c.sound.kind, c)
                                     else if (c.sound.file) dialog('wave')
                                   }}
@@ -1768,7 +1822,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
               <Glyph name="history" />
               Versioner
             </Btn>
-            <span className={saved.includes('sparat') || failed ? 'danger' : ''}>
+            <span className={saved.includes('sparat') || (failed && p === initial) ? 'danger' : ''}>
               <Save />
               {saved}
             </span>
@@ -1878,7 +1932,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
             disabled={blocked}
             onClick={() => {
               click(!metro)
-              if (run) void begin(cursor.current, !metro)
+              if (active.current) void begin(cursor.current, !metro)
             }}
           >
             <Metronome />
@@ -1927,7 +1981,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
           <Btn
             label="Huvudvolym av eller på"
             disabled={blocked}
-            onClick={() => commit({ ...p, master: p.master ? 0 : 0.8 }, true)}
+            onClick={() => commit({ ...p, master: p.master ? 0 : lastMaster.current.level }, true)}
           >
             {p.master ? <Volume2 /> : <VolumeX />}
           </Btn>
@@ -2476,7 +2530,12 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
             initial={edit.old?.sound}
             preset={edit.preset}
             done={(s) => {
-              if (edit.old && target) {
+              if (edit.old) {
+                const target = p.tracks.find((track) => track.clips.some((c) => c.id === edit.old!.id))
+                if (!target) {
+                  notify('Klippet finns inte längre i projektet.')
+                  return
+                }
                 const rename =
                   target.clips.length === 1 && target.name === (edit.old.sound.voice || names[target.kind])
                 change(target, {
@@ -2709,12 +2768,18 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
         </Modal>
       )}
       {mode === 'install' && (
-        <Modal title="Najad Studio 0.10.2 offline" close={close}>
+        <Modal title={'Najad Studio ' + version + ' offline'} close={close}>
           <p>
             {ready
               ? 'Programmet och alla ljud finns nu på den här enheten.'
-              : 'Håll appen öppen med internetanslutning tills det står Redo offline. Använd en säker adress (HTTPS) eller localhost.'}
+              : offlineState === 'waiting'
+                ? 'En ny version har hämtats. Spara arbetet, stäng alla Najad-fönster och flikar och öppna sedan studion igen.'
+                : offlineState === 'error'
+                  ? 'Offlinepaketet kunde inte kontrolleras. Anslut till internet, kontrollera ledigt utrymme och försök igen.'
+                  : 'Håll appen öppen med internetanslutning tills det står Redo offline. Använd en säker adress (HTTPS) eller localhost.'}
           </p>
+          {offlineState === 'error' && <button onClick={retryOffline}>Försök igen</button>}
+          <StorageStatus />
           <p>
             I Chrome väljer du Installera i adressfältet eller webbläsarens meny. Om valet saknas kan appen
             redan vara installerad eller hanteras av skolan.
@@ -2859,7 +2924,9 @@ async function boot() {
     failed = true
   }
   createRoot(document.getElementById('root')!).render(
-    <Studio initial={song?.song ?? fresh()} initialId={song?.id ?? uid()} failed={failed} />,
+    <ErrorBoundary>
+      <Studio initial={song?.song ?? fresh()} initialId={song?.id ?? uid()} failed={failed} />
+    </ErrorBoundary>,
   )
 }
 void boot()

@@ -98,7 +98,7 @@ try {
   await page.waitForTimeout(1500)
   assert.notEqual(await page.locator('.timer').textContent(), '00:00:00')
   const result = {
-    version: old ? '0.5' : '0.10.2',
+    version: old ? '0.5' : '0.10.3',
     production,
     clips: await page.locator('.clip').count(),
     svgNotes: await page.locator('.clip svg rect').count(),

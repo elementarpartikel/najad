@@ -139,7 +139,7 @@ try {
   assert.equal(song.tracks.length, 2)
   assert.equal(song.bpm, 120)
   assert.equal(song.meter, '3/4')
-  assert.deepEqual(song.tracks[0].clips[0].sound.notes[0], [0, 60, 4, 0.85])
+  assert.deepEqual(song.tracks[0].clips[0].sound.notes[0], [0, 60, 4, 85 / 127])
   await btn('Noteditor')
   await page.locator('.abcjs-note').first().waitFor()
   await shot('score')
@@ -184,6 +184,7 @@ try {
     [60, 64, 62, 67],
   )
   assert.equal(midi.tracks[2].find((e) => e.type === 'noteOn').channel, 9)
+  assert.equal(midi.tracks[2].find((e) => e.type === 'noteOn').velocity, 91)
   await btn('Stäng')
   await load(data)
   await btn('Infoga vid spelhuvudet')

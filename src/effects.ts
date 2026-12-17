@@ -55,7 +55,18 @@ export function rack(ac: BaseAudioContext, input: GainNode, output: AudioNode, b
       const dry = keep(ac.createGain()),
         wet = keep(ac.createGain()),
         sum = keep(ac.createGain())
-      last.connect(dry).connect(sum)
+      // Only blend time effects intentionally. EQ and compressor strength are
+      // controlled on the processor itself, avoiding an unaligned parallel path.
+      const serial = type === 'EQ' || type === 'Kompressor'
+      const controls: [AudioParam, (v: number) => number][] = []
+      if (!serial) {
+        if (type === 'Distortion') {
+          const match = keep(ac.createWaveShaper())
+          match.oversample = '2x'
+          match.curve = new Float32Array([-1, 0, 1])
+          last.connect(match).connect(dry).connect(sum)
+        } else last.connect(dry).connect(sum)
+      }
       wet.connect(sum)
       let mix = 1
       const set = (p: AudioParam, n: number) =>
@@ -96,8 +107,7 @@ export function rack(ac: BaseAudioContext, input: GainNode, output: AudioNode, b
         treble.gain.value = 6
         last.connect(bass).connect(treble).connect(wet)
         adjust = (a, b) => {
-          set(bass.gain, a * 24 - 12)
-          set(treble.gain, b * 24 - 12)
+          controls.push([bass.gain, (v) => v * (a * 24 - 12)], [treble.gain, (v) => v * (b * 24 - 12)])
         }
       } else if (type === 'Kompressor') {
         const comp = keep(ac.createDynamicsCompressor())
@@ -108,7 +118,7 @@ export function rack(ac: BaseAudioContext, input: GainNode, output: AudioNode, b
         last.connect(comp).connect(wet)
         adjust = (a, b) => {
           set(comp.threshold, a * 48 - 48)
-          set(comp.ratio, 1 + b * 8)
+          controls.push([comp.ratio, (v) => 1 + v * b * 8])
         }
       } else if (type === 'Distortion') {
         const shaper = keep(ac.createWaveShaper())
@@ -139,17 +149,18 @@ export function rack(ac: BaseAudioContext, input: GainNode, output: AudioNode, b
         mix = 0.5
       }
       envelopes.push((curves, part) => {
-        automate(dry.gain, curves[type], part, (v) => 1 - v * mix)
-        automate(wet.gain, curves[type], part, (v) => v * mix)
+        for (const [param, map] of controls) automate(param, curves[type], part, map)
       })
       params.push((effect) => {
         const v = effect.bypass ? 0 : effect.amount
         const defaults = settings[effect.type]
+        controls.length = 0
         adjust(effect.a ?? defaults[1], effect.b ?? defaults[3])
-        dry.gain.cancelScheduledValues(ac.currentTime)
-        wet.gain.cancelScheduledValues(ac.currentTime)
-        set(dry.gain, 1 - v * mix)
-        set(wet.gain, v * mix)
+        if (!serial) controls.push([dry.gain, (x) => 1 - x * mix], [wet.gain, (x) => x * mix])
+        for (const [param, map] of controls) {
+          param.cancelScheduledValues(ac.currentTime)
+          set(param, map(v))
+        }
       })
       last = sum
     }

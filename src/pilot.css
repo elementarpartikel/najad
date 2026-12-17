@@ -347,13 +347,36 @@
 .moreContrast
   .app
   :is(dialog, .dropdown, header)
-  button:not([aria-pressed='true'], .primary, .goPractice):enabled {
+  button:not(
+    [aria-pressed='true'],
+    .primary,
+    .goPractice,
+    .noteBlock,
+    .keyboard button,
+    .tintDot,
+    .partOverview button,
+    .cell
+  ):enabled {
   color: #fff !important;
   background: #10212c !important;
 }
-.moreContrast .app :is(dialog, .dropdown) button:is([aria-pressed='true'], .primary):enabled {
+.moreContrast
+  .app
+  :is(dialog, .dropdown)
+  button:is([aria-pressed='true'], .primary):not(.keyboard button, .noteBlock, .cell):enabled {
   background: #7effe2 !important;
   color: #00121c !important;
+}
+.moreContrast .app dialog .keyboard button small {
+  color: inherit;
+}
+.moreContrast .app dialog .stepLine .noteBlock {
+  background: #7effe2;
+  color: #00121c;
+}
+.moreContrast .app dialog .stepLine .noteBlock.picked {
+  background: #fff;
+  outline: 2px solid #ffbb52;
 }
 .moreContrast .app .schoolSteps button[aria-pressed='true'] span {
   color: inherit;

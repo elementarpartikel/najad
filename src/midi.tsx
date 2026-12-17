@@ -4,7 +4,7 @@ import { type Song, type Sound, transpose, noteName, pads } from './music'
 import { press, unlock } from './audio'
 import { Btn } from './components'
 
-const gm: Record<number, number> = { 35: 4, 36: 4, 38: 3, 40: 3, 39: 2, 42: 1, 44: 1, 46: 0 }
+import { gm } from './drumMap'
 // A port only listens while the instrument editor is open. No MIDI output or SysEx.
 export function useMidi(
   sound: Sound,
@@ -106,7 +106,7 @@ export function useMidi(
       if (cmd !== 144) return
       const n = drum ? gm[pitch] : pitch - transpose(p)
       if (n === undefined) {
-        message('Trummor använder MIDI 35/36, 38/40, 39, 42/44 och 46.')
+        message('Trummor använder MIDI 35–59 fördelade på fem ljud.')
         return
       }
       if (n < 0 || n > 127) {
@@ -115,7 +115,7 @@ export function useMidi(
       }
       stop(key)
       for (const [k, v] of held) if (v.n === n) stop(k)
-      const strength = Math.max(0.01, value / 127)
+      const strength = value / 127
       held.set(key, { n, release: press(sound, p, n, fail, strength), pedal: false })
       enter(n, strength)
       display()

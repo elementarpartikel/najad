@@ -1,4 +1,5 @@
 import {
+  Component,
   useLayoutEffect,
   useEffect,
   useRef,
@@ -73,6 +74,28 @@ export function Range({ value, set, label }: { value: number; set: (n: number) =
     />
   )
 }
+export class ErrorBoundary extends Component<{ children: ReactNode; dialog?: boolean }> {
+  state = { broken: false }
+  static getDerivedStateFromError() {
+    return { broken: true }
+  }
+  render() {
+    if (!this.state.broken) return this.props.children
+    return (
+      <section role="alert">
+        <h2>Något gick fel</h2>
+        {this.props.dialog ? (
+          <p>Stäng rutan och försök igen. Osparade ändringar i rutan kan ha gått förlorade.</p>
+        ) : (
+          <>
+            <p>Det gick inte att visa studion. Vid omladdning öppnas senast sparade projekt.</p>
+            <button onClick={() => location.reload()}>Ladda om</button>
+          </>
+        )}
+      </section>
+    )
+  }
+}
 export function Modal({
   title,
   children,
@@ -87,6 +110,7 @@ export function Modal({
   preventClose?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const backdrop = useRef<number | null>(null)
   useLayoutEffect(() => {
     const trigger =
       document.activeElement instanceof HTMLElement && document.activeElement !== document.body
@@ -108,8 +132,19 @@ export function Modal({
         e.preventDefault()
         if (!preventClose) close()
       }}
+      onPointerDown={(e) => {
+        backdrop.current = !preventClose && e.button === 0 && e.target === ref.current ? e.pointerId : null
+      }}
+      onPointerCancel={() => {
+        backdrop.current = null
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerId !== backdrop.current || e.target !== ref.current) backdrop.current = null
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) close()
+        const dismiss = backdrop.current !== null && !preventClose && e.target === ref.current
+        backdrop.current = null
+        if (dismiss) close()
       }}
     >
       <section>
@@ -119,7 +154,9 @@ export function Modal({
             <X />
           </Btn>
         </div>
-        {children}
+        <ErrorBoundary dialog key={title}>
+          {children}
+        </ErrorBoundary>
       </section>
     </dialog>
   )

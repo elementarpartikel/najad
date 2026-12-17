@@ -1,12 +1,12 @@
 {
   "name": "najad-studio",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "description": "",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && node tools/assets.mjs && vite build && node tools/offline.mjs",
+    "build": "tsc --noEmit && vite build && node tools/assets.mjs && node tools/offline.mjs",
     "preview": "vite preview --port 4173 --strictPort",
-    "test": "node tools/test.mjs"
+    "test": "node tools/test.mjs && node tools/regression.mjs && node tools/offline-test.mjs"
   },
   "keywords": [],
   "author": "",

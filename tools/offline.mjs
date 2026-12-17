@@ -20,8 +20,7 @@ const integrity = {}
 for (const name of files.sort()) {
   const bytes = fs.readFileSync('dist/' + name)
   hash.update(name).update(bytes)
-  if (/\.(ogg|flac|wav)$/.test(name))
-    integrity[name] = 'sha256-' + createHash('sha256').update(bytes).digest('base64')
+  integrity[name] = 'sha256-' + createHash('sha256').update(bytes).digest('base64')
 }
 fs.writeFileSync(
   'dist/sw.js',

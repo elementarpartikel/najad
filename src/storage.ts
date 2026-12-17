@@ -1,5 +1,7 @@
 import { type Song, library, oneShots, names, end, uid, targets, meters, keyNames, effects } from './music'
 import { exerciseCount } from './grades'
+import { version } from '../package.json'
+export class IncompatibleProject extends Error {}
 import { voiceByName } from './bank'
 
 const db = new Promise<IDBDatabase>((resolve, reject) => {
@@ -53,7 +55,7 @@ async function write(fn: (store: IDBObjectStore) => void) {
   const tx = (await db).transaction('session', 'readwrite')
   return new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve()
-    tx.onabort = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error ?? Error('Lagringen avbröts.'))
     try {
       fn(tx.objectStore('session'))
     } catch (e) {
@@ -121,6 +123,10 @@ export function clearVersions(id: string) {
 export function remember(song: Song, id: string, label: string) {
   const prefix = versionPrefix(id)
   const { assets, ...state } = compact(song)
+  if (Object.values(assets).reduce((total, b) => total + b.size, 0) > 96 * 1024 * 1024)
+    return Promise.reject(
+      new RangeError('Ljudet överskrider versionsgränsen på 96 MiB. Hämta en projektfil som säkerhetskopia.'),
+    )
   const entry: Revision = {
     key: uid(),
     time: Date.now(),
@@ -181,7 +187,7 @@ export function archive(p: Song) {
   const { assets, ...song } = compact(p)
   const entries = Object.entries(assets)
   const header = new TextEncoder().encode(
-    JSON.stringify({ song, index: entries.map(([key, b]) => [key, b.size, b.type]) }),
+    JSON.stringify({ appVersion: version, song, index: entries.map(([key, b]) => [key, b.size, b.type]) }),
   )
   const intro = new Uint8Array(8)
   intro.set([78, 65, 74, 49])
@@ -193,7 +199,17 @@ export async function openArchive(file: Blob): Promise<Song> {
   if (view.getUint32(0) !== 0x4e414a31) throw Error()
   let at = 8 + view.getUint32(4, true)
   if (at > 8_000_000) throw Error()
-  const { song, index } = JSON.parse(await file.slice(8, at).text())
+  const { song, index, appVersion } = JSON.parse(await file.slice(8, at).text())
+  const missingSound = () =>
+    new IncompatibleProject(
+      typeof appVersion === 'string' &&
+        /^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(appVersion) &&
+        appVersion.localeCompare(version, 'en', { numeric: true }) > 0
+        ? 'Filen skapades i en nyare version av Najad Studio (' +
+            appVersion +
+            '). Uppdatera studion och försök igen.'
+        : 'Projektet använder ett ljud som saknas i den här versionen. Kontrollera om det finns en uppdatering.',
+    )
   const p: Song = song
   const check = (v: unknown) => {
     if (!v) throw Error('Ogiltigt projekt')
@@ -202,7 +218,7 @@ export async function openArchive(file: Blob): Promise<Song> {
   const label = (s: string) => typeof s === 'string' && s.length < 500
   const ids = new Set<string>()
   function unique(id: string) {
-    check(label(id) && !ids.has(id))
+    check(label(id) && id.length > 0 && !ids.has(id))
     ids.add(id)
   }
   check(
@@ -210,13 +226,18 @@ export async function openArchive(file: Blob): Promise<Song> {
       range(p.bpm, 50, 200) &&
       label(p.title) &&
       range(p.master, 0, 1) &&
+      Array.isArray(p.tracks) &&
       p.tracks.length <= 128,
   )
   if (p.meter !== undefined) check(meters.includes(p.meter))
   if (p.tonality !== undefined) check(keyNames.includes(p.tonality))
   if (p.cycle !== undefined) check(range(p.cycle.start) && range(p.cycle.end, p.cycle.start + 0.25))
   p.assets = {}
-  for (const [key, size, type] of index) {
+  check(Array.isArray(index) && index.length <= 8192)
+  for (const entry of index) {
+    check(Array.isArray(entry) && entry.length === 3)
+    const [key, size, type] = entry
+    check(typeof key === 'string' && !Object.hasOwn(p.assets, key) && at + size <= file.size)
     check(/^user-[0-9a-f-]{36}$/.test(key) && Number.isSafeInteger(size) && size > 0 && label(type))
     p.assets[key] = file.slice(at, at + size, type)
     at += size
@@ -236,11 +257,14 @@ export async function openArchive(file: Blob): Promise<Song> {
     }
     unique(t.id)
     if (t.automation !== undefined) {
+      check(t.automation && typeof t.automation === 'object' && !Array.isArray(t.automation))
       for (const [name, curve] of Object.entries(t.automation)) {
         check(targets.some((t) => t === name) && Array.isArray(curve.points) && curve.points.length <= 4096)
         if (curve.disabled !== undefined) check(typeof curve.disabled === 'boolean')
         let last = -1
-        for (const [x, y] of curve.points) {
+        for (const point of curve.points) {
+          check(Array.isArray(point) && point.length === 2)
+          const [x, y] = point
           check(range(x) && x > last && range(y, 0, 1))
           last = x
         }
@@ -267,6 +291,9 @@ export async function openArchive(file: Blob): Promise<Song> {
         range(t.kind, 0, names.length - 1) &&
         range(t.volume, 0, 1) &&
         range(t.pan, -1, 1) &&
+        typeof t.mute === 'boolean' &&
+        typeof t.solo === 'boolean' &&
+        Array.isArray(t.clips) &&
         t.clips.length <= 2000,
     )
     for (const c of t.clips) {
@@ -280,6 +307,13 @@ export async function openArchive(file: Blob): Promise<Song> {
           range(s.kind, 0, names.length - 1) &&
           Number.isInteger(s.kind),
       )
+      check(label(s.category))
+      if (s.bars !== undefined)
+        check(Array.isArray(s.bars) && s.bars.length <= 4096 && s.bars.every((n) => range(n)))
+      for (const field of [s.voice, s.file, s.key, s.pack]) if (field !== undefined) check(label(field))
+      for (const flag of [s.fx, s.preset]) if (flag !== undefined) check(typeof flag === 'boolean')
+      if (s.seconds !== undefined) check(range(s.seconds, 0.00001))
+      if (s.bpm !== undefined) check(range(s.bpm, 1, 1000))
       if (s.tone !== undefined) check(range(s.tone, 0, 1))
       if (s.level !== undefined) check(range(s.level, 0, 1))
       if (s.swing !== undefined) check(range(s.swing, 0, 1))
@@ -309,28 +343,36 @@ export async function openArchive(file: Blob): Promise<Song> {
             typeof loop === 'boolean',
         )
       }
-      if (s.file) {
-        if (Object.hasOwn(p.assets, s.file)) check(range(s.seconds!, 0.00001) && !s.beats && !s.notes)
+      if (s.file !== undefined) {
+        if (Object.hasOwn(p.assets, s.file))
+          check(
+            range(s.seconds!, 0.00001) &&
+              s.beats === undefined &&
+              s.notes === undefined &&
+              s.sampler === undefined,
+          )
         else {
           const known = library.find((l) => l.file === s.file)
-          if (!known) throw Error()
+          if (!known) throw missingSound()
           c.sound = known
         }
       } else {
         // In 0.9 an omitted velocity in an exercise could be serialized as JSON null.
         if (Array.isArray(s.notes) && s.notes.length <= 512) {
           for (const note of s.notes) {
-            if (Array.isArray(note) && note.length === 4 && note[3] === null) note[3] = 1
+            check(Array.isArray(note) && (note.length === 3 || note.length === 4))
+            if (note.length === 4 && note[3] === null) note[3] = 1
           }
         }
+        if (s.voice && !voiceByName.has(s.voice)) throw missingSound()
         check(
           (!s.voice || voiceByName.get(s.voice)?.kind === s.kind) &&
             range(s.beats!, 1, 32) &&
-            s.notes &&
+            Array.isArray(s.notes) &&
             s.notes.length <= 512 &&
             s.notes.every(
               ([x, n, l, v]) =>
-                (v === undefined || range(v, 0.01, 1.5)) &&
+                (v === undefined || range(v, 1 / 127, 1.5)) &&
                 range(x, 0, 128) &&
                 Number.isInteger(n) &&
                 range(n, 0, s.kind === 0 ? 4 : 127) &&
@@ -434,16 +476,5 @@ export async function testStorage() {
       if (read.result !== key) store.transaction.abort()
       else store.delete(key)
     }
-  })
-}
-export async function offline() {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return false
-  await navigator.serviceWorker.register('./sw.js')
-  const reg = await navigator.serviceWorker.ready
-  const channel = new MessageChannel()
-  return new Promise<boolean>((resolve) => {
-    channel.port1.onmessage = (e) => resolve(e.data === true)
-    reg.active!.postMessage('check', [channel.port2])
-    setTimeout(() => resolve(false), 10000)
   })
 }

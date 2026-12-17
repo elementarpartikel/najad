@@ -307,7 +307,8 @@ export const track = (kind: number, clips: Clip[] = [], name = names[kind]): Tra
   pan: 0,
   clips,
 })
-export const end = (p: Song) => Math.max(0, ...p.tracks.flatMap((t) => t.clips.map((c) => c.start + c.len)))
+export const end = (p: Song) =>
+  p.tracks.reduce((max, t) => t.clips.reduce((last, c) => Math.max(last, c.start + c.len), max), 0)
 export const fresh = (demo = false): Song => {
   const c = (name: string, start: number, n = 8) => clip(find(name), start, 100, n)
   const tracks = demo

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent, type CSSProperties } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type PointerEvent, type CSSProperties } from 'react'
 import { Play, Square, Undo2, Redo2, Copy, Trash2, Metronome, Repeat2, Volume2, VolumeX } from 'lucide-react'
 import { Btn, Range, tint, Keyboard } from './components'
 import {
@@ -312,49 +312,50 @@ export function Pattern({
     commit(merge(notes, extra), extra)
     page(Math.floor((left + delta) / steps))
   }
-  useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if (
-        e.target instanceof HTMLSelectElement ||
-        (e.target instanceof HTMLInputElement && e.target.type !== 'range')
-      )
-        return
-      const k = e.key.toLowerCase(),
-        ctrl = e.ctrlKey || e.metaKey
-      if (k === ' ' && !e.repeat) {
-        e.preventDefault()
-        if (mode !== 'idle') stop()
-        else if (ctrl || notes.length) begin(ctrl)
-        return
-      }
-      if (recording) return
-      if (ctrl && ['a', 'z', 'y', 'd', 's'].includes(k)) {
-        e.preventDefault()
-        if (k === 'a') select(notes)
-        if (k === 'z' || k === 'y') history(k === 'z' && !e.shiftKey)
-        if (k === 'd') duplicate()
-        if (k === 's' && notes.length) done(sound)
-      }
-      if (!selected.length || e.target instanceof HTMLInputElement) return
-      if (k === 'delete' || k === 'backspace') {
-        e.preventDefault()
-        remove()
-      }
-      if (k.startsWith('arrow')) {
-        e.preventDefault()
-        const dx = k === 'arrowleft' ? -grid : k === 'arrowright' ? grid : 0
-        const dy = k === 'arrowup' ? 1 : k === 'arrowdown' ? -1 : 0
-        update(selected, ([x, n, l, v]) => [
-          bound(x + dx, 0, total - l),
-          bound(n + (drum ? -dy : dy), drum ? 0 : 6, drum ? 4 : 121),
-          l,
-          v ?? 1,
-        ])
-      }
+  const handleKey = useEffectEvent((e: KeyboardEvent) => {
+    if (
+      e.target instanceof HTMLSelectElement ||
+      (e.target instanceof HTMLInputElement && e.target.type !== 'range')
+    )
+      return
+    const k = e.key.toLowerCase(),
+      ctrl = e.ctrlKey || e.metaKey
+    if (k === ' ' && !e.repeat) {
+      e.preventDefault()
+      if (mode !== 'idle') stop()
+      else if (ctrl || notes.length) begin(ctrl)
+      return
     }
+    if (recording) return
+    if (ctrl && ['a', 'z', 'y', 'd', 's'].includes(k)) {
+      e.preventDefault()
+      if (k === 'a') select(notes)
+      if (k === 'z' || k === 'y') history(k === 'z' && !e.shiftKey)
+      if (k === 'd') duplicate()
+      if (k === 's' && notes.length) done(sound)
+    }
+    if (!selected.length || e.target instanceof HTMLInputElement) return
+    if (k === 'delete' || k === 'backspace') {
+      e.preventDefault()
+      remove()
+    }
+    if (k.startsWith('arrow')) {
+      e.preventDefault()
+      const dx = k === 'arrowleft' ? -grid : k === 'arrowright' ? grid : 0
+      const dy = k === 'arrowup' ? 1 : k === 'arrowdown' ? -1 : 0
+      update(selected, ([x, n, l, v]) => [
+        bound(x + dx, 0, total - l),
+        bound(n + (drum ? -dy : dy), drum ? 0 : 6, drum ? 4 : 121),
+        l,
+        v ?? 1,
+      ])
+    }
+  })
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => handleKey(e)
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  })
+  }, [])
   function drag(e: PointerEvent<HTMLButtonElement>, note: Note) {
     if (recording || e.button !== 0) return
     e.stopPropagation()

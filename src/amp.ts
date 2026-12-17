@@ -13,6 +13,7 @@ export function ampChain(ac: BaseAudioContext, input: AudioNode, a: Amp) {
   }
   function shape(amount: number, fuzz = false) {
     const wave = ac.createWaveShaper()
+    wave.oversample = '2x'
     wave.curve = Float32Array.from({ length: 2049 }, (_, i) => {
       const x = i / 1024 - 1
       return fuzz ? Math.max(-1, Math.min(1, x * amount)) : Math.tanh(x * amount)
@@ -44,7 +45,7 @@ export function ampChain(ac: BaseAudioContext, input: AudioNode, a: Amp) {
 export function pitch(samples: Float32Array, rate: number) {
   const stride = Math.max(1, Math.floor(rate / 11025)),
     hz = rate / stride
-  const max = Math.min(Math.ceil(hz / 60), Math.floor(samples.length / stride / 2))
+  const max = Math.min(Math.ceil(hz / 38) + 1, Math.floor(samples.length / stride / 2))
   let energy = 0
   for (let i = 0; i < max; i++) energy += samples[i * stride] ** 2
   if (energy < max * 0.00001) return 0

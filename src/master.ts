@@ -47,6 +47,7 @@ export function masterBus(ac: BaseAudioContext, input: GainNode) {
   comp.release.value = 0.19
   const drive = ac.createGain(),
     guard = ac.createWaveShaper()
+  guard.oversample = '2x'
   guard.curve = transfer
   const wet = ac.createGain(),
     dry = ac.createGain(),

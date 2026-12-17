@@ -1,0 +1,9 @@
+node_modules/
+dist/
+checks/
+*.log
+*.zip
+.netlify/
+.env
+.env.*
+*.najad

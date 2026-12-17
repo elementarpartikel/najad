@@ -1,0 +1,203 @@
+import { useEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, X, SlidersVertical, Volume2, VolumeX } from 'lucide-react'
+import { Btn, Range, tint, icons } from './components'
+import { muted, type Song, type Track } from './music'
+import { channelPeak, peaks } from './audio'
+
+function Fader({
+  label,
+  value,
+  set,
+  id,
+  run,
+}: {
+  label: string
+  value: number
+  set: (v: number) => void
+  id?: string
+  run: boolean
+}) {
+  const meter = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = meter.current!
+    let timer = 0,
+      peak = 0
+    function tick() {
+      const v = run ? (id ? channelPeak(id) : Math.max(...peaks()) ** 2) : 0
+      peak = Math.max(peak * 0.82, v)
+      const db = 20 * Math.log10(peak)
+      el.style.setProperty('--quiet', Math.max(0, Math.min(100, -db * 2)) + '%')
+      el.classList.toggle('overload', peak >= 1)
+      el.title = peak < 0.003 ? 'Tyst' : db.toFixed(1) + ' dB'
+    }
+    tick()
+    if (run) timer = window.setInterval(tick, 55)
+    return () => window.clearInterval(timer)
+  }, [id, run])
+  return (
+    <div className="fader">
+      <div className="scale">
+        <span>0</span>
+        <span>−12</span>
+        <span>−24</span>
+        <span>−36</span>
+        <span>−48</span>
+      </div>
+      <div className="channelMeter" ref={meter}>
+        <i />
+      </div>
+      <Range label={label} value={value} set={set} />
+      <b>{value === 0 ? '−∞' : (20 * Math.log10(value)).toFixed(1)} dB</b>
+    </div>
+  )
+}
+export function Mixer({
+  p,
+  change,
+  master,
+  focus,
+  active,
+  fx,
+  close,
+  run,
+  blocked,
+}: {
+  p: Song
+  change: (t: Track, patch: Partial<Track>, key?: string) => void
+  master: (v: number) => void
+  focus: (id: string) => void
+  active: string
+  fx: (t: Track) => void
+  close: () => void
+  run: boolean
+  blocked: boolean
+}) {
+  const strips = useRef<HTMLDivElement>(null)
+  const [scrollable, more] = useState(false)
+  useEffect(() => {
+    const el = strips.current!
+    const resize = new ResizeObserver(() => more(el.scrollWidth > el.clientWidth + 1))
+    resize.observe(el)
+    return () => resize.disconnect()
+  }, [p.tracks.length])
+  useEffect(() => {
+    const el = strips.current?.querySelector('.chosen')
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [active])
+  return (
+    <section className="console" aria-label="Mixer">
+      <div className="consoleTop">
+        <SlidersVertical />
+        <h2>Mixer</h2>
+        <small>{p.tracks.length} spår</small>
+        {scrollable && (
+          <div className="mixerScroll">
+            <Btn
+              label="Visa föregående kanaler"
+              onClick={() => strips.current?.scrollBy({ left: -264, behavior: 'smooth' })}
+            >
+              <ChevronLeft />
+            </Btn>
+            <Btn
+              label="Visa fler kanaler"
+              onClick={() => strips.current?.scrollBy({ left: 264, behavior: 'smooth' })}
+            >
+              <ChevronRight />
+            </Btn>
+          </div>
+        )}
+        <Btn label="Stäng mixer" onClick={close}>
+          <X />
+        </Btn>
+      </div>
+      <div className="consoleBody">
+        <div className="strips" ref={strips}>
+          {!p.tracks.length && <p>Lägg till ett spår för att börja mixa.</p>}
+          {p.tracks.map((t, i) => {
+            const Icon = icons[t.kind]
+            return (
+              <div
+                key={t.id}
+                style={tint(t.kind)}
+                className={'strip ' + (active === t.id ? 'chosen ' : '') + (muted(t, p) ? 'silent' : '')}
+                onPointerDown={() => focus(t.id)}
+              >
+                <button className="channelName" title={t.name} onClick={() => focus(t.id)}>
+                  <Icon />
+                  <b>
+                    {i + 1} · {t.name}
+                  </b>
+                </button>
+                <Btn
+                  className="insert"
+                  label={'Mixereffekter ' + t.name}
+                  onClick={() => fx(t)}
+                  aria-pressed={!!t.effects?.some((e) => !e.bypass)}
+                >
+                  Fx <span>{t.effects?.map((e) => e.type).join(' · ') || 'Lägg till'}</span>
+                </Btn>
+                <div className="balance" onDoubleClick={() => change(t, { pan: 0 })}>
+                  <Range
+                    label={'Panorering ' + t.name}
+                    value={(t.pan + 1) / 2}
+                    set={(v) => change(t, { pan: 2 * v - 1 }, t.id + 'pan')}
+                  />
+                  <small>
+                    {!t.pan ? 'Mitt' : (t.pan < 0 ? 'V ' : 'H ') + Math.round(Math.abs(t.pan) * 100)}
+                  </small>
+                </div>
+                <Fader
+                  label={'Mixervolym ' + t.name}
+                  id={t.id}
+                  value={t.volume}
+                  set={(v) => change(t, { volume: v }, t.id)}
+                  run={run}
+                />
+                <div className="ms">
+                  <Btn
+                    label={'Mixer tysta ' + t.name}
+                    disabled={blocked}
+                    aria-pressed={t.mute}
+                    onClick={() => change(t, { mute: !t.mute })}
+                  >
+                    M
+                  </Btn>
+                  <Btn
+                    label={'Mixer solo ' + t.name}
+                    disabled={blocked}
+                    aria-pressed={t.solo}
+                    onClick={() => change(t, { solo: !t.solo })}
+                  >
+                    S
+                  </Btn>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        <div className="strip output">
+          <strong className="channelName">
+            <Volume2 />
+            Master
+          </strong>
+          <div className="mainReadout">
+            Huvudvolym
+            <br />
+            {Math.round(p.master * 100)} %
+          </div>
+          <Fader label="Mastervolym" value={p.master} set={master} run={run} />
+          <div className="ms">
+            <Btn
+              label="Tysta master"
+              aria-pressed={!p.master}
+              disabled={blocked}
+              onClick={() => master(p.master ? 0 : 0.8)}
+            >
+              <VolumeX />
+            </Btn>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}

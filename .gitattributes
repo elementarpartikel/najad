@@ -1,0 +1,8 @@
+* text=auto
+*.bat text eol=crlf
+*.najad binary
+*.ogg binary
+*.flac binary
+*.wav binary
+*.png binary
+*.woff2 binary

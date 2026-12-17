@@ -1,0 +1,374 @@
+.projectButton {
+  background: #33313f;
+  color: #e3ddfa;
+}
+.trackBottom .showCurves {
+  flex: none;
+  padding: 0;
+  position: relative;
+}
+.trackBottom .showCurves svg {
+  width: 16px;
+}
+.showCurves.hasCurve:after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -2px;
+  border-radius: 4px;
+  background: var(--hue);
+  width: 6px;
+  height: 6px;
+}
+.row.autoRow {
+  height: 97px;
+  color: var(--hue);
+  background: #19191f;
+}
+.autoRow .rail {
+  gap: 4px;
+  background: #1f1f27;
+}
+.autoRow .rail > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.autoRow select,
+.sampleSources select {
+  padding: 7px;
+  background: #2c2d39;
+  border: 1px solid #444453;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.autoRow .rail button {
+  height: 24px;
+  width: 25px;
+  padding: 0;
+}
+.autoRow .rail small {
+  color: #c6c6d9;
+}
+.autoRow .rail svg {
+  width: 14px;
+}
+.automationLane {
+  width: var(--lanes);
+  margin-left: 16px;
+  position: relative;
+  cursor: crosshair;
+  touch-action: none;
+  background:
+    repeating-linear-gradient(90deg, #36363d 0 1px, transparent 1px var(--bar)),
+    repeating-linear-gradient(90deg, #282832 0 1px, transparent 1px var(--grid)),
+    linear-gradient(transparent 47px, #393945 47px 48px, transparent 48px);
+}
+.automationLane svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.autoRow.off .automationLane {
+  opacity: 0.42;
+}
+.automationLane button {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+  background: var(--hue);
+  padding: 0;
+  border: 2px solid #232331;
+  cursor: move;
+  touch-action: none;
+}
+.automationLane button:hover:not(:disabled),
+.automationLane button.picked {
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--hue);
+}
+dialog.large:has(.projects, .waveEdit) {
+  width: min(930px, 94vw);
+}
+.projectTools,
+.projectActions,
+.sampleSources,
+.waveTools,
+.waveTimes,
+.waveTimes label,
+.sampleList,
+.projects > p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.projectTools .search {
+  flex: 1;
+  min-width: 190px;
+}
+.projectGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+  gap: 15px;
+  max-height: 54vh;
+  overflow: auto;
+  margin-top: 18px;
+  padding: 1px;
+}
+.projectGrid article {
+  background: #292933;
+  border: 1px solid #40404b;
+  border-radius: 12px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 7px;
+}
+.projectGrid article.active {
+  border-color: var(--purple);
+}
+.projectLink {
+  width: 100%;
+  height: auto;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 7px;
+  padding: 6px;
+}
+.projectLink strong,
+.sampleName,
+.sampleList button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.projectLink strong {
+  font-size: 15px;
+  color: #fff;
+}
+.projectLink small,
+.projectActions small {
+  color: var(--soft);
+}
+.cover {
+  position: relative;
+  background: repeating-linear-gradient(90deg, #191920 0 29px, #23232e 29px 30px);
+  height: 105px;
+  border-radius: 7px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 10px;
+}
+.cover div {
+  position: relative;
+  height: 12px;
+}
+.cover i {
+  position: absolute;
+  height: 100%;
+  opacity: 0.9;
+  background: currentColor;
+  border-radius: 2px;
+}
+.cover > span {
+  text-align: center;
+  color: #abaabd;
+}
+.cover > b {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  color: #fff;
+  background: #4b337ee8;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+.projectActions {
+  border-top: 1px solid #3b3b44;
+  gap: 4px;
+  margin: 6px 6px 0;
+  padding-top: 5px;
+}
+.projectActions small {
+  margin-right: auto;
+}
+.projectActions button {
+  width: 27px;
+  height: 28px;
+  padding: 0;
+}
+.projectActions svg {
+  width: 15px;
+}
+.projectGrid form {
+  display: flex;
+}
+.projects > p {
+  font-size: 12px;
+  margin-bottom: 0;
+}
+.sampleEmpty button {
+  width: 100%;
+  margin-top: 9px;
+}
+.sampleEmpty small {
+  color: var(--soft);
+}
+.sampleName {
+  max-width: 145px;
+  color: var(--hue);
+}
+.sampleSources select {
+  height: 37px;
+  max-width: 52%;
+}
+.sampleList {
+  font-size: 12px;
+  max-height: 94px;
+  overflow: auto;
+  margin: 12px 0;
+  color: var(--soft);
+}
+.sampleList button {
+  max-width: 200px;
+  background: #343343;
+}
+.waveTools {
+  margin-bottom: 13px;
+}
+.sampleSources + .waveTools {
+  margin-top: 16px;
+}
+.waveEdit .waveTools input {
+  width: 260px;
+  margin-right: auto;
+}
+.waveScroll {
+  overflow: auto;
+  background: #14141d;
+  border: 1px solid #414253;
+  border-radius: 9px;
+}
+.waveCanvas {
+  height: clamp(125px, 25vh, 212px);
+  color: #92ddcb;
+  position: relative;
+  touch-action: none;
+  cursor: crosshair;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #30303a calc(10% - 1px) 10%),
+    linear-gradient(transparent 49.7%, #474854 49.7% 50.3%, transparent 50.3%);
+}
+.waveCanvas svg,
+.waveSelection {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.waveSelection {
+  background: #74e4c420;
+  box-shadow: 0 0 0 99999px #171722a8;
+  border-inline: 2px solid #7af7d0;
+}
+.waveSelection i {
+  box-shadow: 0 0 0 1px #13483c;
+  position: absolute;
+  cursor: ew-resize;
+  pointer-events: auto;
+  background: #96f4d8;
+  width: 10px;
+  height: 38px;
+  top: calc(50% - 19px);
+  border-radius: 4px;
+}
+.waveSelection i[data-handle='left'] {
+  left: 0;
+}
+.waveSelection i[data-handle='right'] {
+  right: 0;
+}
+.waveTimes {
+  margin: 14px 0;
+  font-size: 12px;
+  color: #c2c3d6;
+}
+.waveTimes b {
+  flex: 1;
+  text-align: center;
+  color: #91e2cc;
+}
+.waveTimes input:not([type='range']) {
+  padding: 7px;
+  width: 91px;
+}
+.waveTimes button,
+.waveTools button {
+  background: #32323d;
+}
+.waveTimes button[aria-pressed='true'] {
+  color: #ccaeff;
+  background: #473766;
+}
+.waveSliders {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.waveSliders label {
+  background: #292933;
+  border: 1px solid #393944;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 12px;
+}
+.waveSliders b {
+  display: block;
+  margin: 6px 0;
+  color: #ccaefe;
+}
+.waveSliders input[type='range'] {
+  width: 100%;
+}
+.waveEdit p {
+  margin: 14px 0 2px;
+  font-size: 12px;
+}
+@media (max-width: 1150px) {
+  .projectButton span {
+    display: none;
+  }
+  .headerEnd {
+    gap: 3px;
+  }
+  .trackBottom input {
+    margin-left: 2px;
+  }
+  .autoRow .rail {
+    padding-inline: 7px;
+  }
+  .trackBottom button {
+    width: 22px;
+  }
+}
+@media (max-width: 760px) {
+  .waveSliders {
+    grid-template-columns: 1fr 1fr;
+  }
+  .trackBottom input {
+    min-width: 15px;
+  }
+  .waveEdit .waveTools input {
+    width: 100%;
+  }
+  .projectButton {
+    padding: 0 4px;
+  }
+}

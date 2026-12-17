@@ -1,0 +1,681 @@
+dialog.large:has(.editor) {
+  width: min(1040px, 97vw);
+  max-height: 96dvh;
+  background: #1c1c24;
+}
+dialog:has(.editor) section {
+  padding: 16px 21px;
+}
+dialog:has(.editor) .dialogTitle {
+  margin: 0 0 9px;
+}
+dialog:has(.editor) .dialogTitle h2 {
+  font-size: 20px;
+  letter-spacing: -0.4px;
+}
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 12px;
+}
+.edTop,
+.edTop label,
+.edTransport,
+.barTools,
+.editTools,
+.editTools label,
+.edBottom,
+.editRow,
+.editRow > span,
+.stepLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.edTop,
+.edTransport,
+.barTools,
+.editTools {
+  flex-wrap: wrap;
+}
+.edTop {
+  justify-content: space-between;
+}
+.editor label,
+.edBottom > span {
+  color: #babaca;
+}
+.editor input[type='range'] {
+  width: 75px;
+  flex: none;
+  --hue: inherit;
+}
+.editor input:not([type='range']) {
+  width: 146px;
+  padding: 8px 10px;
+}
+.editor select {
+  border: 1px solid #44444f;
+  border-radius: 7px;
+  padding: 6px;
+  background: #282833;
+}
+.edTop select[aria-label='Instrument'] {
+  width: 164px;
+  color: var(--hue);
+  font-weight: 620;
+}
+.edTransport {
+  padding: 7px;
+  background: #131318;
+  border-radius: 10px;
+  gap: 5px;
+}
+.edTransport button,
+.editTools button,
+.barTools button,
+.edTop button {
+  height: 30px;
+  font-size: 12px;
+  padding: 0 9px;
+  gap: 6px;
+  background: #30303a;
+}
+.edTransport span {
+  font: 600 13px Space;
+  min-width: 102px;
+  flex: 1;
+  text-align: center;
+  letter-spacing: 0.3px;
+  font-variant-numeric: tabular-nums;
+}
+.edTransport .take {
+  background: #ff617823;
+  color: #ff879b;
+}
+.edTransport .take i {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ff6477;
+}
+.edTransport .take[aria-pressed='true'] {
+  background: #fb506c;
+  color: white;
+}
+.take[aria-pressed='true'] i {
+  border-radius: 1px;
+  background: white;
+}
+.redTime {
+  color: #ff879b;
+}
+.editor .keyboard,
+.editor .padBoard {
+  margin: 0;
+  height: clamp(78px, 11.8dvh, 106px);
+}
+.editor .padBoard button {
+  background: linear-gradient(160deg, #393346, #272638);
+  border: 1px solid #594d74;
+  box-shadow: inset 0 -4px #181620;
+  gap: 7px;
+}
+.editor .padBoard small {
+  font-size: 12px;
+  color: #e5e2fb;
+}
+.editor .padBoard b {
+  font-size: 17px;
+}
+.editor .padBoard button[aria-pressed='true'] small {
+  color: #1d1926;
+}
+.editor .keyboard button {
+  gap: 2px;
+}
+.editor .keyboard button.black {
+  padding-bottom: 6px;
+}
+.editTools,
+.barTools {
+  gap: 6px;
+}
+.editTools i {
+  height: 21px;
+  width: 1px;
+  margin: 0 4px;
+  background: var(--line);
+}
+.editTools label {
+  min-width: 0;
+  margin-inline: 4px;
+}
+.editTools .lucide,
+.barTools .lucide,
+.edTransport .lucide {
+  width: 16px;
+  height: 16px;
+}
+.barTools button {
+  height: 26px;
+  min-width: 29px;
+  font-size: 11px;
+}
+.barTools select {
+  padding-block: 4px;
+}
+.barTools .copyBar {
+  margin-left: auto;
+  background: transparent;
+}
+.editor button[aria-pressed='true']:not(.cell, .black, .take, .padBoard button, .keyboard button) {
+  background: color-mix(in srgb, var(--hue) 16%, #202028);
+  color: var(--hue);
+}
+.noteViewport {
+  max-height: clamp(175px, calc(96dvh - 407px), 530px);
+  overflow: auto;
+  border-radius: 8px;
+  border: 1px solid #3c3b4a;
+  background: #131318;
+}
+.noteCanvas {
+  --label: 64px;
+  min-width: 680px;
+  position: relative;
+}
+.machine .noteCanvas {
+  --label: 235px;
+  min-width: 740px;
+}
+.editRow {
+  gap: 0;
+  height: 21px;
+  position: relative;
+}
+.machine .editRow {
+  height: clamp(34px, 5.6dvh, 59px);
+}
+.editRow > span {
+  width: var(--label);
+  flex: none;
+  padding-inline: 4px;
+  gap: 3px;
+  background: #32323e;
+  height: 100%;
+  border-bottom: 1px solid #1a1b22;
+}
+.editRow > span button {
+  height: 100%;
+  font-size: 11px;
+  padding: 0 5px;
+}
+.editRow .rowName {
+  width: 100%;
+  color: #e9e9ee;
+}
+.machine .rowName {
+  width: 88px;
+  justify-content: flex-start;
+}
+.machine .editRow select {
+  width: 102px;
+  font-size: 11px;
+  padding: 4px;
+}
+.machine .editRow .lucide {
+  width: 15px;
+}
+.blackRow > span {
+  background: #1d1d24;
+}
+.stepLine {
+  position: relative;
+  gap: 0;
+  flex: 1;
+  height: 100%;
+}
+.stepLine .cell {
+  height: 100%;
+  flex: 1;
+  padding: 0;
+  border-radius: 0;
+  background: #30303b;
+  border: solid #21212b;
+  border-width: 0 1px 1px 0;
+}
+.blackRow .cell {
+  background: #27272f;
+}
+.stepLine .cell:nth-child(4n + 1) {
+  border-left: 1px solid #555664;
+}
+.stepLine .cell:hover:not(:disabled) {
+  background: #464450;
+}
+.machine .stepLine .cell {
+  border: 2px solid #1b1b22;
+  border-radius: 7px;
+  touch-action: none;
+}
+.machine .stepLine .cell:nth-child(8n + 1),
+.machine .stepLine .cell:nth-child(8n + 2),
+.machine .stepLine .cell:nth-child(8n + 3),
+.machine .stepLine .cell:nth-child(8n + 4) {
+  background: #3b3a49;
+}
+.machine .stepLine .cell[aria-pressed='true'] {
+  background: var(--hue);
+  box-shadow: inset 0 -3px #0002;
+}
+.machine .stepLine .cell.strong[aria-pressed='true'] {
+  background: #ffb373;
+}
+.machine .cell.strong:after {
+  content: '';
+  height: 5px;
+  width: 5px;
+  border-radius: 50%;
+  background: #401c10;
+}
+.cell.now {
+  box-shadow: inset 0 0 0 1px var(--hue);
+}
+.noteCanvas .stepRuler {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 21px;
+  background: #202029;
+  color: var(--soft);
+  font-size: 11px;
+}
+.stepRuler > span {
+  padding-inline: 10px;
+  background: #272730;
+}
+.stepRuler small {
+  flex: 1;
+  text-align: center;
+  font-size: 10px;
+}
+.stepRuler small:nth-child(4n + 1) {
+  color: #fff;
+  font-weight: 650;
+}
+.editorGuide {
+  position: absolute;
+  inset: 0 0 0 var(--label);
+  pointer-events: none;
+  z-index: 6;
+  overflow: hidden;
+}
+.editorGuide div {
+  height: 100%;
+  position: absolute;
+  width: 2px;
+  background: #f8f6ff;
+  box-shadow: 0 0 8px #fff8;
+}
+.editorGuide div.live {
+  background: #ff5468;
+}
+.stepLine .noteBlock {
+  position: absolute;
+  height: 100%;
+  padding: 0;
+  background: var(--hue);
+  touch-action: none;
+  border-radius: 4px;
+  border: 1px solid #24242c;
+  cursor: grab;
+  z-index: 1;
+  min-width: 6px;
+}
+.noteBlock.picked,
+.stepLine .noteBlock:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 2px #fff;
+  background: var(--hue);
+  z-index: 3;
+  opacity: 1 !important;
+}
+.noteBlock i {
+  position: absolute;
+  right: 0;
+  width: min(12px, 35%);
+  height: 100%;
+  cursor: ew-resize;
+}
+.noteBlock i:after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 25%;
+  height: 50%;
+  width: 2px;
+  background: #0006;
+}
+.edBottom {
+  justify-content: space-between;
+  line-height: 1.45;
+}
+.edBottom .primary {
+  flex: none;
+}
+.dock button.mixToggle {
+  height: 48px;
+  flex-direction: column;
+  gap: 3px;
+}
+.mixToggle small {
+  font-size: 10px;
+}
+main.mixing {
+  grid-template-rows: 46px minmax(0, 1fr) auto 30px;
+}
+.console {
+  background: #1f1f27;
+  min-width: 0;
+  border-top: 1px solid #474752;
+  box-shadow: 0 -6px 21px #0002;
+  z-index: 3;
+}
+.consoleTop,
+.consoleBody,
+.strips,
+.strip,
+.balance,
+.ms,
+.channelName {
+  display: flex;
+  align-items: center;
+}
+.consoleTop {
+  padding: 0 12px;
+  gap: 9px;
+  height: 35px;
+  border-bottom: 1px solid #373740;
+}
+.consoleTop > svg {
+  color: #c3a9ff;
+}
+.consoleTop h2 {
+  font-size: 15px;
+}
+.consoleTop small,
+.strips p {
+  color: var(--soft);
+}
+.consoleTop > button {
+  margin-left: auto;
+}
+.mixerScroll {
+  display: flex;
+  gap: 6px;
+  padding-left: 8px;
+}
+.mixerScroll button {
+  background: #35353f;
+  height: 24px;
+  padding: 0 6px;
+}
+.edBottom .primary {
+  max-width: 45%;
+  overflow: hidden;
+}
+.editor .stepLine .cell:disabled,
+.editor .stepLine .noteBlock:disabled {
+  opacity: 0.68;
+}
+.consoleBody {
+  align-items: stretch;
+}
+.strips {
+  overflow-x: auto;
+  flex: 1;
+  background: #17171d;
+  align-items: stretch;
+}
+.strips p {
+  margin: auto;
+}
+.strip {
+  flex-direction: column;
+  width: 132px;
+  flex: none;
+  background: #24242d;
+  border-right: 1px solid #131319;
+  padding: 0 10px 9px;
+  gap: 6px;
+  border-top: 3px solid var(--hue);
+}
+.strip.chosen {
+  background: #31303d;
+}
+.channelName {
+  height: 29px;
+  width: 100%;
+  padding: 0;
+  gap: 6px;
+  font-size: 12px;
+  justify-content: flex-start;
+  color: white;
+}
+.channelName b,
+.insert span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.channelName svg {
+  width: 16px;
+  color: var(--hue);
+}
+.strip .insert {
+  height: 25px;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0 7px;
+  background: #19191f;
+  color: var(--hue);
+  font-size: 12px;
+}
+.insert span {
+  font-size: 10px;
+  color: #bebecd;
+}
+.strip .insert[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--hue) 18%, #15151b);
+}
+.balance {
+  width: 100%;
+  gap: 7px;
+  height: 22px;
+}
+.balance input {
+  width: 100%;
+  --hue: inherit;
+}
+.balance small {
+  width: 32px;
+  text-align: right;
+  font-size: 10px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.fader {
+  --travel: clamp(95px, 17vh, 187px);
+  width: 100%;
+  height: calc(var(--travel) + 22px);
+  position: relative;
+}
+.scale,
+.channelMeter {
+  position: absolute;
+  height: var(--travel);
+  top: 0;
+}
+.scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #a6a6b8;
+  text-align: right;
+  left: 8px;
+  font-size: 9px;
+}
+.channelMeter {
+  width: 11px;
+  left: 36px;
+  background: linear-gradient(#ff566a 0 6%, #ffcd6d 14%, #48e1b5 37%, #37ad8c 100%);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.channelMeter i {
+  display: block;
+  background: #121218;
+  height: var(--quiet, 100%);
+  transition: height 45ms;
+}
+.channelMeter.overload {
+  outline: 2px solid #ee6677;
+}
+.fader input[type='range'] {
+  position: absolute;
+  width: var(--travel);
+  transform: rotate(-90deg) translateX(-100%);
+  transform-origin: top left;
+  left: 55px;
+  top: 0;
+  height: 36px;
+  --hue: inherit;
+}
+.fader input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  box-shadow: 0 0 0 3px #111119;
+}
+.fader input[type='range']::-webkit-slider-thumb {
+  height: 31px;
+  width: 15px;
+  margin-top: -12px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #aaaab9, #f2f2f6 44%, #4b4b55 45% 55%, #e0e0e8 56%, #adadbd);
+  border: 1px solid #dadbe0;
+}
+.fader b {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  text-align: center;
+  font: 550 12px Space;
+  color: #efeffb;
+}
+.ms {
+  width: 100%;
+  gap: 5px;
+}
+.ms button {
+  background: #363641;
+  flex: 1;
+  height: 25px;
+  font-size: 11px;
+}
+.ms button[aria-pressed='true'] {
+  background: #ff938e;
+  color: #321118;
+}
+.ms button:nth-child(2)[aria-pressed='true'] {
+  background: #ffcf74;
+  color: #382611;
+}
+.strip.silent .fader {
+  opacity: 0.55;
+}
+.strip.output {
+  --hue: #b99dfd;
+  background: #2e293b;
+  border-left: 1px solid #474052;
+}
+.mainReadout {
+  height: 53px;
+  display: grid;
+  place-items: center;
+  line-height: 1.6;
+  text-align: center;
+  color: #c5badd;
+  font-size: 12px;
+}
+.processor details {
+  grid-column: 1/-1;
+  color: #c8c8d8;
+  font-size: 12px;
+}
+.processor summary {
+  cursor: pointer;
+  padding: 4px;
+}
+.processor details label,
+.processor details > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px;
+}
+.processor details input {
+  max-width: 51%;
+}
+@media (max-height: 720px) {
+  .editor {
+    gap: 6px;
+  }
+  .editor .keyboard,
+  .editor .padBoard {
+    height: 75px;
+  }
+  .editor .keyboard button {
+    padding-bottom: 4px;
+    font-size: 11px;
+  }
+  .editor .keyboard button.black {
+    padding-bottom: 4px;
+  }
+  .noteViewport {
+    max-height: clamp(156px, calc(96dvh - 363px), 350px);
+  }
+  dialog:has(.editor) section {
+    padding: 10px 15px;
+  }
+  .machine .editRow:not(.stepRuler) {
+    height: clamp(32px, 5.4dvh, 38px);
+  }
+}
+@media (max-width: 980px) {
+  .edTransport,
+  .editTools,
+  .edTop {
+    gap: 4px;
+  }
+  .edTop input[type='range'],
+  .editTools input[type='range'] {
+    width: 58px;
+  }
+  .editor input:not([type='range']) {
+    width: 117px;
+  }
+  .edTop select[aria-label='Instrument'] {
+    width: 140px;
+  }
+  .edTransport button,
+  .editTools button,
+  .edTop button {
+    padding: 0 6px;
+    font-size: 11px;
+  }
+  .strip {
+    width: 114px;
+  }
+}

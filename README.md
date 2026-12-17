@@ -1,0 +1,356 @@
+# Najad Studio 0.10.2
+
+En svenskspråkig musikstudio för Chrome. Inga elevkonton, externa typsnitt, analysverktyg eller molntjänster behövs. Inspelat och importerat ljud stannar på enheten när du arbetar i studion.
+
+## Prova på datorn
+
+Dubbelklicka på **Starta Najad Studio.bat** i `C:\Najad` på Windows. Filen öppnar [Najad Studio](http://127.0.0.1:4173/) i standardwebbläsaren. Låt det första kommandofönstret vara öppet medan du arbetar. När du är klar kan du stänga fönstret för att stoppa servern.
+
+Om du föredrar att starta servern manuellt kan du köra följande kommando i `C:\Najad` och sedan öppna länken ovan.
+
+```powershell
+npm.cmd run preview -- --host 127.0.0.1
+```
+
+Den lokala adressen fungerar bara på datorn som kör servern. Använd samma adress och Chrome-profil varje gång så att projekten och appens lokala data finns kvar.
+
+## Installera på Chromebook
+
+1. Packa upp **Najad-Studio-0.10.2-webb.zip** på en statisk HTTPS-webbserver. Samma innehåll finns i katalogen `dist`. Filerna kan ligga i exempelvis en egen katalog `/najad/`. Använd en stabil adress som slutar med snedstreck. Behåll mappstrukturen.
+2. Kontrollera att servern levererar `sw.js` som JavaScript och `manifest.webmanifest` som `application/manifest+json`. Låt webbläsaren kontrollera om `sw.js` och `index.html` har ändrats. En inloggningssida eller omdirigering som ersätter en ljudfil eller ett skript kan förstöra offlinefunktionen. Zip-filen och dubbelklick på index.html kan inte installera en PWA.
+3. Öppna adressen i Chrome i elevens vanliga profil med nätverk. Välj **Arkiv → Installera appen** eller installationsknappen i Chrome. Skolans IT-administratör kan även lägga till webbappen via dess URL i Google Admin.
+4. Starta appen en gång med uppkoppling i varje elevprofil och vänta på **Redo offline**. Programmet och biblioteket är tillsammans cirka 45 MB. En genväg i startmenyn innebär inte i sig att alla ljud hunnit laddas ned.
+5. Om eleverna ska spela in, tillåt mikrofonen och gör en kort provtagning med hörlurar. Pilotlektionerna fungerar utan mikrofon. Kontrollera att kommunens policy tillåter mikrofon, fillagring, hämtning av projektfiler och användning av webbappen offline.
+
+### Uppdatera från tidigare versioner
+
+Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att **Tillgänglighet** finns i **Arkiv** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
+
+## Klassrumspilot i 0.10
+
+Packa upp **Najad-Studio-0.10-klassrum.zip** separat. Öppna **Pilotguide.html** i Chrome eller skriv ut på A4. Guiden innehåller förberedelser, tre tidssatta förslag, ett elevblad och ett protokoll för gruppen. Samma guide finns i appen under **Arkiv → Lärarverktyg → Pilot**. Här går det också att prova offlinepaket, lokal skrivning och läsning samt ljud. Bekräfta själv att ljudet hörs. Kör detta med wifi avstängt efter omstart i varje elevprofil.
+
+### Sex lektionsfiler
+
+| Nivå | Lektionsfil | Tid | Övning |
+| --- | --- | --- | --- |
+| Åk 1–3 | Min första rytm | 20 min | Två klappar |
+| Åk 1–3 | Fågel och björn | 25 min | Ljust eller mörkt? |
+| Åk 4–6 | Pausen som hörs | 30 min | Hitta pausen |
+| Åk 4–6 | Basen som återkommer | 30 min | Ett ostinato |
+| Åk 7–9 | Forma en refräng | 40 min | Hör formen |
+| Åk 7–9 | Byt tonläge | 40 min | Transponera |
+
+1. Välj **Lärarverktyg → Lektionsbank**. Läs stöd, utmaning och lyssningsfråga. Hämta filen direkt eller öppna som ett nytt projekt och anpassa under **Skapa uppgift**. Valfri övning kan kopplas även till en egen uppgift.
+2. Dela en lokal .najad-fil per elev. Eleven öppnar den via **Arkiv → Öppna projekt**, väljer **Öva** i uppgiften och provar övningen. Efter rätt svar kan eleven välja **Använd i låten**. Återgå till **Lektionsuppgift** för att markera steg, fylla i frivillig kod och hämta ett elevsvar.
+3. I **Lärarverktyg → Elevsvar** kan du välja upp till 40 uppgiftsfiler. Översikten visar uppgift, egenmarkerade steg och reflektion. Dubbla koder markeras. Välj ett svar för att lyssna på början, skriva och hämta en kommentar. Öppna en lokal kopia för hela låten. Listan stängs då. Hämta kommentarer innan du lämnar listan eller väljer nya filer. CSV innehåller radnummer, eventuell kod och status. Fritext och ljud följer bara med projektfilerna.
+4. Lämna tillbaka rätt projektfil och låt eleven öppna den i studion. Ordet **Klar** visar att den kopplade övningen fått rätt svar i den här projektkopian. Elever kan själva ändra filer och steg. Använd uppgifterna som stöd för samtal.
+
+Använd olika webbläsarprofiler för lärare och elever. Uppgifter, lokala kopior, historik, framsteg och inställningar kan vara åtkomliga för andra i samma profil. Elevkoder kan gå att koppla till en person. Undvik namn och röster i försöket. Hämta viktiga projektfiler före utloggning, särskilt på enheter där profiler rensas. Kontrollera skolans lösning för filbyte utan nätverk före passet.
+
+### Tillgänglighet
+
+Öppna **Arkiv → Tillgänglighet**. Välj hög kontrast, större text och knappar i menyer och lektioner, minskad rörelse eller bildstöd. Bildstöd visar tonerna, anslagen och deras placering i tid. Det kan ge ledtrådar till rätt svar och kan slås av för enskilda övningar. Inställningarna stannar i profilen.
+
+Använd Tab från sidans början för att hoppa till tidslinjen, uppspelning eller tillgänglighet. Enter markerar ett klipp, Skift + piltangent flyttar markeringen, F2 öppnar redigering av toner eller inspelat ljud. Vissa moment, exempelvis att rita kurvor, kräver fortfarande pekdon eller pekskärm. Prova relevanta hjälpmedel och de faktiska elevdatorerna inför start.
+
+## Studio och musikskola
+
+### Börja med en loop eller ett eget ljud
+
+Välj **Arkiv → Nytt projekt → Skapa nytt**. På bredare skärmar öppnas ljudbiblioteket med **Loopar** valt. På mindre skärmar eller när steg-för-steg-guiden är öppen kan du välja **Hitta loopar**. Lyssna med ▶ och klicka på loopens namn eller dra den till den tomma tidslinjen. Du kan också börja med att spela synth, spela in rösten eller importera ljud. Välj **Beat** i vänsterkanten för att bygga en egen rytm i trummaskinen.
+
+Verktygen finns längs vänsterkanten. **Ljud** visar och döljer biblioteket till höger. Längst ned hittar du uppspelning, inspelning och tempo. Första gången du öppnar Najad Studio visas ett tomt projekt. Vid nästa start öppnas ditt senast sparade lokala projekt. Du kan välja **Arkiv → Öppna exempellåt** för att utforska *Midnattsljus*.
+
+### Musikskola
+
+Välj **Skola** till vänster. Välj årskurs eller **Alla**. Varje årskursgrupp har åtta övningar. De 24 övningarna går från puls, melodi och klang till motakt, ackord, intervall och synkoper. Lyssna på förebilden. Markera rytmsteg eller välj ett svar och tryck på **Kontrollera svar**. Vid fel får du en ledtråd och kan försöka igen. Efter ett rätt svar kan du lägga in exemplet i låten vid spelhuvudet.
+
+Avklarade övningar sparas för den lokala webbläsarprofilen och är gemensamma för alla som delar den profilen. **Börja om** nollställer framstegen. De två guidade låtbyggena i elevläget finns kvar under **Öva**.
+
+### Körstämmor
+
+Markera en ren inspelning av en ensam sångröst och öppna **Sång**. Välj skala och **Körstämma**. Du kan välja ters över eller under, kvint över eller oktav under. I dur och moll följer stämman skalan. Kromatiskt läge har fasta intervall. **Reaktionshastighet** styr hur snabbt korrigeringen anpassar sig vid tonbyten.
+
+Blanda med originalstämman med **Körandel** eller kryssa för **Eget körspår** när du arbetar med ett befintligt klipp. Tryck på **Bearbeta röst**. Tonkurvorna visar den uppskattade ursprungstonen och de beräknade måltonerna. Lyssna före och efter och välj **Lägg till körspår** om du vill ha den nya stämman separat. Den placeras på samma ställe som originalet. Flera samtidiga röster, brus och stora tonsteg kan ge hörbara fel. Prova först ett kort klipp.
+
+### Fler ljud och stilar
+
+Öppna **Ljud → Ljudpaket** och sök exempelvis efter *house*, *lo-fi*, *jazz*, *folk* eller *afropop*. Det finns 24 nya paket med fyra redigerbara stämmor vardera. Testa också att söka på *Najad* i **Instrument** för att hitta de tolv nya klangerna.
+
+### Versionshistorik på enheten
+
+Öppna **Versioner** under tidslinjen eller **Arkiv → Versionshistorik**. När du lägger till eller tar bort spår och klipp, ändrar toner, bearbetar ljud eller byter tempo sparas föregående läge automatiskt. Vid små ändringar som text och volym sparas ett tidigare läge högst en gång per minut. Den vanliga autosparningen fortsätter under arbetet. **Spara version** gör en namngiven ögonblicksbild av låten precis som den ser ut nu.
+
+- **Öppna kopia** lämnar din nuvarande låt orörd och skapar en ny låt med den valda versionen.
+- **Återställ** byter innehållet i den öppna låten. Du kan ångra med Ctrl + Z.
+- Nedladdningsknappen hämtar en enskild version som projektfil. Under **Mina projekt** kan du även se versionerna för andra låtar.
+- **Rensa historiken** tar bort äldre versioner av den valda låten. Raderar du ett helt projekt försvinner också dess historik. Äldre versioner kan innehålla inspelningar som har tagits bort från tidslinjen.
+
+Upp till 12 versioner per låt delar på högst 96 MB ljud i historiken. Oförändrade inspelningar lagras en gång för dessa versioner. När utrymmet fylls kan äldre versioner försvinna, även namngivna. En enskild version med mer ljud än så ryms inte. Historiken stannar i samma webbläsarprofil och följer inte med i en exporterad projektfil. Hämta därför viktiga versioner som separata **.najad**-filer, särskilt på delade eller centralt rensade skoldatorer.
+
+## Verktyg från 0.8
+
+### Förenklat elevläge
+
+Klicka på ryggsäcken **Elevläge** uppe till höger. Om det redan finns musik på tidslinjen kan du välja **Börja i ett nytt projekt**. Den tidigare låten finns kvar i Mina projekt. I **Öva** bygger du först en låt med beat, bas och melodi. Lyssna på delen för att låsa upp nästa övning, där du bygger en refräng med piano, melodi och beat. Övningarna lägger till riktiga spår vid slag 1 respektive 9. Befintliga spår ligger kvar. Välj **Ångra** om du råkar lägga till fel ljud.
+
+Byt mellan övningarna med listan högst upp. **Avsluta elevläge** visar hela verktygsuppsättningen igen. Valet sparas i webbläsarprofilen och påverkar inte projektfilen. Eleven kan själv byta läge.
+
+### MIDI-filer
+
+Välj **Arkiv → Importera MIDI-fil**. Markera önskade spår och välj **Öppna som ny låt** eller **Infoga vid spelhuvudet**. Vid infogning följer spåren projektets tempo och taktart. En ny låt använder första tempot avrundat till 50–200 BPM och första taktarten om den stöds, annars 4/4. Filer med musikalisk tidsbas (PPQ) av typ 0 och 1 stöds, upp till 2 MB, 128 spår och 30 000 toner. För att begränsa minnesåtgången kan du importera högst 30 minuters sammanlagd klipplängd åt gången.
+
+Varje spår delas upp per kanal. Instrumentet vid första tonen matchas till ett lokalt ljud. Trummor på kanal 10 fördelas på fem trumljud. Anslag och sustainpedal läses in. Långa partier delas i klipp på högst åtta takter eller 32 fjärdedelar. En ton över en klippgräns kan få ett nytt anslag. Tempoväxlingar, pitch bend och övrig MIDI-automation följer inte med.
+
+I **Exportera → MIDI-fil** väljer du ett eller alla notspår. Typ 1 med 480 pulser per fjärdedel. Exporten tar med klippens placering, upprepningar, trummor, anslag och låtens transponering, även på tystade spår. Fler än 15 melodistämmor delar kanaler. För att behålla exakta ljud, inspelningar och effekter, spara även ett Najad-projekt eller en färdig WAV-mix.
+
+### Noter och utskrift
+
+Välj **Noter** i vänsterkanten och välj ett melodiklipp eller **Ny melodi på eget spår**. Välj notvärde och klicka på tonerna. Med **Ackord** stannar markören kvar så att du kan lägga flera toner samtidigt. Gå framåt med pilen. Välj ett steg genom att klicka på en not eller paus, eller använd reglaget. Ändra ton, radera eller ångra. **Spara noter** uppdaterar samma klipp som i pianorullen. Spara före byte av klipp.
+
+Välj G- eller F-klav och **Skriv ut noter**. I Chrome kan du även välja att spara som PDF lokalt. För kortare spår finns **Visa hela spåret** upp till 64 takter, med en gräns för täta arrangemang. Notbilden avrundar till sextondelar och visar samtidiga toner som ackord på ett notsystem. Trumspår och inspelat ljud visas inte som noter.
+
+### Gitarrstudio
+
+Välj **Gitarr** och ett befintligt spår eller en ny elgitarr med riff. Välj mellan fyra förstärkare, överstyrning eller fuzz och justera gain, ton, volym och eko. **Provspela klipp** spelar spårets första klipp eller ett exempel. **Utan förstärkare** kopplar förbi kedjan. Spara valet på spåret för att använda det vid uppspelning och WAV-export.
+
+Välj ljudkort eller mikrofon som ljudingång i Chrome. **Starta stämapparat** och slå an en sträng i taget. Mittfältet visar när du är nära rätt ton. Klicka på E2, A2, D3, G3, B3 eller E4 för att höra referensen. Medhörning är av från början. Använd hörlurar och börja med låg volym. **Spela in gitarr** startar en ren tagning vid spelhuvudet på ett nytt spår med förstärkaren sparad som en redigerbar effekt. Avsluta med den röda knappen.
+
+### Ljudredigering
+
+Dubbelklicka på ett ljudklipp. Välj att behålla, tysta eller klippa bort markeringen. **Ljudtempo** går från 50 till 200 procent och **Tonhöjd** från −12 till +12 halvtoner. Förhandslyssna innan du väljer **Använd på klipp**. Vid stora ändringar kan särskilt slagverk och röster få hörbara artefakter. Använd korta klipp på enklare enheter.
+
+## Verktyg från 0.7
+
+### Prova lektionsuppgiften Sista bussen
+
+Öppna **Arkiv → Öppna projekt** och välj `Sista-bussen.najad`. Exempelfilen distribueras separat från webbpaketet. Eleverna får åtta takter med trummor, piano och bas. Uppgiften är att ge refrängen en egen karaktär trots att ackorden är samma som i versen. Den går att genomföra med enbart Chromebookens tangentbord och hörlurar.
+
+### MIDI-keyboard och trummor
+
+1. Anslut ett USB-keyboard. Öppna **Spela instrument**, Beatmaker eller ett befintligt notklipp. Klicka på **MIDI** längst ned i instrumentfönstret. [Chrome begär tillstånd för MIDI](https://developer.chrome.com/blog/web-midi-permission-prompt). Använd samma HTTPS-adress som vid installationen eller lokal provkörning via localhost.
+2. Välj ingång om det finns flera enheter. Spela fritt, använd steginmatning eller tryck på **Spela in** och vänta ut inräkningen. Vid inspelning sparas tonernas längd, anslagsstyrka och samtidiga toner. Sustainpedalen förlänger tonerna tills pedalen släpps. Välj **Lägg till i låten** eller **Spara ändringar**.
+3. I Beatmaker styr noterna 35 och 36 bastrumman, 38 och 40 virveln, 39 handklapp, 42 och 44 stängd hi-hat och 46 öppen hi-hat.
+4. Dra ur enheten eller tryck på urkopplingsknappen för att avsluta. Lyssningen avslutas när instrumentfönstret stängs. Om behörighet saknas kan du fortfarande spela med skärmtangenter eller bokstavstangenter. MIDI-stödet avser hårdvaruinmatning. Det omfattar inte import eller export av MIDI-filer, MIDI-utgång eller SysEx.
+
+### Låtstruktur och textstudio
+
+- Välj **Form** till vänster. Lägg till exempelvis Intro, Vers, Refräng och Outro. Varje del börjar efter den föregående. Välj namn, färg och antal takter. En låt kan ha upp till 64 delar med 1–64 takter i varje.
+- Dra i handtaget eller använd pilarna för att flytta en del. Med **Flytta och duplicera även klipp och automation** aktiverat redigeras alla spår samtidigt. Klipp som korsar en gräns delas. Ångra med Ctrl + Z efter att du stängt fönstret. Vid enbart namnbyte, ändrad längd eller borttagning av en markering ligger ljudet kvar. Låtens ljudlängd styrs av klippen.
+- Klicka på en färgad markering ovanför taktlinjalen för att gå till början av delen. Använd upprepningssymbolen för att välja delen som loopområde. Klicka sedan på Spela.
+- I **Text** kan du skriva en allmän låttext eller egna rader och ackord per del. Kryssa i **Följ låten** för att visa aktuell del under uppspelning. När du börjar skriva slutar texten att växla automatiskt. Ackorden i textstudion är text. Använd **Ackord** för att skapa ett klingande ackordspår.
+- **Anteckningar** gäller hela låten. **Hämta allt som textfil** sparar text, ackord, taktnummer och anteckningar. Allt ingår också i projektfilen.
+
+### Mastering
+
+Klicka på **Master** vid huvudvolymen eller välj **Exportera → Välj mastering**. Välj Balanserad, Pop, Varm, Dans eller Tal. Provlyssna på upp till åtta takter från markören. Växla mellan Före och Efter medan musiken spelar och justera styrkan. **Använd mastering** sparar profilen i låten. Stäng av mastering i samma fönster för att återgå till originalmixen.
+
+Profilerna använder EQ, kompressor och mjuk toppbegränsning på stereomixen. **Automatisk nivå vid WAV-export** justerar den färdiga filens högsta samplingsvärde mot −1 dBFS med högst 12 dB höjning. Detta är toppnormalisering. Det garanterar inte samma upplevda ljudstyrka mellan låtar. Uppspelningen i studion inkluderar profilen, medan den slutliga nivåjusteringen sker först vid export.
+
+### Skapa, lämna in och kommentera en egen uppgift
+
+1. **Läraren** öppnar en befintlig låt, en projektmall eller ett nytt tomt projekt. Välj **Arkiv → Lärarverktyg**. Fyll i namn, mål, tid och upp till tolv steg. Med **Spara uppgift** kan du öppna Uppgift och prova elevvyn.
+2. Välj **Spara och hämta elevkopia**. Filen innehåller alla använda spår, inspelningar, låttexter och anteckningar. Kontrollera innehållet innan du delar den. Elevens reflektion, tidigare återkoppling och avbockningar tas bort i elevkopian. Utgå från din egen förlaga för att undvika att en elevs musik eller röst delas med andra.
+3. **Eleven** öppnar filen via **Arkiv → Öppna projekt**. En ny lokal låt skapas vid varje import. Fortsätt arbetet från **Projekt** nästa gång. Under **Uppgift** kan eleven bocka av steg, skriva en reflektion och välja **Hämta elevsvar**. Ge filen ett särskiljande namn innan den lämnas in.
+4. **Läraren** öppnar elevsvaret, lyssnar på låten och väljer **Lärarverktyg → Återkoppling**. Skriv en kommentar och välj **Spara och hämta med återkoppling**. När eleven öppnar den returnerade filen visas kommentaren i uppgiften.
+
+Alla steg fungerar med lokala filer. Överför filerna med kommunens valda metod, exempelvis ett USB-minne där det är tillåtet. Inga filer skickas automatiskt. Lärarverktygen är tillgängliga för alla användare och har ingen inloggning eller behörighetskontroll.
+
+## Verktyg från 0.6
+
+### Börja med en projektmall
+
+Klicka på **Mallar** till vänster eller **Arkiv → Projektmallar**. Varje val skapar en ny lokal låt med färdiga spår och tre steg. Klicka på ett steg för att bocka av det. Välj **Till studion** och öppna listan igen med **Uppgift** längst ned i tidslinjen. Avbockningarna sparas med låten och följer med i projektfilen.
+
+| Övning | Tid | Mål |
+| --- | --- | --- |
+| Bygg ett beat | 15 min | Skilj på puls och rytm i Beatmaker. |
+| Fyra popackord | 20 min | Jämför två sätt att spela samma följd. |
+| Sjung en refräng | 25 min | Spela in en egen sång över ett komp. |
+| Berätta med ljud | 20 min | Mixa berättarröst, musik och miljöljud. |
+| Vers och refräng | 30 min | Skapa kontrast mellan två låtdelar. |
+| Mixa en ensemble | 30 min | Arbeta med grupper, panorering och reverb. |
+
+### Sångstudio
+
+1. Använd hörlurar och placera markören. Välj **Sång → Spela in sång** och tillåt mikrofonen. Klicka på fyrkanten för att avsluta tagningen. Sångstudion öppnas igen. Du kan också välja ett ljudklipp i projektet eller importera en fil.
+2. Välj **Ren röst**, **Pop**, **Varm**, **Rymd** eller **Tal**. Välj rätt tonart eller **Kromatisk** för närmaste halvton. Öka tonhöjdskorrigeringen för större förändring. Ställ ned den till noll för tal. Brusgrinden dämpar svaga partier mellan orden. För hög nivå kan klippa bort svaga stavelser.
+3. Klicka på **Bearbeta röst** och jämför **Före** med **Efter**. Ställ om reglagen och bearbeta igen vid behov. **Använd sång** ersätter det valda klippet eller skapar ett nytt spår om du importerade en fil direkt i sångstudion. Ångra med Ctrl + Z. Gör gärna en projektkopia om du vill behålla flera versioner.
+
+Bearbetningen görs lokalt i mono efter inspelningen. Använd en ensam röst utan komp i mikrofonen. Vibrato, flera samtidiga toner och starkt bakgrundsljud kan ge hörbara fel. Brusgrinden separerar inte rösten från störningar medan du sjunger. Effekterna ryms inom klippets längd. Använd högst fem minuter ljud per klipp.
+
+### Ackordverktyg
+
+Välj **Ackord**. Klicka på en ackordruta för att lyssna och på plus för att lägga till. Prova gärna **C – G – Am – F** i C-dur. Förslagen ersätter följden i verktyget. Varje ackord får en takt. Använd pilarna för att flytta och papperskorgen för att ta bort en takt. Tonart, fyrklanger och vändning gäller nya ackord. Instrument och spelsätt gäller hela följden.
+
+Välj **Lyssna på följden** och sedan **Lägg till ackordspår**. Följden börjar vid spelhuvudet. Dubbelklicka för att redigera noterna i pianorullen. Du kan skapa flera klipp för längre följder. Ett klipp rymmer åtta takter eller sex i 5/4.
+
+### Tidslinje och spårgrupper
+
+- Dra en ruta från en tom yta på ett spår. Lägg till eller ta bort enskilda klipp med Skift + klick. Ctrl + A markerar alla. Esc avmarkerar.
+- Dra markerade klipp tillsammans längs tidslinjen eller använd Skift + vänsterpil eller högerpil. S delar markerade klipp vid markören. Delete tar bort hela markeringen.
+- Ctrl + C kopierar och Ctrl + X klipper ut. Klicka i taktlinjalen och använd Ctrl + V för att klistra in på de ursprungliga spåren med samma inbördes avstånd. Klipp kan överlappa. Urklippet är lokalt för den öppna låten. Ctrl + D duplicerar direkt efter markeringen och flyttar efterföljande klipp på berörda spår.
+- Klicka på **Spår** ovanför spårnamnen eller använd Ctrl + G. Välj minst två spår, döp gruppen och klicka på **Gruppera**. Pilen fäller ihop gruppen och namnet markerar dess klipp. M, S och volymreglaget påverkar hela gruppen under uppspelning och vid WAV-export. Spårens egna reglage finns kvar. Använd **Spår → Lös upp** för att skilja spåren åt.
+
+### På enklare Chromebooks
+
+Studion återanvänder ljud för likadana notmönster och förbereder bara klipp som ingår i uppspelningsområdet. Cachen för avkodat ljud och beräknade mönster har en gräns på 48 MiB. Uppspelning, redigering och export behöver dessutom eget arbetsminne. På enheter som rapporterar högst fyra logiska processorer eller högst 4 GB minne uppdateras spelhuvudet mer sällan. Ljudet följer fortfarande ljudklockan.
+
+Testa den avsedda skolmodellen och elevprofilen med nätverket avstängt. Öppna en mall, spela in, använd sångstudion, spara en projektfil och prova att starta om enheten och exportera WAV. Börja med korta tagningar om minnet är begränsat.
+
+## Projekt och ljudredigering
+
+### Mina projekt
+
+Öppna mappen **Projekt** i överkanten eller **Arkiv → Mina projekt**. Här går det att söka, öppna, kopiera, byta namn på, hämta och radera låtar. Kortet visar upp till åtta spår och deras klipp. Den öppna låten är markerad. Byt låt innan du tar bort en tidigare låt. Raderingen kräver bekräftelse och går inte att ångra.
+
+Varje ny låt och importerad projektfil får en egen plats. Det går att ha flera låtar med samma namn. Ge gärna låtarna olika namn. Den tidigare versionens autosparade låt läses in vid första starten och finns sedan i projektöversikten. När du byter projekt nollställs ångrahistoriken. Arbeta i en flik per projekt så att olika flikar inte skriver över samma låt.
+
+### Automatisera volym och effekter
+
+1. Klicka på kurvikonen bredvid spårets volymreglage. Välj **Volym**, **Panorering** eller mängden av en effekt som du först lagt till med **Fx**.
+2. Klicka i banan för att sätta punkter. Dra för att ändra tid och nivå. Stäng av magneten för fri placering. Markera en punkt för att justera med piltangenterna. Högerklick, Backspace eller Delete tar bort en punkt.
+3. Prova att lägga en volympunkt längst ned vid start och en längst upp vid takt 3. Tryck på Spela. Kurvan går linjärt mellan punkterna. Första och sista värdet hålls utanför kurvan.
+4. Volymkurvan multipliceras med spårregeln. 100 % ger den inställda volymen. Panorering går från vänster längst ned till höger längst upp. Mitten är 50 %. Aktiva kurvor för panorering och effektmängd ersätter motsvarande manuella reglage. Övriga effektinställningar är fasta.
+5. Strömknappen kopplar förbi den valda kurvan. Papperskorgen rensar den. Att dölja banan stänger inte av automatiseringen. Kurvorna följer spårets tidslinje även när du flyttar ett enskilt klipp och hörs vid WAV-export.
+
+### Redigera ljudklipp
+
+Dubbelklicka på ett ljudklipp eller markera det och klicka på vågformen i verktygsfältet. Zooma, dra över vågformen eller finjustera start och slut i sekunder. Som standard behålls markeringen. Prova baklängesljud, normalisering, förstärkning, intoning och uttoning. Toningarna anges som andel av den valda längden. Med **Länka tonhöjd och tempo** ger en oktav upp dubbla hastigheten.
+
+**Provlyssna** spelar resultatet före spårets mixer och effekter. **Använd på klipp** skapar en bearbetad WAV i projektet med samma startpunkt och fast längd. En bearbetad loop följer därefter inte tempot. Ångra återställer klippet under pågående redigering. Spara en projektkopia om du vill behålla originalet permanent. Redigeraren hanterar högst fem minuter ljud per klipp.
+
+### Sampla egna ljud
+
+Öppna **Sampler** i vänsterkanten eller under **Lägg till spår**. Välj en fil eller ett ljudklipp från projektet. För egna inspelningar använder du först mikrofonknappen i studion. Du kan också dubbelklicka på en inspelning och välja **Använd i sampler**.
+
+Markera upp till 30 sekunder och välj **Spela som instrument**. Samplingen lagras i mono. Grundtonen är tangenten som återger ljudet i den ursprungliga hastigheten. Den är C4 från början. En oktav upp eller ned dubblar respektive halverar uppspelningshastigheten. **Loopa ljud** repeterar samplingen medan tonen hålls ned. Välj gärna gränser där ljudet är svagt för att undvika klick.
+
+Spela in en tagning eller rita toner och välj **Lägg till i låten**. Samplingen finns då under **Mina samplingar** i den låten så länge den används av minst ett klipp. Den följer med vid export till en redigerbar projektfil.
+
+## Spela och mixa
+
+### Spela in ett instrument
+
+1. Placera spelhuvudet där du vill börja. Välj **Lägg till spår → Piano** eller ett annat instrument. Klicka på instrumentikonen på ett befintligt notspår för att skapa ett klipp på samma spår. Dubbelklicka på ett notklipp för att spela fler toner i just det klippet.
+2. Välj längd i taktmenyn. Nya klipp är två takter långa från början. Maxlängden är åtta takter och 32 fjärdedelar, alltså sex takter i 5/4. Varje klipp rymmer 512 toner. Använd flera klipp för längre låtar.
+3. Klicka på **Spela in** i instrumentpanelen. Den röda knappen längst ned i huvudfönstret används för mikrofon. Vänta en takt om **Inräkning** är på. Spela med bokstäverna på klaviaturen, exempelvis A, S och D. Pekskärm och mus fungerar också. Håll ned flera tangenter för ackord. Andra spår spelas som komp från startpunkten.
+4. Avsluta med mellanslag eller låt tagningen nå slutet. **Auto-kvantisera** anpassar både start och längd till rutnätet. Annars behålls din tajming. Tagningen läggs ovanpå tidigare toner och kan ångras i ett steg.
+5. Klicka på **Lägg till i låten** eller **Spara ändringar**. Då följer klippet med i den lokala autosparningen. Ändringar inne i instrumentpanelen är ett utkast tills du har bekräftat dem.
+
+### Redigera toner
+
+Klicka för att rita, dra för att flytta, dra i högerkant för att ändra längd och dubbelklicka för att radera en ton. Skiftklick markerar flera toner. Ctrl + A markerar alla toner i klippet. Ändra styrka och längd, använd piltangenterna för att flytta markeringen och Ctrl + D för att duplicera. Med **Kvantisera** flyttar du anslag till närmaste steg i vald upplösning, från 1/32 till 1/4. Utan markering påverkas alla toner.
+
+### Bygg ett beat
+
+Välj **Lägg till spår → Trummaskin**. I Beatmaker kan du börja med ett färdigt beat eller en tom takt. Klicka på **Lyssna** och dra över rutorna medan loopen går. Använd **Accent** eller skiftklick för ett starkare slag. Justera swing, byt trumljud i radens meny eller tysta raden. **Kopiera till nästa takt** ersätter nästa takt. Prova att ändra de sista slagen i kopian. När du byter trumset återställs ljudvalen per rad.
+
+### Mixa
+
+Öppna **Mixer** i vänsterkanten och spela låten. Varje spår har nivåmätare, volymregel, panorering, M för tyst och S för solo. Dubbelklicka på panoreringen för att återställa den till mitten. Master styr hela mixen. Vid många spår kan du rulla i sidled eller använda pilarna i mixerns överkant.
+
+Välj **Fx** på en kanal och öppna **Inställningar** under effekten. Alla sex effekter har två egna reglage utöver mängden, exempelvis ekotid och återkoppling för delay, eller bas och diskant för EQ. **Flytta upp** ändrar ordningen i kedjan. Lyssna på spåreffekterna från huvudfönstret. Klaviatur och förlyssning i instrumentpanelen spelar själva instrumentet.
+
+## Kom igång i studion
+
+- Första gången kan du direkt välja **Hitta loopar**, **Spela synth**, **Spela in röst** eller **Importera fil**. Välj **Arkiv → Nytt projekt** när du vill börja på en ny låt.
+- Öppna **Ljudpaket** i ljudbiblioteket. Lyssna på ett paket med uppspelningsknappen, klicka på namnet för att se enskilda stämmor eller på **+** för att lägga in alla fyra på varsitt spår. Ångra tar bort hela tillägget.
+- Välj **Lägg till spår**. Välj ett instrument och prova att spela med mus, pekskärm eller bokstäverna på tangenterna. Du kan spela ackord. Justera volym och klang för klippet. Oktav flyttar det spelbara området. Klicka på rutorna i pianorullen för att rita toner. Rulla uppåt eller nedåt för att se fler toner.
+- Slå på **Steginmatning** för att skriva in toner i tur och ordning. Välj längd i notmenyn. Den markerade kolumnen flyttar sig framåt efter varje ton. Efter sista steget börjar inmatningen om från början. Med detta läge av kan du provspela utan att lägga till toner. **Lyssna** spelar mönstret och **Lägg till i låten** skapar klippet.
+- Dra det turkosa bandet ovanför taktnumren eller justera ändarna. Då aktiveras upprepning. Du kan också använda piltangenterna när ett av handtagen har fokus. Ändra steglängden vid magneten. Under **Redigera** kan du välja markerat klipp eller hela låten. Området sparas i projektet. Slå på upprepning med loopknappen när du öppnar igen. Mikrofonen spelar in i en följd och WAV-exporten omfattar hela låten.
+- Under **Inställningar** kan du välja 2/4, 3/4, 4/4, 5/4 eller 6/8. Tempot räknas i fjärdedelar per minut. Befintliga klipp behåller sin längd. Tonartsvalet flyttar melodiska notklipp från C-dur eller A-moll till den valda tonarten. Det ändrar inte skalsteg mellan dur och moll. Trummor, inspelningar och färdiga ljudfiler transponeras inte.
+- Klicka på **Fx** på ett spår. Lägg till reverb, delay, EQ, distortion, kompressor eller chorus. Effekterna läggs efter varandra i vald ordning. Prova reglagen medan låten spelas och jämför med avstängningsknappen. Effekterna sparas i projektet och hörs i WAV-exporten. Uppspelningen och exporten slutar vid sista klippets slut. För att få med längre efterklang kan du lägga ett tyst klipp efter sista tonen.
+
+## Ljudbiblioteket
+
+Biblioteket innehåller 835 val och 36 fyrspårspaket. Samma ljudfil kan ingå i flera instrument eller mönster. De 783 lokala ljudfilerna består av 85 tidigare ljud, 522 ljud från Audio Tools, 140 inspelningar för Versilians instrument och 36 egna syntetiserade toner för Najads nya instrument.
+
+- **Loopar** innehåller 319 val. Där ingår bland annat 75 ljudloopar och 73 effektvarianter från Audio Tools samt 144 redigerbara stämmor. Angivet BPM på en inspelad loop är originaltempot. Tonarter visas där uppgift finns. Låten byter inte automatiskt tonart för att passa en loop.
+- **Instrument** innehåller 62 melodiska instrument och sex trumset. Klicka på ett namn för att rita toner eller slag. Välj **Exempel** för att börja med en fras. Dra namnet direkt till tidslinjen för att sätta in exempelfrasen. Dubbelklicka på ett notklipp för att byta instrument.
+- **Enstaka** innehåller 448 enskilda ljud. Sök på exempelvis *virvel*, *klocka* eller *snare*. Under **Alla kategorier** finns filter för instrumentfamilj. Hjärtat sparar en favorit i webbläsarprofilen.
+
+### Bygg ett komp
+
+Välj **Loopar** och sök efter *Norrsken*. Klicka på vart och ett av de fyra namnen utan att flytta spelhuvudet. Spela upp låten och tysta ett spår i taget. Försök ersätta melodin med en egen genom att dubbelklicka på klippet. Prova även *Skymning*, *Gläntan*, *Kajljus*, *Lördagsfunk*, *Drivis*, *Solregn*, *Arkadhall*, *Horisont*, *Karusell*, *Morgonbris* och *Stadspuls*.
+
+## Första övningen
+
+- Välj **Arkiv → Öppna exempellåt → Öppna** och tryck på **Spela** eller mellanslag för att lyssna på *Midnattsljus*. Använd **M** för att tysta ett spår eller **S** för att lyssna enbart på det spåret.
+- Klicka på tidslinjens linjal för att välja startpunkt. Dra ett ljud till ett spår, eller klicka på ljudnamnet för att lägga det på ett nytt spår.
+- Dubbelklicka på ett notklipp eller välj **Lägg till spår** för att skapa en egen melodi eller ett trumkomp. Välj takt 1 eller 2 och klicka på rutorna. Klicka på tangenterna till vänster för att provlyssna.
+- Flytta ett klipp genom att dra det. Trimma i kanterna, dra en loops högerkant för att upprepa den eller dela med saxen. Stäng av magneten för fri placering.
+- Klicka på den röda inspelningsknappen. När mikrofonen har tillåtits spelas kompet samtidigt. Stoppa med fyrkanten. Ett mikrofonspår skapas automatiskt om du inte redan markerat ett sådant.
+- **Arkiv → Spara projektfil** ger en redigerbar `.najad`-fil. **Exportera → WAV** ger en färdig ljudfil med spårens volym, panorering, tystning och solo.
+
+## Skydda elevernas arbete
+
+Låtarna autosparas var för sig i IndexedDB i aktuell webbläsarprofil. Elever som delar samma profil kan se varandras projekt. Använd separata elevprofiler. Spara alltid en separat projektfil före datorbyte eller utloggning. Om kommunen rensar profildata kan både projekt och offlinelagring försvinna. Även Hämtade filer kan omfattas av rensning. Använd därför skolans godkända lagringsplats för säkerhetskopior.
+
+En projektfil innehåller hela källfilerna för de använda inspelningarna, även om man trimmat bort en del i tidslinjen. Bibliotekets fasta ljud refereras med namn och ingår i appens offlinepaket. Om bara den färdiga mixen ska delas, välj WAV.
+
+## Kontrollera på skolans enklaste Chromebook
+
+- Koppla från nätverket, stäng appen och starta den från appmenyn. Kontrollera att ett tidigare projekt öppnas och att även ljud som aldrig använts kan spelas.
+- Spela minst åtta spår, spela in med skolans headset och bedöm synk mot metronomen. Kontrollera prestanda med en hel lektionsuppgift.
+- Exportera en WAV och en projektfil. Öppna projektfilen på ytterligare en enhet med samma appversion. Kontrollera att elevens inspelning finns med.
+- Kontrollera vad som händer vid utloggning och omstart. Testa först med ett övningsprojekt utan elevuppgifter.
+
+## Omfattning
+
+Version 0.10 stöder 50–200 BPM. Nya melodiloopar följer tempot med tidssträckning. Vid stora tempoändringar kan ljudet bli ojämnt. Trumloopar kan ändra tonhöjd med tempot. Egna inspelningar och importerade filer behåller sin hastighet. En mikrofontagning begränsas till fem minuter och WAV-export till tio minuter. Långa ljudfiler avkodas i arbetsminnet. Inspelningsfördröjning beror på enhet och ljudutrustning. Börja med korta projekt.
+
+Realtidssamarbete och central lärarportal ingår inte i denna version.
+
+## Bygge och tester
+
+Projektet har byggts med Node 24, npm, Vite, TypeScript och React. Web Audio API sköter mix och uppspelning. Tone.js används för tonberäkningar och Waveform Playlist Core för vågformer. Gränssnitt, projektmodell och mönstereditor är egna.
+
+```powershell
+npm.cmd ci
+npm.cmd run build
+npm.cmd test
+node tools/cold-start.mjs
+node tools/studio.mjs
+node tools/performance.mjs
+node tools/production.mjs
+node tools/classroom.mjs
+node tools/school.mjs
+node tools/stage.mjs
+node tools/stretch.mjs
+node tools/harbour.mjs
+node tools/pilot.mjs
+node tools/bench.mjs
+node tools/bench.mjs --large
+node tools/bench.mjs --large --production
+```
+
+Testerna använder lokalt installerad Chrome med tillfällig profil. Det första testet kör med simulerad mikrofon och nätverket avstängt efter installation. Det andra kontrollerar PWA-manifestet och stänger både webbläsare och server innan det återöppnar projektet utan nätverk. Det tredje provar instrumentpanelen, effekterna, ljudpaketen, taktarten, loopområdet och WAV-filerna offline. Det fjärde testar bland annat inspelning av ackord i realtid, pianorullens verktyg, Beatmaker, mixern, projektexport och återöppning. Det femte mäter automatisering och samplerns tonhöjd i WAV samt testar vågformsredigering och flera lokala låtar offline.
+
+Testet i `stage.mjs` provar MIDI-filer, notredigering och utskriftsvy, stämning med en testton, inspelning, förstärkare och elevläge. Testet i `stretch.mjs` mäter både tonhöjd och längd i WAV-filer och kontrollerar bortklippning och tystnad. Biblioteken midi-file, abcjs och Signalsmith Stretch distribueras lokalt. Licenser finns i `public/licenses.txt`.
+
+Testet i `harbour.mjs` stänger av nätverket och testservern, öppnar studion igen och provar direktstart med loopar, de tio ursprungliga övningarna, de nya ljudpaketen, separat körspår och versionshistoriken. Det jämför återställda projekt inklusive ljud byte för byte. En simulerad testton används för körstämman.
+
+Testet i `pilot.mjs` använder två rapporterade processorer och ett fönster på 1024 × 650. Efter avstängning av nät och server provar det hjälpinställningar, pilotkontroll, guide, sex lektionsfiler, de 14 nya övningarna, elevsvar och återkoppling. Det skapar klassrumsmaterialet i `pilot`. För uppdateringstestet, packa upp den gamla webbversionen i `checks/version-09` och kör `node tools/upgrade.mjs 0.9`.
+
+Skoltestet kontrollerar simulerad MIDI, låtdelar, text, mastering, elevsvar och återkoppling. Det skapar även uppgiften i `checks/Sista-bussen.najad`. Med `--production` provar belastningstestet dessutom aktiverad mastering, låtdelar och följande text med två rapporterade logiska processorer.
+
+Klassrumstestet kontrollerar sångbearbetning med en testton, mikrofon, ackord, alla sex mallar, flermarkering, gruppmix, sparande och återöppning offline. Belastningstestet mäter tiden från uppspelningskommandot till att pausknappen visas för 64 respektive 144 klipp. Det använder Chrome med fyrfaldig CPU-strypning och upprepade mönster i en importerad låt. Kör ett test i taget för att minska variationer. För en jämförelse med 0.5, packa upp den i `checks/version-05` och använd `--old`. Mätningen säger inget om ljudfördröjning eller hur många olika inspelningar som ryms i en viss Chromebook.
+
+### Ljudkällor och underhåll
+
+Ljuden från [Phazite Sounds](https://github.com/august-byrne/phazite-sounds/tree/fc8450d7f43b1bebccc4c37e674318c20ae4bc19/pack), [Audio Tools](https://audiotools.com.ar/samplepack/), [Versilian Community Sample Library](https://github.com/sgossner/VCSL) och [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) har publicerats under CC0. Se `public/pack/sources.json`, `public/pack/LICENSE.txt`, `public/sounds/sources.json` och `public/licenses.txt`. Egna notmönster finns i `src/music.ts`, `src/bank.ts` och `src/coast.ts`. `tools/synthesize.mjs` genererar de nya WAV-filerna vid bygge utan externa ljudkällor.
+
+Alla färdiga ljud och metadata finns i projektet. Vid vanligt bygge behövs varken extern ljudhämtning eller FFmpeg. För att kontrollera en uppgradering, packa upp version 0.8 i `checks/version-08` och kör `node tools/upgrade.mjs 0.8`. För 0.7 används `checks/version-07` och argumentet 0.7. För 0.6 används `checks/version-06` och argumentet 0.6. För 0.5 använder du `checks/version-05` och argumentet 0.5. För 0.4 använder du `checks/version-04` och argumentet 0.4. För 0.3 använder du `checks/version-03` och argumentet 0.3. För tidigare versioner används `checks/version-02` respektive `checks/old-version` med versionsargument 0.2 respektive 0.1.
+
+Om ljudbanken behöver återskapas, använd en separat arbetskopia. Första paketet hämtas med `node tools/samples.mjs` och indexeras med `node tools/index-audio.mjs`. För 0.2-paketet används följande kommandon på Windows. Originalfilerna är cirka 810 MB och ingår inte i distributionen. Verktyget för konvertering hoppar över redan konverterade filer.
+
+```powershell
+node --use-system-ca tools/fetch-bank.mjs
+npm.cmd install --prefix checks/audio --ignore-scripts @ffmpeg-installer/win32-x64@4.1.0 fflate@0.8.2
+node tools/pack-audio.cjs
+node tools/measure.mjs
+node tools/catalog.mjs
+npm.cmd run build
+```

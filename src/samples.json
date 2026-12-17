@@ -1,0 +1,342 @@
+[
+  [
+    "808 Long F",
+    "808s"
+  ],
+  [
+    "808 Punchy C",
+    "808s"
+  ],
+  [
+    "808 Short G",
+    "808s"
+  ],
+  [
+    "Sub Bass C",
+    "808s"
+  ],
+  [
+    "Clap Analog",
+    "Claps"
+  ],
+  [
+    "Clap Electronic",
+    "Claps"
+  ],
+  [
+    "Clap Finger",
+    "Claps"
+  ],
+  [
+    "Clap Hand",
+    "Claps"
+  ],
+  [
+    "Clap Studio",
+    "Claps"
+  ],
+  [
+    "Snap",
+    "Claps"
+  ],
+  [
+    "Crash Electronic",
+    "Cymbals"
+  ],
+  [
+    "Crash",
+    "Cymbals"
+  ],
+  [
+    "Ride Bell",
+    "Cymbals"
+  ],
+  [
+    "Ride",
+    "Cymbals"
+  ],
+  [
+    "Hat Closed Acoustic",
+    "Hats"
+  ],
+  [
+    "Hat Closed Analog",
+    "Hats"
+  ],
+  [
+    "Hat Closed Electronic",
+    "Hats"
+  ],
+  [
+    "Hat Closed Tight",
+    "Hats"
+  ],
+  [
+    "Hat Open Acoustic",
+    "Hats"
+  ],
+  [
+    "Hat Open Analog",
+    "Hats"
+  ],
+  [
+    "Hat Open Electronic",
+    "Hats"
+  ],
+  [
+    "Hat Pedal",
+    "Hats"
+  ],
+  [
+    "Kick Acoustic Big",
+    "Kicks"
+  ],
+  [
+    "Kick Acoustic",
+    "Kicks"
+  ],
+  [
+    "Kick Deep",
+    "Kicks"
+  ],
+  [
+    "Kick Electronic Hard",
+    "Kicks"
+  ],
+  [
+    "Kick Electronic",
+    "Kicks"
+  ],
+  [
+    "Kick Punchy",
+    "Kicks"
+  ],
+  [
+    "Kick Soft",
+    "Kicks"
+  ],
+  [
+    "Kick Tight",
+    "Kicks"
+  ],
+  [
+    "Bongo High",
+    "Percussion"
+  ],
+  [
+    "Bongo Low",
+    "Percussion"
+  ],
+  [
+    "Claves",
+    "Percussion"
+  ],
+  [
+    "Conga Low",
+    "Percussion"
+  ],
+  [
+    "Conga",
+    "Percussion"
+  ],
+  [
+    "Cowbell Analog",
+    "Percussion"
+  ],
+  [
+    "Cowbell",
+    "Percussion"
+  ],
+  [
+    "Shaker",
+    "Percussion"
+  ],
+  [
+    "Tambourine Shake",
+    "Percussion"
+  ],
+  [
+    "Tambourine",
+    "Percussion"
+  ],
+  [
+    "Rim Side Stick",
+    "Snares"
+  ],
+  [
+    "Snare Acoustic",
+    "Snares"
+  ],
+  [
+    "Snare Analog",
+    "Snares"
+  ],
+  [
+    "Snare Crack",
+    "Snares"
+  ],
+  [
+    "Snare Electronic",
+    "Snares"
+  ],
+  [
+    "Snare Rimshot",
+    "Snares"
+  ],
+  [
+    "Snare Tight",
+    "Snares"
+  ],
+  [
+    "Tom Electronic",
+    "Toms"
+  ],
+  [
+    "Tom Floor",
+    "Toms"
+  ],
+  [
+    "Tom High",
+    "Toms"
+  ],
+  [
+    "Tom Low",
+    "Toms"
+  ],
+  [
+    "Cymbal Swell",
+    "FX"
+  ],
+  [
+    "Downlifter 2 Bars 128 BPM",
+    "FX"
+  ],
+  [
+    "Downlifter Lunar",
+    "FX"
+  ],
+  [
+    "Gong",
+    "FX"
+  ],
+  [
+    "Impact Boom",
+    "FX"
+  ],
+  [
+    "Impact Concert Drum",
+    "FX"
+  ],
+  [
+    "Impact Hit",
+    "FX"
+  ],
+  [
+    "Riser 4 Bars 128 BPM",
+    "FX"
+  ],
+  [
+    "Sweep Down 1 Bar 128 BPM",
+    "FX"
+  ],
+  [
+    "Sweep Up 1 Bar 128 BPM",
+    "FX"
+  ],
+  [
+    "Whoosh Dark",
+    "FX"
+  ],
+  [
+    "Whoosh",
+    "FX"
+  ],
+  [
+    "Anvil",
+    "Foley"
+  ],
+  [
+    "Book Close",
+    "Foley"
+  ],
+  [
+    "Cloth Rustle",
+    "Foley"
+  ],
+  [
+    "Coins",
+    "Foley"
+  ],
+  [
+    "Door Close",
+    "Foley"
+  ],
+  [
+    "Footstep Concrete",
+    "Foley"
+  ],
+  [
+    "Footstep Grass",
+    "Foley"
+  ],
+  [
+    "Footstep Wood",
+    "Foley"
+  ],
+  [
+    "Glass Clink",
+    "Foley"
+  ],
+  [
+    "Metal Hit",
+    "Foley"
+  ],
+  [
+    "Metal Latch",
+    "Foley"
+  ],
+  [
+    "Page Turn",
+    "Foley"
+  ],
+  [
+    "Tin Hit",
+    "Foley"
+  ],
+  [
+    "Wood Creak",
+    "Foley"
+  ],
+  [
+    "Wood Knock",
+    "Foley"
+  ],
+  [
+    "Boom Bap 90 BPM",
+    "Loops"
+  ],
+  [
+    "Breakbeat 108 BPM",
+    "Loops"
+  ],
+  [
+    "Drum and Bass 174 BPM",
+    "Loops"
+  ],
+  [
+    "House 124 BPM",
+    "Loops"
+  ],
+  [
+    "Percussion 110 BPM",
+    "Loops"
+  ],
+  [
+    "Pop Rock 120 BPM",
+    "Loops"
+  ],
+  [
+    "Trap 140 BPM",
+    "Loops"
+  ]
+]

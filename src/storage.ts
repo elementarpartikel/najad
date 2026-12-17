@@ -1,0 +1,449 @@
+import { type Song, library, oneShots, names, end, uid, targets, meters, keyNames, effects } from './music'
+import { exerciseCount } from './grades'
+import { voiceByName } from './bank'
+
+const db = new Promise<IDBDatabase>((resolve, reject) => {
+  const req = indexedDB.open('najad-studio', 1)
+  req.onupgradeneeded = () => req.result.createObjectStore('session')
+  req.onsuccess = () => resolve(req.result)
+  req.onerror = () => reject(req.error)
+})
+export type Summary = {
+  id: string
+  title: string
+  changed: number
+  tracks: number
+  seconds: number
+  bpm: number
+  lanes: number[]
+  layout: [number, number][][]
+}
+async function get<T>(key: string) {
+  const store = (await db).transaction('session', 'readonly').objectStore('session')
+  return new Promise<T | undefined>((resolve, reject) => {
+    const req = store.get(key)
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+// Reuse the old key so migration does not duplicate recordings or leave an orphan on deletion.
+const songKey = (id: string) => (id === 'legacy' ? 'song' : 'project:' + id)
+export async function restore() {
+  const id = await get<string>('active')
+  if (!id) {
+    const song = await get<Song>('song')
+    return { id: song ? 'legacy' : uid(), song }
+  }
+  return { id, song: await localSong(id) }
+}
+export async function localSong(id: string) {
+  const song = await get<Song>(songKey(id))
+  if (!song) throw Error('Projektet saknas.')
+  return song
+}
+export async function overview() {
+  const store = (await db).transaction('session', 'readonly').objectStore('session')
+  return new Promise<Summary[]>((resolve, reject) => {
+    const req = store.getAll(IDBKeyRange.bound('info:', 'info;'))
+    req.onsuccess = () => resolve(req.result.sort((a, b) => b.changed - a.changed))
+    req.onerror = () => reject(req.error)
+  })
+}
+async function write(fn: (store: IDBObjectStore) => void) {
+  const tx = (await db).transaction('session', 'readwrite')
+  return new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error)
+    try {
+      fn(tx.objectStore('session'))
+    } catch (e) {
+      tx.abort()
+      reject(e)
+    }
+  })
+}
+export function removeLocal(id: string) {
+  return write((store) => {
+    const request = store.get('active')
+    request.onsuccess = () => {
+      if (request.result === id) {
+        store.transaction.abort()
+        return
+      }
+      store.delete('info:' + id)
+      store.delete(songKey(id))
+      store.delete(versionRange(id))
+    }
+  })
+}
+function compact(p: Song) {
+  const files = new Set(p.tracks.flatMap((t) => t.clips.map((c) => c.sound.file ?? c.sound.sampler?.file)))
+  return { ...p, assets: Object.fromEntries(Object.entries(p.assets).filter(([id]) => files.has(id))) }
+}
+export function save(p: Song, id: string, activate = true) {
+  const span = Math.max(0.001, end(p))
+  const info: Summary = {
+    id,
+    title: p.title,
+    changed: Date.now(),
+    tracks: p.tracks.length,
+    seconds: (end(p) * 60) / p.bpm,
+    bpm: p.bpm,
+    lanes: p.tracks.slice(0, 8).map((t) => t.kind),
+    layout: p.tracks.slice(0, 8).map((t) => t.clips.slice(0, 80).map((c) => [c.start / span, c.len / span])),
+  }
+  return write((store) => {
+    store.put(compact(p), songKey(id))
+    store.put(info, 'info:' + id)
+    if (activate) store.put(id, 'active')
+  })
+}
+// The list contains metadata only. Each immutable recording is shared by every
+// version that needs it, even after it has disappeared from the live project.
+const versionPrefix = (id: string) => 'versions:' + id + ':'
+const versionRange = (id: string) => IDBKeyRange.bound(versionPrefix(id), versionPrefix(id) + '\uffff')
+export type Revision = {
+  key: string
+  time: number
+  title: string
+  label: string
+  tracks: number
+  clips: number
+  bpm: number
+  files: Record<string, number>
+}
+export async function versions(id: string) {
+  return (await get<Revision[]>(versionPrefix(id) + 'list')) ?? []
+}
+export function clearVersions(id: string) {
+  return write((store) => store.delete(versionRange(id)))
+}
+export function remember(song: Song, id: string, label: string) {
+  const prefix = versionPrefix(id)
+  const { assets, ...state } = compact(song)
+  const entry: Revision = {
+    key: uid(),
+    time: Date.now(),
+    label,
+    title: song.title,
+    tracks: song.tracks.length,
+    clips: song.tracks.reduce((n, t) => n + t.clips.length, 0),
+    bpm: song.bpm,
+    files: Object.fromEntries(Object.entries(assets).map(([key, b]) => [key, b.size])),
+  }
+  return write((store) => {
+    const req = store.get(prefix + 'list')
+    req.onsuccess = () => {
+      const old: Revision[] = req.result ?? []
+      const known = new Set(old.flatMap((v) => Object.keys(v.files)))
+      const used = new Set<string>()
+      const keep: Revision[] = []
+      let bytes = 0
+      for (const v of [entry, ...old]) {
+        const extra = Object.entries(v.files).filter(([f]) => !used.has(f))
+        const size = extra.reduce((n, [, b]) => n + b, 0)
+        if (keep.length >= 12 || bytes + size > 96 * 1024 * 1024) {
+          if (v === entry) {
+            store.transaction.abort()
+            return
+          }
+          store.delete(prefix + 'state:' + v.key)
+          continue
+        }
+        keep.push(v)
+        bytes += size
+        extra.forEach(([key]) => used.add(key))
+      }
+      for (const key of known) if (!used.has(key)) store.delete(prefix + 'file:' + key)
+      for (const [key, file] of Object.entries(assets))
+        if (!known.has(key)) store.put(file, prefix + 'file:' + key)
+      store.put(state, prefix + 'state:' + entry.key)
+      store.put(keep, prefix + 'list')
+    }
+  })
+}
+export async function readVersion(id: string, v: Revision): Promise<Song> {
+  const prefix = versionPrefix(id)
+  const [song, files] = await Promise.all([
+    get<Omit<Song, 'assets'>>(prefix + 'state:' + v.key),
+    Promise.all(
+      Object.keys(v.files).map(async (key) => {
+        const file = await get<Blob>(prefix + 'file:' + key)
+        if (!file || file.size !== v.files[key]) throw Error('Ljudfil saknas')
+        return [key, file] as const
+      }),
+    ),
+  ])
+  if (!song) throw Error('Versionen finns inte kvar.')
+  return { ...song, assets: Object.fromEntries(files) }
+}
+export function archive(p: Song) {
+  const { assets, ...song } = compact(p)
+  const entries = Object.entries(assets)
+  const header = new TextEncoder().encode(
+    JSON.stringify({ song, index: entries.map(([key, b]) => [key, b.size, b.type]) }),
+  )
+  const intro = new Uint8Array(8)
+  intro.set([78, 65, 74, 49])
+  new DataView(intro.buffer).setUint32(4, header.length, true)
+  return new Blob([intro, header, ...Object.values(assets)], { type: 'application/octet-stream' })
+}
+export async function openArchive(file: Blob): Promise<Song> {
+  const view = new DataView(await file.slice(0, 8).arrayBuffer())
+  if (view.getUint32(0) !== 0x4e414a31) throw Error()
+  let at = 8 + view.getUint32(4, true)
+  if (at > 8_000_000) throw Error()
+  const { song, index } = JSON.parse(await file.slice(8, at).text())
+  const p: Song = song
+  const check = (v: unknown) => {
+    if (!v) throw Error('Ogiltigt projekt')
+  }
+  const range = (x: number, min = 0, max = 100000) => Number.isFinite(x) && x >= min && x <= max
+  const label = (s: string) => typeof s === 'string' && s.length < 500
+  const ids = new Set<string>()
+  function unique(id: string) {
+    check(label(id) && !ids.has(id))
+    ids.add(id)
+  }
+  check(
+    p.version === 1 &&
+      range(p.bpm, 50, 200) &&
+      label(p.title) &&
+      range(p.master, 0, 1) &&
+      p.tracks.length <= 128,
+  )
+  if (p.meter !== undefined) check(meters.includes(p.meter))
+  if (p.tonality !== undefined) check(keyNames.includes(p.tonality))
+  if (p.cycle !== undefined) check(range(p.cycle.start) && range(p.cycle.end, p.cycle.start + 0.25))
+  p.assets = {}
+  for (const [key, size, type] of index) {
+    check(/^user-[0-9a-f-]{36}$/.test(key) && Number.isSafeInteger(size) && size > 0 && label(type))
+    p.assets[key] = file.slice(at, at + size, type)
+    at += size
+  }
+  check(at === file.size)
+  for (const t of p.tracks) {
+    if (t.amp !== undefined) {
+      const a = t.amp
+      check(
+        a &&
+          Number.isInteger(a.model) &&
+          range(a.model, 0, 3) &&
+          Number.isInteger(a.pedal) &&
+          range(a.pedal, 0, 2) &&
+          [a.gain, a.tone, a.level, a.echo].every((v) => range(v, 0, 1)),
+      )
+    }
+    unique(t.id)
+    if (t.automation !== undefined) {
+      for (const [name, curve] of Object.entries(t.automation)) {
+        check(targets.some((t) => t === name) && Array.isArray(curve.points) && curve.points.length <= 4096)
+        if (curve.disabled !== undefined) check(typeof curve.disabled === 'boolean')
+        let last = -1
+        for (const [x, y] of curve.points) {
+          check(range(x) && x > last && range(y, 0, 1))
+          last = x
+        }
+      }
+    }
+    if (t.effects !== undefined) {
+      check(
+        Array.isArray(t.effects) &&
+          t.effects.length <= effects.length &&
+          new Set(t.effects.map((e) => e.type)).size === t.effects.length,
+      )
+      for (const e of t.effects)
+        check(
+          effects.includes(e.type) &&
+            range(e.amount, 0, 1) &&
+            typeof e.bypass === 'boolean' &&
+            (e.a === undefined || range(e.a, 0, 1)) &&
+            (e.b === undefined || range(e.b, 0, 1)),
+        )
+    }
+    check(
+      label(t.name) &&
+        Number.isInteger(t.kind) &&
+        range(t.kind, 0, names.length - 1) &&
+        range(t.volume, 0, 1) &&
+        range(t.pan, -1, 1) &&
+        t.clips.length <= 2000,
+    )
+    for (const c of t.clips) {
+      unique(c.id)
+      const s = c.sound
+      check(
+        label(s.name) &&
+          range(c.start) &&
+          range(c.offset) &&
+          range(c.len, 0.000001) &&
+          range(s.kind, 0, names.length - 1) &&
+          Number.isInteger(s.kind),
+      )
+      if (s.tone !== undefined) check(range(s.tone, 0, 1))
+      if (s.level !== undefined) check(range(s.level, 0, 1))
+      if (s.swing !== undefined) check(range(s.swing, 0, 1))
+      if (s.drums !== undefined)
+        check(
+          Array.isArray(s.drums) &&
+            s.drums.length === 5 &&
+            s.drums.every((f) => f === '' || oneShots.some((s) => s.file === f)),
+        )
+      if (s.drumLevels !== undefined)
+        check(
+          Array.isArray(s.drumLevels) &&
+            s.drumLevels.length === 5 &&
+            s.drumLevels.every((v) => range(v, 0, 1)),
+        )
+      if (s.sampler !== undefined) {
+        const { file, name, root, loop } = s.sampler
+        check(
+          !s.file &&
+            !s.voice &&
+            s.kind === 3 &&
+            label(name) &&
+            label(file) &&
+            Object.hasOwn(p.assets, file) &&
+            Number.isInteger(root) &&
+            range(root, 24, 96) &&
+            typeof loop === 'boolean',
+        )
+      }
+      if (s.file) {
+        if (Object.hasOwn(p.assets, s.file)) check(range(s.seconds!, 0.00001) && !s.beats && !s.notes)
+        else {
+          const known = library.find((l) => l.file === s.file)
+          if (!known) throw Error()
+          c.sound = known
+        }
+      } else {
+        // In 0.9 an omitted velocity in an exercise could be serialized as JSON null.
+        if (Array.isArray(s.notes) && s.notes.length <= 512) {
+          for (const note of s.notes) {
+            if (Array.isArray(note) && note.length === 4 && note[3] === null) note[3] = 1
+          }
+        }
+        check(
+          (!s.voice || voiceByName.get(s.voice)?.kind === s.kind) &&
+            range(s.beats!, 1, 32) &&
+            s.notes &&
+            s.notes.length <= 512 &&
+            s.notes.every(
+              ([x, n, l, v]) =>
+                (v === undefined || range(v, 0.01, 1.5)) &&
+                range(x, 0, 128) &&
+                Number.isInteger(n) &&
+                range(n, 0, s.kind === 0 ? 4 : 127) &&
+                range(l, 0.01, 128),
+            ),
+        )
+      }
+    }
+  }
+  if (p.groups !== undefined) {
+    check(Array.isArray(p.groups) && p.groups.length <= 128)
+    const grouped = new Set<string>()
+    for (const g of p.groups) {
+      unique(g.id)
+      check(
+        label(g.name) &&
+          Array.isArray(g.tracks) &&
+          g.tracks.length >= 2 &&
+          g.tracks.length <= p.tracks.length &&
+          range(g.volume, 0, 1) &&
+          typeof g.mute === 'boolean' &&
+          typeof g.solo === 'boolean',
+      )
+      for (const id of g.tracks) {
+        check(p.tracks.some((t) => t.id === id) && !grouped.has(id))
+        grouped.add(id)
+      }
+    }
+  }
+  const boundedText = (v: unknown, n: number) => typeof v === 'string' && v.length <= n
+  const whole = (v: number, min: number, max: number) => Number.isInteger(v) && range(v, min, max)
+  if (p.lesson !== undefined) {
+    const { id, done, task, response, feedback } = p.lesson
+    if (p.lesson.code !== undefined)
+      check(typeof p.lesson.code === 'string' && /^[A-Za-z0-9_-]{0,16}$/.test(p.lesson.code))
+    if (p.lesson.practised !== undefined) check(typeof p.lesson.practised === 'boolean')
+    if (task !== undefined) {
+      if (task.exercise !== undefined) check(whole(task.exercise, 0, exerciseCount - 1))
+      check(
+        boundedText(task.title, 100) &&
+          boundedText(task.focus, 2000) &&
+          whole(task.minutes, 1, 240) &&
+          Array.isArray(task.steps) &&
+          task.steps.length >= 1 &&
+          task.steps.length <= 12 &&
+          task.steps.every((v) => boundedText(v, 500) && v.trim()),
+      )
+    }
+    const count = task?.steps.length ?? 3
+    check(
+      label(id) &&
+        Array.isArray(done) &&
+        done.length <= count &&
+        new Set(done).size === done.length &&
+        done.every((i) => whole(i, 0, count - 1)),
+    )
+    for (const text of [response, feedback]) if (text !== undefined) check(boundedText(text, 3000))
+  }
+  if (p.mastering !== undefined) {
+    const { profile, amount, normalize } = p.mastering
+    check(whole(profile, 0, 4) && range(amount, 0, 1) && typeof normalize === 'boolean')
+  }
+  if (p.notebook !== undefined) {
+    check(
+      boundedText(p.notebook.notes, 20000) &&
+        boundedText(p.notebook.lyrics, 20000) &&
+        boundedText(p.notebook.chords, 2000),
+    )
+  }
+  if (p.sections !== undefined) {
+    check(Array.isArray(p.sections) && p.sections.length <= 64)
+    for (const s of p.sections) {
+      unique(s.id)
+      check(
+        boundedText(s.name, 40) &&
+          whole(s.color, 0, 7) &&
+          whole(s.bars, 1, 64) &&
+          boundedText(s.lyrics, 6000) &&
+          boundedText(s.chords, 1000),
+      )
+    }
+  }
+  check(end(p) < 100000)
+  return p
+}
+export function download(blob: Blob, title: string, ext: string) {
+  const url = URL.createObjectURL(blob),
+    a = document.createElement('a')
+  a.download = title.replace(/[^\p{L}\p{N} _.-]/gu, '_') + '.' + ext
+  a.href = url
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+// Round-trip a temporary record using the same store as autosave, without touching any projects.
+export async function testStorage() {
+  const key = 'probe:' + uid()
+  await write((store) => {
+    store.put(key, key)
+    const read = store.get(key)
+    read.onsuccess = () => {
+      if (read.result !== key) store.transaction.abort()
+      else store.delete(key)
+    }
+  })
+}
+export async function offline() {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return false
+  await navigator.serviceWorker.register('./sw.js')
+  const reg = await navigator.serviceWorker.ready
+  const channel = new MessageChannel()
+  return new Promise<boolean>((resolve) => {
+    channel.port1.onmessage = (e) => resolve(e.data === true)
+    reg.active!.postMessage('check', [channel.port2])
+    setTimeout(() => resolve(false), 10000)
+  })
+}

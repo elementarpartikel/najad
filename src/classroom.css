@@ -1,0 +1,476 @@
+.dock {
+  gap: 4px;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 7px 0;
+  scrollbar-width: thin;
+}
+.dock button {
+  flex: none;
+}
+.dock button.mixToggle {
+  width: calc(100% - 5px);
+  height: 44px;
+}
+.dock .mixToggle small {
+  font-size: 9px;
+}
+.lean button {
+  transition: none;
+}
+.lean dialog::backdrop {
+  backdrop-filter: none;
+}
+.lean .clip {
+  box-shadow: none;
+}
+.lane {
+  touch-action: none;
+}
+.ruler .rail button.narrowEdit {
+  display: none;
+}
+@media (max-width: 990px) {
+  .ruler .rail button.narrowEdit {
+    display: flex;
+  }
+}
+.status button.lessonBtn,
+.status button.selectionBtn {
+  display: flex;
+}
+@media (max-width: 850px) {
+  .status > span:nth-last-child(2) {
+    display: none !important;
+  }
+  .status button.selectionBtn {
+    overflow: hidden;
+  }
+}
+.marquee {
+  display: none;
+  pointer-events: none;
+  position: fixed;
+  z-index: 35;
+  border: 1px solid #c5acff;
+  border-radius: 4px;
+  background: #a98afe34;
+}
+.row.groupRow {
+  height: 36px;
+  background: linear-gradient(90deg, #33294a, #24212e);
+  border-left: 3px solid #b397ff;
+}
+.groupRow > div {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  position: sticky;
+  left: 2px;
+  padding: 0 6px;
+}
+.groupRow button {
+  height: 28px;
+  padding: 0 6px;
+}
+.groupRow b {
+  max-width: 122px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.groupRow input[type='range'] {
+  width: 94px;
+  margin-left: 10px;
+}
+.groupRow button[aria-pressed='true'] {
+  color: #241b2f;
+  background: #c9afff;
+}
+.groups label,
+.groups > button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 8px 4px;
+  cursor: pointer;
+}
+.groups label input {
+  accent-color: var(--purple);
+}
+.groups > input {
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 10px;
+  border: 1px solid #444351;
+  border-radius: 8px;
+  background: var(--base);
+}
+.ruler .rail button {
+  height: 25px;
+  padding: 0 5px;
+  font-size: 12px;
+}
+.ruler .rail button svg {
+  width: 15px;
+}
+.status button.lessonBtn {
+  color: #d7c6ff;
+  background: #ac8bff21;
+  flex: none;
+}
+.status > span:first-child {
+  flex: none;
+}
+.status > span:nth-last-child(2) {
+  min-width: 0;
+  display: block;
+  line-height: 30px;
+}
+dialog.large:has(.chords, .templates, .vocals) {
+  width: min(920px, 96vw);
+  max-height: 95dvh;
+}
+dialog:has(.chords, .templates, .vocals) section {
+  padding: 18px 22px;
+}
+.chords,
+.vocals,
+.templates,
+.lesson,
+.groups {
+  --accent: #bfabff;
+}
+.vocals {
+  --accent: #72e0cb;
+}
+.chordControls,
+.voiceSettings,
+.voiceSource,
+.voicePresets,
+.palette,
+.sequence,
+.templates > div {
+  display: grid;
+  gap: 10px;
+}
+.chordControls {
+  grid-template-columns: 1fr 1.15fr 1.2fr 1fr auto;
+  align-items: end;
+}
+.chordControls label,
+.voiceSettings label {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+  font-size: 12px;
+  color: #c5c6d6;
+  font-weight: 550;
+  min-width: 0;
+}
+.chords select,
+.vocals select {
+  width: 100%;
+  height: 35px;
+  background: #16161f;
+  color: #f8f7ff;
+  border: 1px solid #3c3a49;
+  padding: 0 9px;
+  border-radius: 7px;
+}
+.chordControls > button,
+.suggest button,
+.voiceSource button,
+:is(.chords, .vocals) .actions button:not(.primary) {
+  background: #33333f;
+}
+.palette {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.palette > div,
+.sequence > div,
+.voicePresets button,
+.lesson > button,
+.templates button {
+  background: #282834;
+  border: 1px solid #3b3b4b;
+  border-radius: 11px;
+  overflow: hidden;
+}
+.palette button {
+  width: 100%;
+  border-radius: 0;
+}
+.palette button:first-child {
+  padding: 10px 0;
+  height: auto;
+  flex-direction: column;
+  gap: 6px;
+}
+.palette button:last-child {
+  height: 30px;
+  border-top: 1px solid #414052;
+  color: var(--accent);
+  background: #383249;
+}
+.palette button:last-child:hover:not(:disabled) {
+  background: #594282;
+}
+.palette b {
+  font: 650 clamp(15px, 2.1vw, 22px) Space;
+  color: #f8f7ff;
+}
+.palette small,
+.sequence small,
+.voicePresets small {
+  color: #b6b5c9;
+  font-weight: 500;
+}
+.chordKeys {
+  width: 80%;
+  height: 21px;
+  display: flex;
+  gap: 1px;
+  justify-content: center;
+}
+.chordKeys i {
+  background: #cbcbdf;
+  border-radius: 1px;
+  width: 7%;
+}
+.chordKeys .dark {
+  height: 60%;
+  background: #656576;
+}
+.chordKeys .lit {
+  background: #9661fa;
+  box-shadow: 0 0 6px #b376fe55;
+}
+.suggest {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 15px 0;
+  color: var(--soft);
+  font-size: 12px;
+}
+.suggest button {
+  height: 28px;
+  border-radius: 18px;
+}
+.sequence {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+.sequence > div {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  height: 87px;
+  padding-top: 8px;
+  border-color: #554675;
+  background: #322c42;
+}
+.sequence > div:has(span) {
+  border: 1px dashed #464554;
+  background: #19191f;
+}
+.sequence > div > button {
+  font-weight: 700;
+  color: #e0d3ff;
+  font-size: 14px;
+}
+.sequence > div > div {
+  display: flex;
+}
+.sequence > div > div button {
+  height: 25px;
+  padding: 0 4px;
+}
+.sequence svg {
+  width: 15px;
+}
+.sequence span {
+  margin-top: 12px;
+  color: #888799;
+}
+.voiceSource {
+  grid-template-columns: 1fr auto auto;
+}
+.voiceShape {
+  border-radius: 10px;
+  background: #142b2e;
+  color: var(--accent);
+  margin: 14px 0;
+  padding: 10px 14px;
+  overflow: hidden;
+}
+.voiceShape b {
+  font-size: 12px;
+}
+.voiceShape svg {
+  margin-top: 5px;
+  width: 100%;
+  height: 72px;
+}
+.voicePresets {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.voicePresets button {
+  height: 65px;
+  flex-direction: column;
+  gap: 4px;
+}
+.voicePresets b {
+  font-size: 15px;
+}
+.voiceSettings {
+  margin: 18px 0;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  gap: 24px;
+}
+.voiceSettings input[type='range'] {
+  width: 100%;
+  margin-bottom: 12px;
+}
+:is(.chords, .vocals, .lesson) button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 15%, #20212a);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.labStatus {
+  min-height: 19px;
+  color: var(--accent);
+}
+.vocals .actions {
+  margin-top: 10px;
+}
+.templates > div {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.templates button {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 18px;
+  height: auto;
+  min-height: 174px;
+  white-space: normal;
+  text-align: left;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, #23232c), #23232c 85%);
+  border-color: color-mix(in srgb, var(--accent) 30%, #272735);
+}
+.templates button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: #343442;
+}
+.templates small,
+.templates strong {
+  color: var(--accent);
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 550;
+}
+.templates strong {
+  width: 100%;
+  margin-top: auto;
+  justify-content: space-between;
+  padding-top: 8px;
+}
+.templates b,
+.lesson h3 {
+  font: 650 20px Space;
+  color: white;
+  letter-spacing: -0.4px;
+}
+.templates span {
+  font-weight: 400;
+  line-height: 1.55;
+}
+.lesson > button {
+  padding: 13px;
+  width: 100%;
+  height: auto;
+  margin: 4px 0;
+  white-space: normal;
+  line-height: 1.5;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 12px;
+}
+.lesson i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #191922;
+  color: var(--accent);
+  font-style: normal;
+}
+@media (max-height: 650px) {
+  .dock {
+    gap: 1px;
+  }
+  .dock button.mixToggle {
+    height: 39px;
+  }
+  .dock button {
+    height: 32px;
+  }
+  .chords .actions {
+    margin-top: 10px;
+  }
+}
+@media (max-width: 850px) {
+  .chordControls,
+  .voicePresets {
+    gap: 5px;
+  }
+  .palette {
+    gap: 4px;
+  }
+  .palette small {
+    font-size: 10px;
+  }
+  .voiceSettings {
+    gap: 12px;
+  }
+  .templates > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sequence {
+    grid-template-columns: repeat(4, minmax(80px, 1fr));
+  }
+  .voicePresets small {
+    white-space: normal;
+  }
+}
+@media (max-width: 650px) {
+  .chordControls,
+  .voiceSettings,
+  .voiceSource,
+  .voicePresets {
+    grid-template-columns: 1fr 1fr;
+  }
+  .palette {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .sequence {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .templates > div {
+    grid-template-columns: 1fr;
+  }
+  .voiceSource select {
+    grid-column: span 2;
+  }
+}

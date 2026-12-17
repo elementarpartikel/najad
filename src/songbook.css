@@ -1,0 +1,579 @@
+.app {
+  grid-template-columns: minmax(0, 1fr);
+}
+header > .title {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+header > .menuItem,
+header > .headerEnd,
+header > .fileMenu,
+header > .quick {
+  flex-shrink: 0;
+}
+@media (min-width: 991px) and (max-width: 1220px) {
+  header .quick {
+    padding-left: 4px;
+  }
+  header .quick button {
+    padding-inline: 6px;
+  }
+  header .title {
+    margin-left: 2px;
+  }
+}
+.teacherButton svg,
+.masterBtn svg {
+  color: #c3a9ff;
+}
+.master .masterBtn {
+  background: #282632;
+  color: #ded6f5;
+  font-weight: 600;
+  height: 31px;
+  margin-left: 6px;
+  gap: 6px;
+  font-size: 12px;
+  padding: 0 10px;
+}
+.master .masterBtn[aria-pressed='true'] {
+  color: #e7dcff;
+  background: #49386a;
+  box-shadow: inset 0 0 0 1px #805bb7;
+}
+.midiControls {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+.midiControls button {
+  background: #3a334c;
+  color: #d9c4ff;
+}
+.midiControls select {
+  max-width: 145px;
+  color: #8aebd0;
+  border-color: #48776d;
+}
+.edBottom > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dock {
+  gap: 3px;
+}
+dialog.large:has(.teacher, .structure, .masterPanel) {
+  width: min(870px, 96vw);
+  max-height: 94dvh;
+}
+:is(.teacher, .reflection, .notebook, .structure) :is(input:not([type='checkbox']), textarea, select) {
+  font: inherit;
+  font-weight: 400;
+  background: #15151d;
+  color: #f8f6ff;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid #41414f;
+  border-radius: 8px;
+  line-height: 1.45;
+}
+:is(.teacher, .reflection, .notebook) textarea {
+  resize: vertical;
+  min-height: 54px;
+}
+:is(.teacher, .notebook, .reflection) label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+  color: #cac9d5;
+}
+:is(.teacher, .structure, .masterPanel, .notebook) input[type='checkbox'],
+.groups input[type='checkbox'] {
+  accent-color: #b096fc;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.studyTabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #14141b;
+}
+.studyTabs button {
+  flex: 1;
+  font-size: 12px;
+  height: 30px;
+}
+.studyTabs button[aria-pressed='true'] {
+  background: #373044;
+  color: #decbff;
+}
+.teacher > .studyTabs {
+  width: fit-content;
+  margin-bottom: 16px;
+}
+.taskTitle {
+  display: grid;
+  grid-template-columns: 1fr 130px;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.taskSteps {
+  margin: 12px 0;
+}
+.taskSteps > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0;
+}
+.taskSteps > div b {
+  width: 24px;
+  color: #c4a4fd;
+}
+.taskSteps > div input {
+  flex: 1;
+}
+.taskSteps > div button {
+  width: 29px;
+  height: 29px;
+}
+.taskSteps > button,
+.reflection button,
+.bookSave {
+  color: #d1baff;
+  background: #312b40;
+}
+.schoolNote {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  line-height: 1.5;
+  font-size: 12px;
+  border-radius: 10px;
+  background: #242f32;
+  color: #ade1d5;
+}
+.schoolNote svg {
+  width: 22px;
+  height: 22px;
+}
+.teacher .actions small {
+  flex: 1;
+  color: #c6c2d1;
+}
+.readAnswer,
+.lesson > p,
+.lesson > button,
+.teacher p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.readAnswer {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #17171d;
+}
+.reflection button {
+  margin-top: 10px;
+}
+.partRow {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  background: #1f1f27;
+  height: 32px;
+}
+.partRow + .ruler {
+  top: 32px;
+}
+.partRow .rail button {
+  font-size: 12px;
+  justify-content: flex-start;
+  padding: 0 5px;
+}
+.partRow .rail button svg {
+  width: 16px;
+  color: #c3a9ff;
+}
+.partRibbon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: 16px;
+}
+.partRibbon > div {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  background: color-mix(in srgb, var(--part) 20%, #19191e);
+  border-radius: 5px;
+  height: 25px;
+  border-inline-end: 2px solid #1f1f27;
+  box-shadow: inset 3px 0 var(--part);
+  color: var(--part);
+}
+.partRibbon > div.here {
+  background: var(--part);
+  color: #17131e;
+}
+.partRibbon > div button {
+  height: 100%;
+  font-size: 11px;
+  color: inherit;
+  padding: 0 6px;
+}
+.partRibbon > div button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+  padding-left: 9px;
+  font-weight: 700;
+}
+.partRibbon > div button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.partRibbon svg {
+  width: 14px;
+}
+.partTools,
+.partOverview,
+.partList > div,
+.normalize,
+.audition,
+.masterAmount,
+.bookHeading,
+.bookParts,
+.bookFollow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.partTools {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.partTools button {
+  gap: 3px;
+  background: color-mix(in srgb, var(--part) 13%, #1a1920);
+  color: var(--part);
+  font-size: 12px;
+}
+.partTools svg {
+  width: 14px;
+}
+.partStarter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 1px dashed #514960;
+  border-radius: 12px;
+  margin: 18px 0 0;
+  padding: 29px;
+  background: #19191f;
+}
+.partStarter > svg {
+  color: #bd9dff;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 14px;
+}
+.partStarter b {
+  font: 650 18px Space;
+}
+.partOverview {
+  margin: 18px 0 12px;
+  gap: 3px;
+}
+.partOverview button {
+  background: var(--part);
+  font-size: 12px;
+  font-weight: 650;
+  color: #19171d;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.partOverview button:hover:not(:disabled) {
+  background: var(--part);
+  color: #222;
+  filter: brightness(0.85);
+}
+.partList {
+  max-height: 31dvh;
+  overflow: auto;
+  min-width: 0;
+  margin-bottom: 14px;
+}
+.partList > div {
+  min-width: 540px;
+  gap: 4px;
+  margin-bottom: 5px;
+  background: #252530;
+  padding: 4px 8px;
+  border-radius: 7px;
+}
+.partList > div > span {
+  color: #89879a;
+  cursor: grab;
+}
+.partList > div button {
+  width: 31px;
+  padding: 0;
+}
+.partList > div button:first-of-type {
+  width: 64px;
+  color: var(--part);
+}
+.partList > div .tintDot,
+.partList > div .tintDot:hover:not(:disabled) {
+  background: var(--part);
+  border-radius: 50%;
+  width: 17px;
+  height: 17px;
+  margin-right: 8px;
+}
+.partList > div input {
+  flex: 1;
+}
+.structure .partList :is(select, input:not([type='checkbox'])) {
+  padding: 6px 9px;
+}
+.structure p,
+.structure small,
+.masterPanel p {
+  color: #b4b1c6;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.notebook {
+  padding: 10px 14px 14px;
+  gap: 13px;
+  overflow-y: auto;
+}
+.bookHeading {
+  height: 36px;
+  font: 650 18px Space;
+  gap: 10px;
+}
+.bookHeading > svg {
+  color: #c4a8f9;
+  width: 22px;
+  height: 22px;
+}
+.bookHeading button {
+  margin-left: auto;
+}
+.bookParts select {
+  flex: 1;
+  border-left: 3px solid var(--part);
+}
+.bookParts button {
+  background: #343240;
+  color: var(--part);
+}
+.bookFollow {
+  justify-content: space-between;
+  margin-top: -8px;
+}
+.bookFollow button {
+  font-size: 12px;
+  padding: 0;
+  color: #c5abfc;
+}
+.notebook .bookFollow label {
+  flex-direction: row;
+  white-space: nowrap;
+  cursor: pointer;
+  align-items: center;
+  font-size: 12px;
+  gap: 4px;
+}
+.bookPaper {
+  flex: 1;
+  min-height: 125px;
+}
+.notebook label.bookPaper textarea {
+  flex: 1;
+  font-size: 15px;
+  line-height: 1.85;
+  resize: none;
+  padding: 9px 12px;
+  background: repeating-linear-gradient(#17171e 0 calc(1.85em - 1px), #292936 calc(1.85em - 1px) 1.85em) 0 4px;
+  user-select: text;
+}
+.bookSave {
+  flex: none;
+}
+.profiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.profiles button {
+  height: 122px;
+  flex-direction: column;
+  background: #2c2b36;
+  border: 1px solid #403d4c;
+  border-radius: 11px;
+  gap: 5px;
+}
+.profiles button[aria-pressed='true'] {
+  background: #3b3052;
+  border-color: #bd98ff;
+  color: #e3ceff;
+}
+.profiles svg {
+  width: 100%;
+  max-width: 120px;
+  height: 46px;
+  fill: currentColor;
+  opacity: 0.76;
+}
+.profiles button[aria-pressed='true'] svg {
+  fill: #c89aff;
+  opacity: 1;
+}
+.profiles b {
+  font: 650 16px Space;
+}
+.profiles small {
+  font-size: 11px;
+  color: #b8b4ca;
+  white-space: normal;
+}
+.masterAmount {
+  margin: 17px 0;
+  gap: 24px;
+}
+.masterAmount input[type='range'] {
+  flex: 1;
+}
+.masterAmount label {
+  min-width: 100px;
+}
+.masterAmount b {
+  color: #caaaff;
+}
+.audition {
+  background: #15151c;
+  border-radius: 10px;
+  padding: 12px;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.outputRead {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 115px;
+  margin: 0 5px;
+}
+.outputRead i {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #64dec0 0, #e6d674 88%, #f47f91 100%);
+  position: relative;
+  overflow: hidden;
+}
+.outputRead i:after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 var(--reading, 0%);
+  background: #333441;
+}
+.outputRead b {
+  width: 62px;
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.normalize {
+  font-weight: 550;
+  margin-top: 14px;
+  cursor: pointer;
+}
+.dropdown {
+  max-height: calc(100dvh - 74px);
+  overflow-y: auto;
+}
+.notebook textarea,
+.reflection textarea,
+.teacher textarea {
+  user-select: text;
+}
+.teacher > .studyTabs button {
+  flex: auto;
+}
+@media (min-width: 991px) and (max-width: 1150px) {
+  header button.menuItem.teacherButton {
+    display: flex;
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  .teacherButton svg {
+    display: none;
+  }
+}
+@media (max-height: 710px) {
+  .dock {
+    gap: 1px;
+    padding-block: 4px;
+  }
+  .dock button.mixToggle {
+    height: 39px;
+  }
+  .dock button {
+    height: 31px;
+  }
+}
+@media (max-width: 1150px) {
+  .master .masterBtn span {
+    display: none;
+  }
+  .master .masterBtn {
+    padding: 0 7px;
+  }
+  .teacher .actions {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 700px) {
+  .profiles {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .profiles button {
+    height: 90px;
+  }
+  .profiles svg {
+    height: 28px;
+  }
+  .edBottom > span {
+    display: none;
+  }
+  .partRow .rail {
+    padding: 0 4px;
+  }
+  .taskTitle {
+    grid-template-columns: 1fr 92px;
+  }
+  .teacher > .studyTabs {
+    width: 100%;
+  }
+  .teacher .actions {
+    justify-content: flex-start;
+  }
+}

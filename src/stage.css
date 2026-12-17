@@ -1,0 +1,475 @@
+.headerEnd .studentMode {
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid #49465d;
+  color: #ded6ff;
+  padding: 0 10px;
+}
+.studentMode svg,
+.stage svg.lucide,
+.pupil svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.studentMode[aria-pressed='true'] {
+  background: #473783;
+  color: white;
+}
+@media (max-width: 1300px) {
+  .app:not(.student) .studentMode span {
+    display: none;
+  }
+  .headerEnd .studentMode {
+    padding-inline: 7px;
+  }
+}
+@media (min-width: 991px) and (max-width: 1070px) {
+  header .headerEnd button.help {
+    display: none;
+  }
+}
+@media (max-height: 820px) {
+  .dock {
+    gap: 2px;
+    padding-block: 4px;
+  }
+  .dock button.mixToggle {
+    height: 40px;
+  }
+  .dock button {
+    height: 33px;
+  }
+}
+@media (max-height: 720px) {
+  .dock {
+    gap: 1px;
+  }
+  .dock button.mixToggle {
+    height: 36px;
+  }
+  .dock button {
+    height: 30px;
+  }
+  .dock button:last-child {
+    display: none;
+  }
+}
+dialog.large:has(.stage) {
+  width: min(870px, 96vw);
+}
+.stage,
+.stageRow,
+.waveOptions,
+.midiTracks label,
+.pupil .stageRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.stage {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 13px;
+  flex-wrap: nowrap;
+  font-size: 13px;
+}
+.stage p {
+  margin: 0;
+  line-height: 1.55;
+  font-size: 13px;
+  color: #c3c4d4;
+}
+.stageRow input[type='range'],
+.stageRow select,
+.stageRow output {
+  flex: 1;
+}
+.stage button,
+.pupil button,
+.waveOptions button {
+  background: #323442;
+  color: #f3f4fc;
+  border-radius: 8px;
+  font-size: 13px;
+  gap: 7px;
+  min-height: 35px;
+  padding: 0 12px;
+}
+.stage button:hover:not(:disabled),
+.waveOptions button:hover,
+.pupil button:hover:not(:disabled) {
+  background: #49465e;
+}
+.stage button[aria-pressed='true'],
+.waveOptions button[aria-pressed='true'] {
+  color: white;
+  background: #6149ad;
+  box-shadow: inset 0 0 0 1px #b49bff;
+}
+.stage .primary,
+.pupil button.primary {
+  background: #7654e3;
+  color: white;
+}
+.stage .primary:hover:not(:disabled),
+.pupil .primary:hover:not(:disabled) {
+  background: #8965ff;
+}
+.stage select,
+.pupil select {
+  background: #191922;
+  border-radius: 8px;
+  height: 36px;
+  padding: 0 10px;
+  color: #f3efff;
+  border: 1px solid #494b60;
+}
+.stage select {
+  max-width: 100%;
+}
+.stageRow:last-child {
+  justify-content: flex-end;
+}
+.midiPick,
+.midiTracks {
+  padding: 14px;
+  border: 1px dashed #716493;
+  border-radius: 10px;
+}
+.midiPick {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.midiTracks {
+  max-height: 30vh;
+  overflow: auto;
+  background: #181922;
+  border-style: solid;
+  border-color: #393a48;
+}
+.midiTracks label {
+  padding: 7px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.midiTracks small {
+  margin-left: auto;
+  color: #c3c4d4;
+}
+.midiTracks input,
+.pupil progress {
+  accent-color: #9981ff;
+}
+.scoreLab {
+  gap: 10px;
+}
+.scoreLab button {
+  padding-inline: 10px;
+}
+.pitchKeys {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 4px;
+}
+.pitchKeys button:not(:first-child, :last-child, .black) {
+  background: #f1f0fa;
+  color: #252235;
+}
+.pitchKeys button.black {
+  background: #0f1018;
+}
+.pitchKeys button[aria-pressed='true'],
+.pitchKeys button:hover:not(:disabled) {
+  background: #8771e5 !important;
+  color: white !important;
+}
+.pageScroll {
+  max-height: 32dvh;
+  overflow: auto;
+  background: white;
+  border-radius: 9px;
+  min-height: 100px;
+}
+.scorePage {
+  background: white;
+  color: #181727;
+  min-width: 540px;
+  padding: 14px 20px;
+  font-size: 13px;
+}
+.scorePage svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.scorePage .abcjs-note,
+.scorePage .abcjs-rest {
+  pointer-events: bounding-box;
+}
+.scorePage .atCursor {
+  color: #6947d7;
+  fill: #6947d7;
+}
+.scorePage b {
+  font-size: 17px;
+  margin-right: 15px;
+}
+.scorePage .abcjs-note,
+.scorePage .abcjs-rest {
+  cursor: pointer;
+}
+.scorePage :is(.abcjs-note, .abcjs-rest):hover {
+  fill: #674bc7;
+}
+.printedScore {
+  display: none;
+  max-width: 800px;
+}
+@media print {
+  html,
+  body {
+    overflow: visible !important;
+    height: auto !important;
+    background: white !important;
+  }
+  body > *:not(.printedScore),
+  dialog[open],
+  dialog::backdrop {
+    display: none !important;
+  }
+  .printedScore {
+    display: block;
+    min-width: 0;
+    padding: 0;
+  }
+  .printedScore svg {
+    break-inside: avoid;
+  }
+}
+.ampFace {
+  border: 1px solid #69584d;
+  background: linear-gradient(120deg, #322a2b, #241f26 80%);
+  padding: 17px;
+  border-radius: 13px;
+  display: grid;
+  gap: 18px;
+  color: #ffddad;
+}
+.ampFace .stageRow {
+  justify-content: flex-start;
+}
+.ampFace strong {
+  letter-spacing: 3px;
+  margin-right: auto;
+  font-size: 16px;
+}
+.ampFace button {
+  background: #15141a;
+}
+.ampFace button[aria-pressed='true'] {
+  background: #ffcb8b;
+  color: #36200d;
+  box-shadow: none;
+}
+.ampFace.bypass {
+  opacity: 0.55;
+}
+.knobs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+}
+.knobs label {
+  min-width: 0;
+}
+.knobs b {
+  float: right;
+}
+.knobs input {
+  width: 100%;
+  margin-top: 9px;
+  accent-color: #ffc781;
+}
+.needle {
+  height: 19px;
+  border-radius: 5px;
+  background:
+    linear-gradient(to right, transparent 45%, #60e0b955 45% 55%, transparent 55%),
+    repeating-linear-gradient(to right, #626179 0 1px, transparent 1px 5%), #10121b;
+  position: relative;
+}
+.needle i {
+  position: absolute;
+  height: 23px;
+  top: -2px;
+  border-radius: 4px;
+  width: 4px;
+  transform: translateX(-2px);
+  background: #69ffcc;
+}
+.guitarLab output {
+  font-weight: 600;
+  color: #84e4ce;
+}
+.waveOptions {
+  margin-top: 12px;
+}
+.waveSliders.splitPitch {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.waveEdit.working {
+  pointer-events: none;
+  opacity: 0.72;
+}
+.student
+  :is(
+    .menuItem,
+    .division,
+    .showCurves,
+    .trackFx,
+    .keyBtn,
+    .meter,
+    .masterBtn,
+    .zoom,
+    .tools > i,
+    .toolsLeft > button:not(.addTrack)
+  ),
+.student .tools button:not([aria-label^='Duplicera'], [aria-label='Ta bort klipp']),
+.student
+  .dock
+  button:not(
+    [aria-label='Steg för steg'],
+    [aria-label='Musikskola'],
+    [aria-label='Ljudbibliotek'],
+    [aria-label='Spela instrument'],
+    [aria-label='Öppna trummaskin'],
+    [aria-label='Noteditor'],
+    [aria-label='Projektmallar']
+  ),
+.student .transport button:nth-child(n + 5) {
+  display: none;
+}
+.student .transport button,
+.student .toolbar button,
+.student .dock button,
+.student .headerEnd .studentMode {
+  min-height: 42px;
+}
+.student .transport button {
+  min-width: 44px;
+}
+.student .transport .play {
+  min-width: 52px;
+  min-height: 52px;
+}
+.student .dock button {
+  height: 52px;
+}
+.student .dock small {
+  font-size: 11px;
+}
+.student .toolsLeft {
+  width: auto;
+}
+.student .toolbar {
+  gap: 6px;
+}
+.pupil {
+  overflow: auto;
+  gap: 13px;
+  padding: 16px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.pupil > * {
+  flex-shrink: 0;
+}
+.pupil .stageRow {
+  justify-content: space-between;
+  font-size: 17px;
+}
+.pupil small {
+  display: block;
+  color: #cecedd;
+  font-size: 13px;
+}
+.pupil progress {
+  width: 100%;
+  height: 8px;
+}
+.pupil button {
+  min-height: 43px;
+  font-weight: 600;
+}
+.pupil .pupilStep {
+  justify-content: flex-start;
+  height: auto;
+  gap: 12px;
+  text-align: left;
+  padding: 13px;
+  font-size: 15px;
+}
+.pupilStep div {
+  flex: 1;
+}
+.pupilStep small {
+  margin-top: 3px;
+  font-weight: 400;
+}
+.pupilStep.next {
+  box-shadow: inset 0 0 0 1px #ad94ff;
+  background: #392f57;
+}
+.pupilStep > span {
+  display: grid;
+  place-items: center;
+  background: #171822;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+}
+.pupil button.done:disabled {
+  opacity: 1;
+  background: #1a3736;
+  color: #83ebc7;
+}
+@media (max-height: 740px) {
+  .pupil {
+    gap: 6px;
+    padding: 10px 12px;
+  }
+  .pupil .pupilStep {
+    padding: 7px 10px;
+  }
+  .pupil button {
+    min-height: 36px;
+  }
+  .pupil small {
+    font-size: 12px;
+  }
+  .pupilStep small {
+    margin-top: 0;
+  }
+  .pupil .stageRow {
+    font-size: 15px;
+  }
+}
+@media (max-width: 760px) {
+  .waveSliders.splitPitch,
+  .knobs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .pitchKeys {
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .stageRow select {
+    min-width: 160px;
+  }
+  .student .headerEnd .help {
+    display: none;
+  }
+}

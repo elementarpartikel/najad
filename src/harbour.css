@@ -1,0 +1,587 @@
+:root {
+  --base: #0d1823;
+  --chrome: #142431;
+  --raised: #213746;
+  --soft: #a5bdcb;
+  --line: #29404e;
+  --purple: #69decb;
+  --foam: #71efd4;
+  --ink: #092831;
+  --dock: 61px;
+  color: #f0f7fa;
+  background: var(--base);
+}
+* {
+  scrollbar-color: #395568 transparent;
+}
+button:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible,
+.more:focus-within {
+  outline-color: var(--foam);
+}
+header,
+footer,
+.app .status {
+  background: #101f2b;
+}
+header .brand {
+  gap: 7px;
+  letter-spacing: -0.7px;
+}
+.brand img {
+  width: 36px;
+  height: 36px;
+}
+.brand span,
+.libTitle svg,
+.app .status .historyLink,
+.app .headerEnd .studentMode {
+  color: var(--foam);
+}
+.headerEnd .studentMode {
+  border-color: #315861;
+  background: #152f39;
+}
+button.primary.export,
+.app .transport .play,
+.app .stage .primary,
+.app .pupil .primary,
+.app .headerEnd .studentMode[aria-pressed='true'],
+.app .actions button.primary,
+.app .projectTools .primary,
+.app .addTrack.primary {
+  background: var(--foam);
+  color: var(--ink);
+  font-weight: 680;
+  box-shadow: none;
+}
+.app button.primary:hover:not(:disabled),
+.app .transport .play:hover:not(:disabled) {
+  background: #a0f7df;
+  color: #092831;
+}
+.app .addTrack.primary {
+  background: #22444b;
+  color: #9cf4df;
+}
+.app .transport .play {
+  border-radius: 50%;
+  height: 44px;
+  width: 44px;
+}
+.app .transport .timer {
+  font: 600 16px Space;
+  letter-spacing: 1px;
+  color: #c2f6ed;
+  font-variant-numeric: tabular-nums;
+}
+.toolbar,
+.app .row .rail,
+.app .ruler,
+.app .libTop,
+.app .libCount,
+.voicePresets button,
+.pupil .pupilStep,
+.pupil select,
+.app .stage select {
+  background: #162835;
+  border-color: var(--line);
+}
+.canvas {
+  background: linear-gradient(to right, #12222f var(--rail), transparent var(--rail));
+}
+.app .row.focused .rail,
+.app .tools button[aria-pressed='true'],
+.app .transport button[aria-pressed='true']:not(.rec),
+.app .filters button[aria-pressed='true'],
+.app .stage button[aria-pressed='true']:not(.ampFace button),
+.app .pupil .next {
+  color: #92f6e1;
+  background: #22494e;
+  box-shadow: none;
+}
+.app .tabs button[aria-pressed='true'] {
+  color: var(--foam);
+  border-color: var(--foam);
+}
+.app .region {
+  background: #2b535e;
+  color: #79becc;
+}
+.app .region.active {
+  background: #69decb;
+  color: #10252d;
+}
+.app .lane {
+  background:
+    repeating-linear-gradient(90deg, #2c4655 0 1px, transparent 1px var(--bar)),
+    repeating-linear-gradient(90deg, #1c303e 0 1px, transparent 1px var(--grid));
+}
+.app .row,
+.app .toolbar,
+.app .libTop,
+.app aside,
+.app .libCount {
+  border-color: var(--line);
+}
+.app .clip {
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px #ffffff18;
+}
+.app .empty > button {
+  border-color: #325063;
+}
+.app .empty > button span,
+.app .more,
+.app .bpm svg,
+.app .keyBtn small {
+  color: #91dace;
+}
+.app .dock {
+  background: #0f202d;
+  border: 0;
+  border-right: 1px solid var(--line);
+  padding: 6px 3px;
+  gap: 3px;
+}
+.app .dock .mixToggle {
+  width: 100%;
+  height: clamp(39px, calc((100dvh - 222px) / 14), 52px);
+  gap: 3px;
+  justify-content: center;
+  flex-direction: column;
+  position: relative;
+  color: #a9bfce;
+}
+.dock button .nGlyph {
+  width: 20px;
+  height: 20px;
+}
+.dock .mixToggle small {
+  font-size: 10px;
+  font-weight: 550;
+}
+.app .dock button[aria-pressed='true'] {
+  background: #21464d;
+  color: var(--foam);
+}
+.app .dock button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 24%;
+  height: 52%;
+  width: 3px;
+  border-radius: 4px;
+  background: var(--foam);
+}
+.app .dock .studyButton {
+  color: #ffce90;
+  background: #ffb97912;
+}
+.app .dock button:hover:not(:disabled) {
+  color: white;
+  background: #2c4456;
+}
+.app .dropdown,
+dialog {
+  background: #152634;
+  border-color: #304958;
+}
+.app .libTop .search,
+.app .search,
+.app .stage input:not([type='range'], [type='checkbox']) {
+  background: #0d1b26;
+  border-color: #294251;
+}
+.app .filters button:not([aria-pressed='true']),
+.app .division,
+.app .stage button:not(.primary, [aria-pressed='true'], .pitchKeys button, .ampFace button) {
+  background: #203745;
+  border-color: #345062;
+  color: #c1d6e5;
+}
+.app .sound:hover,
+.app .bundle:hover,
+.app .sound.audition {
+  background: #1b3444;
+}
+.app .soundName b,
+.app .packName b {
+  color: #edf6fb;
+}
+.app .soundName small,
+.app .packName small {
+  color: #98b7c8;
+}
+.genreTag {
+  font-size: 10px;
+  font-weight: 500;
+  font-style: normal;
+  color: var(--foam);
+  margin-left: 7px;
+}
+.app .projectGrid article {
+  background: #1b303f;
+  border-color: #344c59;
+}
+.app .projectGrid article.active {
+  border-color: var(--foam);
+}
+.app .cover {
+  background-color: #0f1c29;
+}
+.app .cover > b {
+  background: #26575a;
+}
+.app .projectActions {
+  border-color: var(--line);
+}
+.projectActions {
+  gap: 1px;
+}
+.app .projectActions button {
+  width: 25px;
+}
+.projectActions small {
+  font-size: 10px;
+}
+.app .status {
+  min-width: 0;
+  gap: 8px;
+  padding-inline: 10px;
+}
+.app .status .historyLink {
+  padding: 0 6px;
+  flex-shrink: 0;
+}
+.app .status .historyLink svg {
+  width: 16px;
+}
+.status span {
+  min-width: 0;
+}
+.canvas:has(.startSurface) {
+  background: radial-gradient(ellipse at 43% 18%, #183140, transparent 70%), #0c1823;
+}
+.app .empty:has(.startSurface) {
+  margin: 0;
+  left: 0;
+  width: calc(100vw - var(--dock) - 14px);
+  padding: 18px 22px;
+  z-index: 2;
+  min-height: calc(100dvh - 250px);
+  display: grid;
+  place-items: center;
+}
+.app.withPanel .empty:has(.startSurface) {
+  width: calc(100vw - var(--lib) - var(--dock) - 14px);
+}
+.canvas:has(.startSurface) .pin {
+  display: none;
+}
+.app .startSurface {
+  width: min(100%, 620px);
+  text-align: center;
+  min-width: 0;
+}
+.empty .startSurface .horizon {
+  display: block;
+  width: min(250px, 72%);
+  height: auto;
+  margin: 0 auto 12px;
+  pointer-events: none;
+}
+.startSurface h2 {
+  margin: 0;
+  font: 620 clamp(22px, 2.1vw, 30px)/1.2 Space;
+  letter-spacing: -0.7px;
+  color: #e4f2f7;
+}
+.startSurface p {
+  margin: 9px auto 22px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #aec6d3;
+  text-wrap: balance;
+}
+.startActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+}
+.app .empty .startActions button {
+  width: auto;
+  height: 39px;
+  border: 1px solid #33505f;
+  border-radius: 10px;
+  background: #172e3c;
+  color: #d5e8f1;
+  padding: 0 13px;
+  gap: 7px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.empty .startActions button svg {
+  display: block;
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  color: var(--foam);
+}
+.app .empty .startActions button:hover:not(:disabled) {
+  border-color: var(--foam);
+  background: #204354;
+  color: white;
+}
+.app .empty.over:has(.startSurface) {
+  box-shadow: inset 0 0 0 2px var(--foam);
+}
+.largeRead .app .startSurface :is(p, button) {
+  font-size: 16px;
+}
+.moreContrast .app .startSurface :is(h2, p, button) {
+  color: white;
+}
+@media (max-height: 560px) {
+  .app .startSurface .horizon {
+    display: none;
+  }
+}
+@media (max-width: 980px) {
+  .app .startActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 320px;
+    margin: auto;
+  }
+  .app .empty .startActions button {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 365px) {
+  .app .startActions {
+    grid-template-columns: 1fr;
+  }
+}
+.kicker {
+  font: 700 11px Inter;
+  letter-spacing: 1.75px;
+  text-transform: uppercase;
+  color: #7aebd8;
+}
+.classroom h3 {
+  margin: 6px 0 0;
+  font: 650 clamp(25px, 3vw, 39px)/1.07 Space;
+  letter-spacing: -1.45px;
+  color: #f4fffe;
+}
+.stepQuiz {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 7px;
+}
+.academy {
+  display: grid;
+  grid-template-columns: 215px minmax(0, 1fr);
+  gap: 25px;
+}
+.syllabus {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-right: 1px solid var(--line);
+  padding-right: 14px;
+}
+.syllabus progress {
+  width: 100%;
+  height: 9px;
+  accent-color: var(--foam);
+  margin: 5px 0 10px;
+}
+.syllabus button {
+  justify-content: flex-start;
+  font-size: 12px;
+  height: 32px;
+}
+.syllabus button[aria-pressed='true'],
+.syllabus button:hover {
+  background: #234651;
+  color: #c9fff6;
+}
+.syllabus span {
+  width: 19px;
+  color: var(--foam);
+}
+.syllabus svg {
+  width: 15px;
+  height: 15px;
+}
+.classroom {
+  padding: 18px 10px 10px 0;
+  min-width: 0;
+}
+.classroom h3 {
+  font-size: 30px;
+}
+.classroom .exampleSound {
+  height: 60px;
+  background: #213e4d !important;
+  color: var(--foam) !important;
+  border: 1px solid #355966;
+}
+.soundQuiz {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.soundQuiz > div {
+  display: flex;
+  gap: 2px;
+  flex: 1;
+}
+.soundQuiz button:first-child {
+  flex: 1;
+  border-radius: 9px 0 0 9px;
+}
+.soundQuiz button + button {
+  border-radius: 0 9px 9px 0;
+}
+.classroom .stepQuiz button {
+  padding: 0;
+  height: 47px;
+  font-size: 12px;
+}
+.classroom .stepQuiz button[aria-pressed='true'],
+.classroom .soundQuiz button[aria-pressed='true'] {
+  background: var(--foam) !important;
+  color: var(--ink) !important;
+}
+.classroom p.correct {
+  color: var(--foam);
+}
+.revisionList {
+  overflow: auto;
+  max-height: 47vh;
+}
+.revisionList > div {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.revisionList > div > div {
+  flex: 1;
+  min-width: 167px;
+  overflow-wrap: anywhere;
+}
+.revisionList small {
+  display: block;
+  font-size: 12px;
+  color: var(--soft);
+  margin-top: 5px;
+}
+.revisions .stageRow input {
+  flex: 1;
+}
+.choirSettings {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.choirSettings .voiceSplit {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  margin: 0;
+}
+.voiceSplit input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--foam);
+}
+@media (max-height: 770px) {
+  .app .dock {
+    padding-block: 3px;
+    gap: 1px;
+  }
+  .app .dock .mixToggle {
+    height: clamp(33px, calc((100dvh - 148px) / 14), 44px);
+    gap: 2px;
+  }
+  .app .dock .mixToggle .nGlyph {
+    height: 17px;
+    width: 17px;
+  }
+  .app .dock button:last-child {
+    display: none;
+  }
+  .app .empty:has(.startSurface) {
+    padding-block: 10px;
+  }
+  .voicePresets button {
+    height: 51px;
+  }
+  .vocals .voiceSettings {
+    margin: 10px 0;
+  }
+  .vocals .voiceShape svg {
+    height: 55px;
+  }
+  .vocals .voiceShape {
+    margin: 10px 0;
+  }
+}
+@media (max-width: 1150px) {
+  :root {
+    --dock: 51px;
+  }
+  .app .dock small {
+    font-size: 9px;
+  }
+  .app .status span:not(:first-of-type) {
+    display: none;
+  }
+  .app .status span:first-of-type {
+    display: flex;
+  }
+  .app .status:has(.lessonBtn) button[aria-label='Kortkommandon'] {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .work aside {
+    right: 0;
+  }
+  .app.withPanel .empty:has(.startSurface) {
+    width: calc(100vw - var(--dock) - 14px);
+  }
+  .academy {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .syllabus {
+    border: none;
+    flex-flow: row wrap;
+    overflow: auto;
+    max-height: 125px;
+    padding: 0;
+  }
+  .classroom {
+    padding: 0;
+  }
+}
+@media (max-width: 640px) {
+  .app .empty:has(.startSurface) {
+    padding: 8px;
+  }
+  .app .status .historyLink {
+    display: flex;
+  }
+}

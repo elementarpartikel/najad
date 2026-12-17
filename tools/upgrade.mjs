@@ -1,0 +1,120 @@
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+import assert from 'node:assert/strict'
+
+// Place an unpacked 0.1 distribution in checks/old-version before running.
+const previous = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9'].includes(process.argv[2])
+  ? process.argv[2]
+  : '0.9'
+const port = 4192,
+  url = 'http://127.0.0.1:' + port + '/'
+const host = (outDir) =>
+  preview({ build: { outDir }, preview: { host: '127.0.0.1', port, strictPort: true } })
+let server = await host(
+  previous === '0.1' ? 'checks/old-version' : 'checks/version-' + previous.replace('.', ''),
+)
+const browser = await chromium.launch({ channel: 'chrome' })
+try {
+  const ctx = await browser.newContext()
+  ctx.on('requestfailed', (r) => console.log('fetch', r.url(), r.failure()?.errorText))
+  let page = await ctx.newPage()
+  await page.goto(url)
+  await page.getByText('Redo offline').waitFor({ timeout: 30000 })
+  assert.equal(await page.locator('.sound').count(), previous === '0.1' ? 101 : 40)
+  await page.getByRole('button', { name: 'Byt projektnamn' }).click()
+  await page.getByLabel('Värde').fill('Min gamla låt')
+  await page.getByRole('button', { name: 'Spara', exact: true }).click()
+  await page.getByText('Sparat lokalt').waitFor()
+  await server.close()
+  server = await host('dist')
+  console.log(
+    await page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.ready
+      await reg.update()
+      const sw = reg.installing || reg.waiting
+      if (sw?.state === 'installing')
+        await new Promise((resolve) => sw.addEventListener('statechange', resolve, { once: true }))
+      const counts = await Promise.all(
+        (await caches.keys()).map(async (key) => (await (await caches.open(key)).keys()).length),
+      )
+      return [sw?.state, reg.waiting?.state, reg.active?.state, counts]
+    }),
+  )
+  console.log(
+    await page.evaluate(async () => [
+      await caches.keys(),
+      (await navigator.serviceWorker.ready).waiting?.state,
+    ]),
+  )
+  await page.close()
+  await new Promise((resolve) => setTimeout(resolve, 1500))
+  await ctx.setOffline(true)
+  page = await ctx.newPage()
+  await page.goto(url)
+  await page.getByText('Min gamla låt').waitFor({ timeout: 5000 })
+  await page.getByText('Redo offline').waitFor({ timeout: 10000 })
+  console.log(
+    await page.evaluate(async () => [
+      await caches.keys(),
+      (await navigator.serviceWorker.ready).waiting?.state,
+      document.scripts[0].src,
+      document.querySelector('.filters')?.textContent,
+    ]),
+  )
+  await page.getByRole('button', { name: 'Instrument', exact: true }).click({ timeout: 4000 })
+  assert.match(await page.locator('.libCount .more').innerText(), /68/)
+  assert.equal(await page.locator('.clip').count(), 16)
+  await page.getByRole('button', { name: 'Spela', exact: true }).click()
+  await page.getByRole('button', { name: 'Pausa' }).waitFor({ timeout: 5000 })
+  await page.getByRole('button', { name: 'Effektbibliotek', exact: true }).click()
+  await page.getByRole('button', { name: 'Lägg till Chorus' }).waitFor()
+  await page.getByRole('button', { name: 'Mixer', exact: true }).click()
+  assert.equal(await page.locator('.strips .strip').count(), 5)
+  await page.getByRole('button', { name: 'Mina projekt', exact: true }).click()
+  await page.getByRole('button', { name: 'Öppna Min gamla låt', exact: true }).waitFor({ timeout: 5000 })
+  const storageKeys = () =>
+    page.evaluate(async () => {
+      const db = await new Promise((ok, fail) => {
+        const req = indexedDB.open('najad-studio')
+        req.onsuccess = () => ok(req.result)
+        req.onerror = fail
+      })
+      const keys = await new Promise((ok, fail) => {
+        const req = db.transaction('session').objectStore('session').getAllKeys()
+        req.onsuccess = () => ok(req.result)
+        req.onerror = fail
+      })
+      db.close()
+      return keys
+    })
+  const before = await storageKeys()
+  if (['0.5', '0.6', '0.7', '0.8', '0.9'].includes(previous)) {
+    const project = before.find((key) => key.startsWith('project:'))
+    assert(project)
+    const prefix = 'versions:' + project.slice(8) + ':'
+    assert.deepEqual(
+      before.filter((k) => !k.startsWith(prefix)),
+      ['active', 'info:' + project.slice(8), project],
+    )
+    if (previous === '0.9') assert(before.includes(prefix + 'list'))
+    assert(before.some((key) => key.startsWith('project:') && before.includes('info:' + key.slice(8))))
+  } else assert.deepEqual(before, ['active', 'info:legacy', 'song'])
+  await page.locator('.projectTools .primary').click()
+  await page.getByText('Namnlöst projekt', { exact: true }).waitFor()
+  await page.getByText('Sparat lokalt', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Mina projekt', exact: true }).click()
+  page.once('dialog', (d) => d.accept())
+  const remove = page.getByRole('button', { name: 'Radera Min gamla låt', exact: true })
+  await remove.click()
+  await remove.waitFor({ state: 'detached' })
+  const after = await storageKeys()
+  assert(!before.some((key) => key !== 'active' && after.includes(key)))
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Arkiv', exact: true }).click()
+  await page.getByRole('button', { name: 'Tillgänglighet', exact: true }).waitFor()
+  console.log('Verifierade migrering och radering i testprofilen utan kvarvarande kopia.')
+  console.log(previous + ' → 0.10 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
+} finally {
+  await browser.close()
+  await server.close()
+}

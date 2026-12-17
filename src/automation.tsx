@@ -1,0 +1,169 @@
+import { useState, type PointerEvent } from 'react'
+import { Power, Trash2 } from 'lucide-react'
+import { type Target, type Track, type Point, bound } from './music'
+import { Btn, tint } from './components'
+
+export function Automation({
+  track,
+  px,
+  width,
+  grid,
+  set,
+  blocked,
+}: {
+  track: Track
+  px: number
+  width: number
+  grid: number
+  set: (patch: Partial<Track>) => void
+  blocked: boolean
+}) {
+  const [chosen, choose] = useState<Target>('Volym'),
+    [draft, draw] = useState<Point[]>()
+  const [selected, select] = useState(-1)
+  const options: Target[] = ['Volym', 'Panorering', ...(track.effects ?? []).map((e) => e.type)]
+  const target = options.includes(chosen) ? chosen : 'Volym'
+  const curve = track.automation?.[target],
+    points = draft ?? curve?.points ?? []
+  const baseline =
+    target === 'Volym'
+      ? 1
+      : target === 'Panorering'
+        ? (track.pan + 1) / 2
+        : (track.effects?.find((e) => e.type === target)?.amount ?? 0)
+  const line = points.length ? points : [[0, baseline]]
+  const y = (v: number) => 8 + 80 * (1 - v)
+  const path = 'M0 ' + y(line[0][1]) + line.map(([x, v]) => 'L' + x * px + ' ' + y(v)).join('') + 'H' + width
+  function commit(list: Point[], disabled = false) {
+    if (blocked) return
+    const automation = { ...track.automation }
+    if (list.length) automation[target] = { points: list, disabled }
+    else delete automation[target]
+    set({ automation })
+  }
+  function remove(i: number) {
+    commit(points.filter((_, index) => index !== i))
+    select(-1)
+  }
+  function drag(e: PointerEvent<HTMLDivElement>) {
+    if (blocked || e.button !== 0) return
+    e.preventDefault()
+    const el = e.currentTarget,
+      rect = el.getBoundingClientRect()
+    const button = (e.target as HTMLElement).closest('button')
+    const idx = button ? Number(button.dataset.point) : -1
+    if (idx < 0 && points.length >= 4096) return
+    let next = points
+    function move(ev: { clientX: number; clientY: number }) {
+      const raw = (ev.clientX - rect.left) / px
+      const x = bound(grid ? Math.round(raw / grid) * grid : raw, 0, Math.min(width / px, 100000))
+      const v = bound(1 - (ev.clientY - rect.top - 8) / 80, 0, 1)
+      const point: Point = [x, v]
+      next = [...points.filter(([a], i) => i !== idx && Math.abs(a - x) > 0.0001), point].sort(
+        (a, b) => a[0] - b[0],
+      )
+      select(next.indexOf(point))
+      draw(next)
+    }
+    if (idx < 0) move(e)
+    else {
+      select(idx)
+      button!.focus({ preventScroll: true })
+    }
+    el.setPointerCapture(e.pointerId)
+    el.onpointermove = move
+    function finish() {
+      el.onpointermove = el.onpointerup = el.onpointercancel = null
+      draw(undefined)
+    }
+    el.onpointerup = () => {
+      finish()
+      if (next !== points) commit(next)
+    }
+    el.onpointercancel = finish
+  }
+  return (
+    <div className={'row autoRow ' + (curve?.disabled ? 'off' : '')} style={tint(track.kind)}>
+      <div className="rail">
+        <select
+          aria-label={'Automatisera ' + track.name}
+          value={target}
+          onChange={(e) => {
+            choose(e.target.value as Target)
+            select(-1)
+          }}
+        >
+          {options.map((o) => (
+            <option key={o} value={o}>
+              {o}
+              {o === 'Volym' || o === 'Panorering' ? '' : ' · mängd'}
+              {track.automation?.[o] ? ' •' : ''}
+            </option>
+          ))}
+        </select>
+        <div>
+          <Btn
+            label="Aktivera kurva"
+            disabled={blocked || !points.length}
+            aria-pressed={!!points.length && !curve?.disabled}
+            onClick={() => commit(points, !curve?.disabled)}
+          >
+            <Power />
+          </Btn>
+          <small>
+            {points[selected]
+              ? Math.round(points[selected][1] * 100) + ' % · ' + points[selected][0].toFixed(2)
+              : points.length
+                ? points.length + ' punkter'
+                : 'Klicka i banan'}
+          </small>
+          <Btn label="Rensa kurva" disabled={blocked || !points.length} onClick={() => commit([])}>
+            <Trash2 />
+          </Btn>
+        </div>
+      </div>
+      <div
+        className="automationLane"
+        aria-label={'Kurva för ' + target}
+        onPointerDown={drag}
+        title="Klicka för att skapa en punkt. Dra för att ändra. Högerklicka för att ta bort."
+      >
+        <svg width={width} height="96">
+          <path d={path + 'V96H0Z'} fill="currentColor" opacity=".1" />
+          <path d={path} fill="none" stroke="currentColor" strokeWidth="2" />
+        </svg>
+        {points.map(([x, v], i) => (
+          <button
+            key={i}
+            data-point={i}
+            className={selected === i ? 'picked' : ''}
+            aria-label={target + ' punkt ' + (i + 1)}
+            title={'Slag ' + x.toFixed(2) + ' · ' + Math.round(v * 100) + ' %'}
+            style={{ left: x * px, top: y(v) }}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              remove(i)
+            }}
+            onKeyDown={(e) => {
+              e.stopPropagation()
+              if (['Backspace', 'Delete'].includes(e.key)) {
+                e.preventDefault()
+                remove(i)
+              }
+              if (!e.key.startsWith('Arrow')) return
+              e.preventDefault()
+              const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+              const val = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0
+              const at = bound(
+                x + delta * (grid || 0.25),
+                i ? points[i - 1][0] + 0.001 : 0,
+                i + 1 < points.length ? points[i + 1][0] - 0.001 : width / px,
+              )
+              commit(points.map((p, j) => (j === i ? [at, bound(v + val * 0.025, 0, 1)] : p)))
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}

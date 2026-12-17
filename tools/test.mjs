@@ -17,7 +17,12 @@ try {
   })
   let page = await ctx.newPage()
   const by = (s) => page.getByRole('button', { name: s, exact: true })
-  const btn = (s) => by(s).click({ timeout: 4000 })
+  const btn = async (s) => {
+    await by(s).click({ timeout: 4000 })
+    // Wait for the new project's lock and React commit, not just the pointer event.
+    if (s === 'Skapa nytt' || s === 'Öppna')
+      await page.locator('dialog').waitFor({ state: 'detached' })
+  }
   const until = async (s) =>
     page.getByText(s, { exact: true }).first().waitFor({ state: 'attached', timeout: 60000 })
   const count = async (n) => assert.equal(await page.locator('.clip').count(), n)

@@ -63,6 +63,7 @@ function palette(key: string, seventh: boolean, inversion: number) {
 function makeChords(p: Song, items: Chord[], voice: string, style: number): Sound {
   const bar = barLength(p),
     steps = bar * 4,
+    pulse = p.meter === '6/8' ? 6 : 4,
     notes: Note[] = []
   items.forEach((c, i) => {
     const add = (x: number, n: number, l: number) => notes.push([i * steps + x, n - transpose(p), l])
@@ -72,8 +73,8 @@ function makeChords(p: Song, items: Chord[], voice: string, style: number): Soun
         add(x, c.notes[Math.min(n, 2 * c.notes.length - 2 - n)], 1.9)
       }
     } else
-      for (let x = style === 3 ? 2 : 0; x < steps; x += style === 0 ? steps : 4)
-        for (const n of c.notes) add(x, n, style === 0 ? steps - 0.2 : style === 3 ? 1.45 : 3.1)
+      for (let x = style === 3 ? 2 : 0; x < steps; x += style === 0 ? steps : pulse)
+        for (const n of c.notes) add(x, n, style === 0 ? steps - 0.2 : style === 3 ? 1.45 : pulse - 0.9)
   })
   const v = voiceByName.get(voice)!
   return {

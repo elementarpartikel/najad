@@ -1,8 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { History, Download, Copy, Clock3 } from 'lucide-react'
 import { editClosedProject, ProjectInUse } from './projectLock'
-import { versions, readVersion, remember, clearVersions, archive, download, type Revision } from './storage'
+import {
+  versions,
+  readVersion,
+  remember,
+  clearVersions,
+  archive,
+  download,
+  IncompatibleProject,
+  type Revision,
+} from './storage'
 import type { Song } from './music'
+import { needsRecovery } from './projectLimits'
+import { useDialogSignal } from './components'
 
 function description(before: Song, after: Song) {
   if (before.title !== after.title) return 'Före namnbyte'
@@ -22,14 +33,14 @@ function description(before: Song, after: Song) {
 }
 // Snapshot the previous immutable React state before major edits. Continuous
 // controls and typing share a checkpoint, so dragging does not fill the history.
-export function useVersions(p: Song, id: string, failed: boolean, notify: (s: string) => void) {
+export function useVersions(p: Song, id: string, notify: (s: string) => void) {
   const previous = useRef({ p, id, time: 0 }),
     restoring = useRef(false),
     warned = useRef('')
   useEffect(() => {
     const old = previous.current
     previous.current = { p, id, time: old.id === id ? old.time : 0 }
-    if (failed || id !== old.id || p === old.p) return
+    if (id !== old.id || p === old.p) return
     const label = restoring.current ? 'Före återställning' : description(old.p, p)
     restoring.current = false
     if (!label && Date.now() - old.time < 60000) return
@@ -47,7 +58,7 @@ export function useVersions(p: Song, id: string, failed: boolean, notify: (s: st
             : 'Versionshistoriken kunde inte sparas. Kontrollera ledigt utrymme och hämta en projektfil.',
         )
       })
-  }, [p, id, failed])
+  }, [p, id])
   return () => {
     restoring.current = true
   }
@@ -56,17 +67,46 @@ export function Versions({
   id,
   title,
   current,
+  createOwner,
+  onCreated,
   restore,
 }: {
   id: string
   title: string
   current?: Song
+  createOwner: boolean
+  onCreated: () => void
   restore: (song: Song, copy: boolean) => Promise<void>
 }) {
   const [rows, list] = useState<Revision[]>([]),
     [label, name] = useState(''),
     [error, warn] = useState(''),
     [busy, wait] = useState(false)
+  const signalForDialog = useDialogSignal()
+  async function load(v: Revision, action: 'restore' | 'copy' | 'download') {
+    const signal = signalForDialog()
+    const song = await readVersion(id, v)
+    if (signal.aborted) return
+    if (needsRecovery(song)) {
+      if (
+        confirm(
+          'Versionen ”' +
+            v.label +
+            '” är för stor för att återställa eller hämta i sin helhet. Vill du öppna ett urval i en ny kopia? Den aktuella låten behålls.',
+        )
+      )
+        await restore(song, true)
+      return
+    }
+    if (action === 'download') {
+      const file = await archive(song)
+      if (!signal.aborted) download(file, v.title + ' ' + v.label, 'najad')
+    } else if (
+      action === 'copy' ||
+      confirm('Återställ låten till ”' + v.label + '”? Du kan ångra ändringen.')
+    )
+      await restore(song, action === 'copy')
+  }
   async function refresh() {
     list(await versions(id))
   }
@@ -78,7 +118,7 @@ export function Versions({
       await task()
     } catch (e) {
       warn(
-        e instanceof RangeError || e instanceof ProjectInUse
+        e instanceof RangeError || e instanceof ProjectInUse || e instanceof IncompatibleProject
           ? e.message
           : 'Kunde inte hantera versionen. Kontrollera ledigt utrymme och om versionen finns kvar.',
       )
@@ -93,8 +133,8 @@ export function Versions({
     <div className="stage revisions">
       <b>{title}</b>
       <p>
-        Tidigare lägen sparas på den här enheten. Upp till 12 versioner delar på 96 MB ljud per låt. De äldsta
-        kan försvinna när det blir fullt.
+        Tidigare lägen sparas på den här enheten. Upp till 12 versioner delar på 96 MiB ljud per låt. De
+        äldsta kan försvinna när det blir fullt.
       </p>
       {current && (
         <form
@@ -102,7 +142,8 @@ export function Versions({
           onSubmit={(e) => {
             e.preventDefault()
             void run(async () => {
-              await remember(current, id, label.trim() || 'Egen version')
+              await remember(current, id, label.trim() || 'Egen version', createOwner)
+              if (createOwner) onCreated()
               name('')
               await refresh()
             })
@@ -135,24 +176,16 @@ export function Versions({
               disabled={busy}
               title="Hämta projektfil"
               aria-label={'Hämta version ' + v.label}
-              onClick={() =>
-                run(async () => download(archive(await readVersion(id, v)), v.title + ' ' + v.label, 'najad'))
-              }
+              onClick={() => run(() => load(v, 'download'))}
             >
               <Download />
             </button>
-            <button disabled={busy} onClick={() => run(async () => restore(await readVersion(id, v), true))}>
+            <button disabled={busy} onClick={() => run(() => load(v, 'copy'))}>
               <Copy />
               Öppna kopia
             </button>
             {current && (
-              <button
-                disabled={busy}
-                onClick={() => {
-                  if (confirm('Återställ låten till ”' + v.label + '”? Du kan ångra ändringen.'))
-                    void run(async () => restore(await readVersion(id, v), false))
-                }}
-              >
+              <button disabled={busy} onClick={() => run(() => load(v, 'restore'))}>
                 <History />
                 Återställ
               </button>

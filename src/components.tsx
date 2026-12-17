@@ -1,11 +1,14 @@
+import { useProfileList } from './profileList'
 import {
   Component,
   useLayoutEffect,
   useEffectEvent,
   useEffect,
+  useMemo,
   useRef,
   useState,
   memo,
+  type RefObject,
   type CSSProperties,
   type ReactNode,
   type ButtonHTMLAttributes,
@@ -33,7 +36,8 @@ import {
 } from 'lucide-react'
 import { arrangements } from './bank'
 import { library, colors, names, type Song, type Sound, type Clip, noteName, transpose, pads } from './music'
-import { source, waveform, preview, quiet, press } from './audio'
+import { preview, quiet, press } from './audio'
+import { requestWaveform } from './waveforms'
 
 export const icons = [
   Drum,
@@ -104,6 +108,18 @@ export class ErrorBoundary extends Component<{
     )
   }
 }
+// A slow local read can complete after the dialog closed and a different song opened.
+// Capture the signal at the start of the operation, before the first await.
+export function useDialogSignal() {
+  const lifetime = useRef<AbortController | null>(null)
+  useLayoutEffect(() => {
+    const controller = new AbortController()
+    lifetime.current = controller
+    return () => controller.abort()
+  }, [])
+  return () => lifetime.current!.signal
+}
+
 export function Modal({
   title,
   children,
@@ -191,30 +207,32 @@ function stripes(bins: number[], w: number, h: number) {
     })
     .join(' ')
 }
+function wavePath(bars: number[], px: number) {
+  return (
+    <path
+      d={stripes(bars, px, 48)}
+      stroke="currentColor"
+      strokeWidth={Math.max(1.1, (px / Math.max(1, bars.length)) * 0.76)}
+    />
+  )
+}
+function RecordingPath({ blob, px }: { blob: Blob; px: number }) {
+  const [data, set] = useState<{ blob: Blob; bars: number[] }>()
+  const bins = Math.min(6000, Math.max(4, Math.round(px / 2)))
+  useEffect(() => requestWaveform(blob, bins, (bars) => set({ blob, bars })), [blob, bins])
+  // Keep the old resolution while zooming, but never show another file's peaks.
+  return wavePath(data?.blob === blob ? data.bars : [], px)
+}
 export const Shape = memo(
-  function Shape({ c, p, width }: { c: Clip; p: Song; width: number }) {
+  function Shape({ c, bpm, asset, width }: { c: Clip; bpm: number; asset?: Blob; width: number }) {
     const { sound: s } = c
-    const [data, set] = useState<number[]>([])
-    const unit = s.beats ?? (s.seconds! * p.bpm) / 60
+    const unit = s.beats ?? (s.seconds! * bpm) / 60
     const px = (unit * width) / c.len
-    useEffect(() => {
-      if (!s.file || s.bars?.length) return
-      let ok = true
-      source(s, p)
-        .then((buf) => {
-          if (ok) set(waveform(buf, Math.min(6000, Math.max(4, Math.round(px / 2)))))
-        })
-        .catch(() => {})
-      return () => {
-        ok = false
-      }
-    }, [s, Math.round(px)])
     const noteList = s.notes
     const low = noteList?.length ? Math.min(...noteList.map((n) => n[1])) : 0
     const high = noteList?.length ? Math.max(...noteList.map((n) => n[1])) : 0
     const shift = ((c.offset % unit) * width) / c.len
     const id = 'n' + c.id.replace(/[^a-zA-Z0-9-]/g, '')
-    const bars = data.length ? data : s.bars || []
     return (
       <svg
         className="shape"
@@ -238,12 +256,12 @@ export const Shape = memo(
                   })
                   .join('')}
               />
+            ) : s.bars?.length ? (
+              wavePath(s.bars, px)
+            ) : asset ? (
+              <RecordingPath blob={asset} px={px} />
             ) : (
-              <path
-                d={stripes(bars, px, 48)}
-                stroke="currentColor"
-                strokeWidth={Math.max(1.1, (px / Math.max(1, bars.length)) * 0.76)}
-              />
+              wavePath(library.find((sound) => sound.file === s.file)?.bars ?? [], px)
             )}
           </pattern>
         </defs>
@@ -255,7 +273,14 @@ export const Shape = memo(
       </svg>
     )
   },
-  (a, b) => a.c === b.c && a.width === b.width && a.p.bpm === b.p.bpm,
+  (a, b) =>
+    a.c.id === b.c.id &&
+    a.c.sound === b.c.sound &&
+    a.c.offset === b.c.offset &&
+    a.c.len === b.c.len &&
+    a.width === b.width &&
+    a.bpm === b.bpm &&
+    a.asset === b.asset,
 )
 function Mini({ s }: { s: Sound }) {
   const bars =
@@ -324,7 +349,69 @@ const entries = library.map((s) => ({
     ].join(' '),
   ),
 }))
-export const Library = memo(function Library({
+type SoundActions = {
+  listen: (s: Sound) => void
+  chooseSound: (s: Sound) => void
+  favorite: (s: Sound, liked: boolean) => void
+}
+const SoundRow = memo(function SoundRow({
+  s,
+  bpm,
+  liked,
+  on,
+  actions,
+}: {
+  s: Sound
+  bpm: number
+  liked: boolean
+  on: boolean
+  actions: RefObject<SoundActions>
+}) {
+  return (
+    <div
+      className={'sound ' + (on ? 'audition' : '')}
+      style={tint(s.kind)}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData('text/najad', s.name)
+        e.dataTransfer.effectAllowed = 'copy'
+      }}
+    >
+      <Btn
+        className="hear"
+        label={(on ? 'Stoppa ' : 'Lyssna på ') + s.name}
+        onClick={() => actions.current.listen(s)}
+      >
+        {on ? <Square fill="currentColor" /> : <Play fill="currentColor" />}
+      </Btn>
+      <Btn
+        className="soundName"
+        label={(s.preset ? 'Spela med ' : 'Lägg till ') + s.name}
+        onClick={() => actions.current.chooseSound(s)}
+      >
+        <span>
+          <b>{s.name}</b>
+          <small>
+            {s.preset ? s.category + ' · Spelbar' : s.voice ? s.voice : s.category}
+            {!s.preset && (s.beats ? ' · ' + (s.bpm ?? bpm) + ' BPM' : ' · ' + s.seconds!.toFixed(1) + ' s')}
+            {s.key ? ' · ' + s.key : ''}
+          </small>
+        </span>
+        {s.preset ? <Piano className="presetIcon" /> : <Mini s={s} />}
+        <Plus className="plus" />
+      </Btn>
+      <Btn
+        label={'Favorit ' + s.name}
+        className="heart"
+        aria-pressed={liked}
+        onClick={() => actions.current.favorite(s, liked)}
+      >
+        <Heart fill={liked ? 'currentColor' : 'none'} />
+      </Btn>
+    </div>
+  )
+})
+export function Library({
   p,
   add,
   close,
@@ -352,13 +439,10 @@ export const Library = memo(function Library({
     results.current?.scrollTo(0, 0)
     more(40)
   }, [group, category, query, only])
-  const [favorites, fav] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('hearts') || '[]')
-    } catch {
-      return []
-    }
-  })
+  const [favorites, updateFavorites] = useProfileList(
+    'hearts',
+    (item): item is string => typeof item === 'string',
+  )
   const [active, show] = useState('')
   useEffect(() => () => quiet(), [])
   useEffect(() => {
@@ -378,24 +462,51 @@ export const Library = memo(function Library({
       show('')
     })
   }
-  const tokens = searchText(query.trim()).split(/\s+/)
-  const filteredPacks = bundles.filter((b) =>
-    tokens.every((x) =>
-      searchText(
-        b.name + ' ' + (genres.get(b.name) ?? '') + ' ' + b.parts.map((s) => s.voice).join(' '),
-      ).includes(x),
-    ),
+  // Keep the rows stable, but always use the latest project and recording state on click.
+  const handlers: SoundActions = {
+    listen,
+    chooseSound: (s) => (s.preset ? instrument(s) : add(s)),
+    favorite(s, liked) {
+      if (
+        !updateFavorites((old) => (liked ? old.filter((n) => n !== s.name) : [...new Set([...old, s.name])]))
+      )
+        error('Favoriterna sparas bara medan ljudbiblioteket är öppet.')
+    },
+  }
+  const actions = useRef(handlers)
+  useLayoutEffect(() => {
+    actions.current = handlers
+  })
+  const liked = useMemo(() => new Set(favorites), [favorites])
+  const required = only ? liked : null
+  const tokens = useMemo(() => searchText(query.trim()).split(/\s+/), [query])
+  const filteredPacks = useMemo(
+    () =>
+      !packs
+        ? []
+        : bundles.filter((b) => {
+            const text = searchText(
+              b.name + ' ' + (genres.get(b.name) ?? '') + ' ' + b.parts.map((s) => s.voice).join(' '),
+            )
+            return tokens.every((x) => text.includes(x))
+          }),
+    [packs, tokens],
   )
-  const matching = entries
-    .filter(
-      ({ s, text }) =>
-        (group === 'Alla' || group === typeOf(s)) &&
-        (!only || favorites.includes(s.name)) &&
-        tokens.every((x) => text.includes(x)),
-    )
-    .map((x) => x.s)
-  const cats = Array.from(new Set(matching.map((s) => s.category))).sort((a, b) => a.localeCompare(b, 'sv'))
-  const list = matching.filter((s) => category === 'Alla' || category === s.category)
+  const { cats, list } = useMemo(() => {
+    const matching = packs
+      ? []
+      : entries
+          .filter(
+            ({ s, text }) =>
+              (group === 'Alla' || group === typeOf(s)) &&
+              (!required || required.has(s.name)) &&
+              tokens.every((x) => text.includes(x)),
+          )
+          .map((x) => x.s)
+    const cats = Array.from(new Set(matching.map((s) => s.category))).sort((a, b) => a.localeCompare(b, 'sv'))
+    const list = matching.filter((s) => category === 'Alla' || category === s.category)
+    return { cats, list }
+  }, [packs, group, category, tokens, required])
   return (
     <aside>
       <div className="libTop">
@@ -520,63 +631,16 @@ export const Library = memo(function Library({
                 more(limit + 40)
             }}
           >
-            {list.slice(0, limit).map((s) => {
-              const liked = favorites.includes(s.name),
-                on = active === s.name
-              return (
-                <div
-                  key={s.name}
-                  className={'sound ' + (on ? 'audition' : '')}
-                  style={tint(s.kind)}
-                  draggable
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData('text/najad', s.name)
-                    e.dataTransfer.effectAllowed = 'copy'
-                  }}
-                >
-                  <Btn
-                    className="hear"
-                    label={(on ? 'Stoppa ' : 'Lyssna på ') + s.name}
-                    onClick={() => listen(s)}
-                  >
-                    {on ? <Square fill="currentColor" /> : <Play fill="currentColor" />}
-                  </Btn>
-                  <Btn
-                    className="soundName"
-                    label={(s.preset ? 'Spela med ' : 'Lägg till ') + s.name}
-                    onClick={() => (s.preset ? instrument(s) : add(s))}
-                  >
-                    <span>
-                      <b>{s.name}</b>
-                      <small>
-                        {s.preset ? s.category + ' · Spelbar' : s.voice ? s.voice : s.category}
-                        {!s.preset &&
-                          (s.beats
-                            ? ' · ' + (s.bpm ?? p.bpm) + ' BPM'
-                            : ' · ' + s.seconds!.toFixed(1) + ' s')}
-                        {s.key ? ' · ' + s.key : ''}
-                      </small>
-                    </span>
-                    {s.preset ? <Piano className="presetIcon" /> : <Mini s={s} />}
-                    <Plus className="plus" />
-                  </Btn>
-                  <Btn
-                    label={'Favorit ' + s.name}
-                    className="heart"
-                    aria-pressed={liked}
-                    onClick={() => {
-                      const next = liked ? favorites.filter((n) => n !== s.name) : [...favorites, s.name]
-                      fav(next)
-                      try {
-                        localStorage.setItem('hearts', JSON.stringify(next))
-                      } catch {}
-                    }}
-                  >
-                    <Heart fill={liked ? 'currentColor' : 'none'} />
-                  </Btn>
-                </div>
-              )
-            })}
+            {list.slice(0, limit).map((s) => (
+              <SoundRow
+                key={s.name}
+                s={s}
+                bpm={p.bpm}
+                liked={liked.has(s.name)}
+                on={active === s.name}
+                actions={actions}
+              />
+            ))}
             {limit < list.length && (
               <button className="showMore" onClick={() => more(limit + 40)}>
                 Visa fler
@@ -608,7 +672,7 @@ export const Library = memo(function Library({
       )}
     </aside>
   )
-})
+}
 export function Keyboard({
   midiKeys = [],
   sound,
@@ -622,36 +686,36 @@ export function Keyboard({
   p: Song
   base: number
   midiKeys?: number[]
-  enter: (n: number) => void
-  leave: (n: number) => void
+  enter: (n: number, stamp?: number) => void
+  leave: (n: number, stamp?: number) => void
   fail: () => void
 }) {
   const drum = sound.kind === 0
   const bindings = drum ? 'ASDFG' : 'AWSEDFTGYHUJKOLP'
   const held = useRef(new Map<number, () => void>())
   const [down, mark] = useState<number[]>([])
-  function start(n: number) {
+  function start(n: number, stamp?: number) {
     if (held.current.has(n)) return
     held.current.set(n, press(sound, p, n, fail))
     mark([...held.current.keys()])
-    enter(n)
+    enter(n, stamp)
   }
-  function stop(n: number) {
+  function stop(n: number, stamp?: number) {
     if (!held.current.has(n)) return
-    leave(n)
+    leave(n, stamp)
     held.current.get(n)?.()
     held.current.delete(n)
     mark([...held.current.keys()])
   }
-  function release() {
-    for (const n of held.current.keys()) stop(n)
+  function release(stamp?: number) {
+    for (const n of held.current.keys()) stop(n, stamp)
   }
   const pitch = (i: number) => (drum ? 4 - i : base + i)
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.key.length !== 1) return
     const i = bindings.indexOf(e.key.toUpperCase())
     if (i >= 0 && e.type === 'keyup') {
-      stop(pitch(i))
+      stop(pitch(i), e.timeStamp)
       return
     }
     if (
@@ -664,12 +728,12 @@ export function Keyboard({
     )
       return
     e.preventDefault()
-    if (!e.repeat) start(pitch(i))
+    if (!e.repeat) start(pitch(i), e.timeStamp)
   })
   const blur = useEffectEvent(release)
   useEffect(() => {
     const key = (e: KeyboardEvent) => handleKey(e)
-    const releaseAll = () => blur()
+    const releaseAll = (e: FocusEvent) => blur(e.timeStamp)
     window.addEventListener('keydown', key)
     window.addEventListener('keyup', key)
     window.addEventListener('blur', releaseAll)
@@ -698,9 +762,9 @@ export function Keyboard({
             aria-pressed={down.includes(n) || midiKeys.includes(n)}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId)
-              start(n)
+              start(n, e.timeStamp)
             }}
-            onLostPointerCapture={() => stop(n)}
+            onLostPointerCapture={(e) => stop(n, e.timeStamp)}
             onClick={(e) => {
               if (e.detail === 0) {
                 start(n)

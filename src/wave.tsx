@@ -90,10 +90,13 @@ async function process(buf: AudioBuffer, s: Edit, mono: boolean) {
   const count = s.action === 'keep' ? end - from : s.action === 'cut' ? buf.length - end + from : buf.length
   if (count < 1) throw Error('Markera ett kortare avsnitt så att det finns ljud kvar.')
   const speed = factor(s),
-    frames = Math.max(1, Math.round(count / speed))
-  if (!Number.isFinite(frames)) throw Error('Kontrollera markeringen och tempot.')
-  if (frames > rate * (mono ? 30 : 300) + 1)
+    expected = Math.max(1, Math.round(count / speed)),
+    limit = rate * (mono ? 30 : 300)
+  if (!Number.isFinite(expected)) throw Error('Kontrollera markeringen och tempot.')
+  // Rounding both selection boundaries outwards can add up to two source samples.
+  if (expected > limit + Math.ceil(2 / speed))
     throw Error(mono ? 'Markera högst 30 sekunder för samplern.' : 'Resultatet får vara högst fem minuter.')
+  const frames = Math.min(limit, expected)
   const src = Array.from({ length: Math.min(buf.numberOfChannels, 2) }, (_, i) => buf.getChannelData(i))
   const independent = !s.linked && (speed !== 1 || s.pitch !== 0)
   const data = Array.from({ length: mono ? 1 : src.length }, (_, ch) => {

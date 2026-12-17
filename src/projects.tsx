@@ -1,10 +1,20 @@
 import { useEffect, useState } from 'react'
 import { Plus, Copy, Trash2, FolderOpen, Search, Download, Pencil, HardDrive } from 'lucide-react'
+import { needsRecovery } from './projectLimits'
 import { Glyph } from './harbour'
 import { editClosedProject, ProjectInUse } from './projectLock'
-import { Btn } from './components'
+import { Btn, useDialogSignal } from './components'
 import { type Song, colors, clock, uid, fresh } from './music'
-import { type Summary, overview, save, localSong, removeLocal, archive, download } from './storage'
+import {
+  type Summary,
+  overview,
+  save,
+  localSong,
+  removeLocal,
+  archive,
+  download,
+  IncompatibleProject,
+} from './storage'
 
 export function Projects({
   active,
@@ -16,7 +26,7 @@ export function Projects({
 }: {
   active: string
   song: Song
-  open: (p: Song, id?: string) => Promise<void>
+  open: (p: Song | undefined, id: string | undefined, signal: AbortSignal) => Promise<void>
   rename: () => void
   importFile: () => void
   history: (s: Summary) => void
@@ -27,6 +37,7 @@ export function Projects({
     [busy, wait] = useState(false)
   const [title, name] = useState(''),
     [editing, edit] = useState('')
+  const signalForDialog = useDialogSignal()
   const read = (id: string) => (id === active ? song : localSong(id))
   const refresh = async () => list(await overview())
   useEffect(() => {
@@ -40,7 +51,7 @@ export function Projects({
       await fn()
     } catch (e) {
       warn(
-        e instanceof ProjectInUse
+        e instanceof ProjectInUse || e instanceof IncompatibleProject
           ? e.message
           : 'Kunde inte hantera projektet. Kontrollera ledigt utrymme och att projektet finns kvar.',
       )
@@ -65,7 +76,11 @@ export function Projects({
           <FolderOpen />
           Importera projekt
         </button>
-        <button className="primary" disabled={busy} onClick={() => action(() => open(fresh()))}>
+        <button
+          className="primary"
+          disabled={busy}
+          onClick={() => action(() => open(fresh(), undefined, signalForDialog()))}
+        >
           <Plus />
           Nytt projekt
         </button>
@@ -82,7 +97,7 @@ export function Projects({
               className="projectLink"
               disabled={busy}
               aria-label={'Öppna ' + s.title}
-              onClick={() => action(async () => open(await localSong(s.id), s.id))}
+              onClick={() => action(() => open(undefined, s.id, signalForDialog()))}
             >
               <div className="cover">
                 {s.lanes.length ? (
@@ -154,11 +169,12 @@ export function Projects({
                   disabled={busy}
                   onClick={() =>
                     action(async () => {
-                      await save(
-                        { ...(await read(s.id)), title: s.title.slice(0, 90) + ' (kopia)' },
-                        uid(),
-                        false,
-                      )
+                      const source = await read(s.id)
+                      if (needsRecovery(source))
+                        throw new IncompatibleProject(
+                          'Projektet är för stort för att kopieras. Öppna det och välj ett mindre urval.',
+                        )
+                      await save({ ...source, title: source.title.slice(0, 90) + ' (kopia)' }, uid(), false)
                       await refresh()
                     })
                   }
@@ -168,7 +184,15 @@ export function Projects({
                 <Btn
                   label={'Hämta ' + s.title}
                   disabled={busy}
-                  onClick={() => action(async () => download(archive(await read(s.id)), s.title, 'najad'))}
+                  onClick={() =>
+                    action(async () => {
+                      const signal = signalForDialog()
+                      const project = await read(s.id)
+                      if (signal.aborted) return
+                      const file = await archive(project)
+                      if (!signal.aborted) download(file, project.title, 'najad')
+                    })
+                  }
                 >
                   <Download />
                 </Btn>

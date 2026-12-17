@@ -1,4 +1,5 @@
 import { useState, type PointerEvent } from 'react'
+import { useDragReset } from './drag'
 import {
   Power,
   Plus,
@@ -195,6 +196,7 @@ export function Effects({
 }
 
 export function Region({
+  project,
   cycle,
   px,
   active,
@@ -202,6 +204,7 @@ export function Region({
   update,
   disabled,
 }: {
+  project: object
   cycle: Cycle
   px: number
   active: boolean
@@ -210,35 +213,33 @@ export function Region({
   disabled: boolean
 }) {
   const [draft, set] = useState<Cycle>()
+  const watchDrag = useDragReset(project, disabled)
   const range = draft ?? cycle
   const { start, end } = cycle
   function adjust(part: string, delta: number) {
     const shift = (n: number) => (snap ? Math.round((n + delta) / snap) * snap : n + delta)
     if (part === 'start') return { start: bound(shift(start), 0, end - 0.25), end }
     if (part === 'end') return { start, end: bound(shift(end), start + 0.25, 100000) }
-    const left = bound(shift(start), 0, 100000 - (end - start))
-    return { start: left, end: left + (end - start) }
+    const span = Math.max(0.25, end - start)
+    const left = bound(shift(start), 0, 100000 - span)
+    return { start: left, end: bound(left + span, left + 0.25, 100000) }
   }
   function drag(e: PointerEvent<HTMLDivElement>) {
     e.stopPropagation()
     if (disabled || e.button !== 0) return
     const part = (e.target as HTMLElement).closest('button')?.dataset.part ?? 'move'
     const el = e.currentTarget
+    const finish = watchDrag(el, () => set(undefined))
     el.setPointerCapture(e.pointerId)
     let next = cycle
     el.onpointermove = (ev) => {
       next = Math.abs(ev.clientX - e.clientX) < 3 ? cycle : adjust(part, (ev.clientX - e.clientX) / px)
       set(next)
     }
-    const finish = () => {
-      set(undefined)
-      el.onpointermove = el.onpointerup = el.onpointercancel = null
-    }
     el.onpointerup = () => {
       finish()
       if (next.start !== start || next.end !== end) update(next)
     }
-    el.onpointercancel = finish
   }
   function handle(part: string, label: string) {
     return (

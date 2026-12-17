@@ -40,8 +40,9 @@ export function ampChain(ac: BaseAudioContext, input: AudioNode, a: Amp, live = 
     return {
       output,
       update: (next: Amp) => {
+        const now = ac.currentTime
         const set = (param: AudioParam, target: number) =>
-          param.setTargetAtTime(target, ac.currentTime, 0.008)
+          param.cancelScheduledValues(now).setTargetAtTime(target, now, 0.008)
         set(pre.gain, (0.5 + 3 * next.gain) * [1, 3, 7, 1.7][next.model])
         set(tone.gain, (next.tone - 0.5) * 24)
         set(output.gain, next.level * (next.pedal ? 0.62 : 1))
@@ -52,11 +53,17 @@ export function ampChain(ac: BaseAudioContext, input: AudioNode, a: Amp, live = 
   return { output }
 }
 
+// The analyser needs a power of two covering two periods and a few extra
+// samples for interpolation, including at sample rates above 96 kHz.
+const lowestHz = 28
+export function tunerWindow(rate: number) {
+  return Math.min(32768, 2 ** Math.ceil(Math.log2((2.1 * rate) / lowestHz)))
+}
 // First strong autocorrelation peak after the initial zero crossing, with sub-sample interpolation.
 export function pitch(samples: Float32Array, rate: number) {
   const stride = Math.max(1, Math.floor(rate / 11025)),
     hz = rate / stride
-  const max = Math.min(Math.ceil(hz / 38) + 1, Math.floor(samples.length / stride / 2))
+  const max = Math.min(Math.ceil(hz / lowestHz) + 1, Math.floor(samples.length / stride / 2))
   let energy = 0
   for (let i = 0; i < max; i++) energy += samples[i * stride] ** 2
   if (energy < max * 0.00001) return 0

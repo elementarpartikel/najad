@@ -9,7 +9,10 @@ for (const n of [192, 512])
     .toFile(target + '/' + n + '.png')
 await sharp(
   Buffer.from(
-    svg.replace('rx="33"', 'rx="0"').replace('<path', '<path transform="translate(16 16) scale(.75)"'),
+    svg
+      .replace('rx="33"', 'rx="0"')
+      .replace('<circle', '<g transform="translate(16 16) scale(.75)"><circle')
+      .replace('</svg>', '</g></svg>'),
   ),
   { density: 400 },
 )

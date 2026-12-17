@@ -62,7 +62,7 @@ function convert(l: Lane, p: Song, at: number) {
         .push([
           pos - start,
           l.drums ? n : bound(n - transpose(p), 0, 127),
-          Math.max(0.01, to - pos),
+          to - pos,
           velocity,
         ])
       if (l.drums) break
@@ -73,8 +73,11 @@ function convert(l: Lane, p: Song, at: number) {
     groups.map((notes) => {
       const leading = Math.floor(Math.min(...notes.map(([x]) => x)) / (barLength(p) * 4)) * barLength(p)
       for (const n of notes) n[0] -= leading * 4
-      const beats = Math.ceil(Math.max(...notes.map(([x, , d]) => x + d)) - 1e-6) / 4
+      // A drum hit is a one-shot. Its placeholder duration cannot extend the arrangement.
+      const beats = Math.ceil(Math.max(...notes.map(([x, , d]) => x + (l.drums ? 0.00001 : d))) - 1e-6) / 4
       const span = Math.min(size / 4, Math.ceil(beats / barLength(p)) * barLength(p))
+      // The project's minimum note length must not create another bar or a second attack.
+      for (const note of notes) note[2] = Math.max(0.01, Math.min(note[2], span * 4 - note[0]))
       return clip(
         { name, kind: v.kind, voice: v.name, category: 'MIDI', notes, beats: span },
         at + start / 4 + leading,

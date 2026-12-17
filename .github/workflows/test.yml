@@ -9,9 +9,13 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  offline:
+  studio:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [offline, classroom]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -22,7 +26,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm test
-      - run: node tools/cold-start.mjs
-      - run: node tools/stage.mjs
-      - run: node tools/stretch.mjs
+      - if: matrix.suite == 'offline'
+        run: |
+          npm test
+          node tools/cold-start.mjs
+          node tools/stage.mjs
+          node tools/stretch.mjs
+      - if: matrix.suite == 'classroom'
+        run: npm run test:studio

@@ -15,23 +15,46 @@ import {
   pattern,
 } from './music'
 import { voices, voiceByName } from './bank'
-import { press, editorTransport } from './audio'
+import { press, editorTransport, quiet } from './audio'
+import { drumCell } from './pattern'
 
 import { useMidi } from './midi'
 type Session = ReturnType<typeof editorTransport>
+type Edit = { notes: Note[]; beats: number }
 const beatNames = ['Hiphop', 'House', 'Trap', 'Avslappnat']
 const snap = (x: number, grid: number) => Math.round(x / grid) * grid
+// A trim can start between steps. Search both sides of the loop, since a
+// pattern need not be a multiple of the chosen grid. Preserve the original
+// onset if the slice has no grid point at all.
+function snapInClip(time: number, offset: number, length: number, total: number, grid: number) {
+  const at = offset + time
+  let pos = at % total
+  let distance = Infinity
+  for (const base of [0, total]) {
+    const first = Math.ceil(Math.max(0, offset - base) / grid) * grid
+    const last = (Math.ceil(Math.min(total, offset + length - base) / grid) - 1) * grid
+    if (first > last) continue
+    const candidate = bound(snap(at - base, grid), first, last)
+    const delta = Math.abs(base + candidate - at)
+    if (delta <= distance) {
+      pos = candidate
+      distance = delta
+    }
+  }
+  return pos
+}
 const pair = (n: Note) => n[0] + '-' + n[1]
 function merge(prev: Note[], updates: Note[]) {
-  const byKey = new Map(prev.map((n) => [pair(n), n]))
-  for (const n of updates) byKey.set(pair(n), n)
-  return [...byKey.values()]
+  // Replace only the onsets being recorded. Imported unisons elsewhere must survive.
+  const byKey = new Map(updates.map((n) => [pair(n), n]))
+  return [...prev.filter((n) => !byKey.has(pair(n))), ...byKey.values()]
 }
 export function Pattern({
   p,
   kind: defaultKind,
   done,
   initial,
+  segment,
   preset,
   at,
   omit,
@@ -43,6 +66,7 @@ export function Pattern({
   kind: number
   done: (s: Sound) => void
   initial?: Sound
+  segment?: { offset: number; len: number }
   preset?: Sound
   at: number
   omit?: string
@@ -60,40 +84,70 @@ export function Pattern({
   const [swing, groove] = useState(initial?.swing ?? 0)
   const [drums, kit] = useState<string[]>(initial?.drums ?? Array(5).fill(''))
   const [levels, gains] = useState<number[]>(initial?.drumLevels ?? Array(5).fill(1))
-  const [octave, oct] = useState(0),
+  const [octaveChoice, oct] = useState(0),
     [writing, write] = useState(false),
-    [step, jump] = useState(0),
     [duration, size] = useState(2)
   const [grid, divide] = useState(1),
     [strength, velocity] = useState(1),
     [accent, stress] = useState(false)
   const [click, metro] = useState(true),
     [countIn, count] = useState(true),
-    [auto, align] = useState(false)
+    [auto, align] = useState(drum)
   const [status, message] = useState('')
-  const base = bound((kind === 1 ? 36 : 48) + octave * 12, 12, 96) - transpose(p)
+  // Keep the 25-key keyboard C-based. Extend the roll at both ends to show all MIDI pitches.
+  const firstOctave = kind === 1 ? -2 : -3
+  const octave = bound(octaveChoice, firstOctave, firstOctave + 7)
+  const base = (octave - firstOctave + 1) * 12 - transpose(p)
+  const lowPitch = octave === firstOctave ? 0 : base
+  const highPitch = octave === firstOctave + 7 ? 127 : base + 24
   const steps = barLength(p) * 4
   const [beats, length] = useState(initial?.beats ?? barLength(p) * 2)
   const total = beats * 4,
     bars = Math.ceil(total / steps)
+  // The timeline can play a slice of a pattern, including across a loop boundary.
+  // A full clip follows changes to the pattern length, just as on save.
+  function regionFor(b: number) {
+    const full = !segment || (segment.offset === 0 && segment.len === initial?.beats)
+    const offset = full ? 0 : (segment.offset * 4) % (b * 4)
+    const length = full ? b * 4 : Math.min(segment.len, b) * 4
+    return { offset, length, first: snapInClip(0, offset, length, b * 4, 1) }
+  }
+  const region = regionFor(beats)
+  const firstBar = Math.floor(region.first / steps)
+  const firstStep = Math.floor(region.first % steps)
+  function localTime(x: number) {
+    return (x < region.offset ? x + total : x) - region.offset
+  }
+  function audible(x: number) {
+    return localTime(x) < region.length
+  }
   const [notes, set] = useState<Note[]>(initial?.notes ?? [])
-  const [bar, page] = useState(0),
+  const [bar, page] = useState(firstBar),
+    [step, jump] = useState(firstStep),
     start = bar * steps
+  // After a meter change the last bar can be shorter than the current step.
+  function navigate(next: number) {
+    page(next)
+    if (next !== bar) jump(0)
+  }
   const [selected, select] = useState<Note[]>([])
   const [ghost, move] = useState<Note | null>(null)
   const [, refresh] = useState(0)
   const [mode, run] = useState<'idle' | 'play' | 'record'>('idle')
   const recording = mode === 'record',
     playing = mode === 'play'
-  const previous = useRef<Note[][]>([]),
-    future = useRef<Note[][]>([])
+  const previous = useRef<Edit[]>([]),
+    future = useRef<Edit[]>([])
+  const gesture = useRef(0)
+  const velocityDrag = useRef<Note[] | null>(null)
   const matrix = useRef<HTMLDivElement>(null),
     line = useRef<HTMLDivElement>(null),
     counter = useRef<HTMLSpanElement>(null)
   const current = useRef<Session | null>(null),
     frame = useRef(0)
   const held = useRef(new Map<number, { time: number; power: number }>()),
-    recorded = useRef<Note[]>([])
+    recorded = useRef<Note[]>([]),
+    overflow = useRef(false)
   const notesRef = useRef(notes)
   const sound: Sound = {
     kind,
@@ -113,11 +167,16 @@ export function Pattern({
   }, [notes, voice, beats, name, level, tone, drums, swing, levels, sampler])
   const latest = useRef(sound)
   latest.current = sound
-  const rows = drum ? [0, 1, 2, 3, 4] : Array.from({ length: 25 }, (_, i) => base + 24 - i)
+  const rows = drum
+    ? [0, 1, 2, 3, 4]
+    : Array.from({ length: highPitch - lowPitch + 1 }, (_, i) => highPitch - i)
   const labels = drum ? pads : rows.map((n) => noteName(n + transpose(p)))
-  const hint = drum
-    ? 'Klicka eller dra över rutorna. Skiftklick ger ett starkare slag.'
-    : 'Dra en ton för att flytta den eller dra högerkanten för att ändra längd.'
+  const hint =
+    region.length < total
+      ? 'De nedtonade stegen ligger utanför klippet. Du redigerar hela mönstret.'
+      : drum
+        ? 'Klicka eller dra över rutorna. Skiftklick ger ett starkare slag.'
+        : 'Dra en ton för att flytta den eller dra högerkanten för att ändra längd.'
   function reveal(n: number) {
     const el = matrix.current
     const row = el?.querySelector<HTMLElement>('[data-note="' + n + '"]')
@@ -127,9 +186,11 @@ export function Pattern({
   }
   useEffect(() => {
     if (!drum) {
-      const n = notes.find(([x]) => Math.floor(x / steps) === bar)?.[1]
+      const n = notes.find(
+        ([x, pitch]) => Math.floor(x / steps) === bar && pitch >= lowPitch && pitch <= highPitch,
+      )?.[1]
       if (n !== undefined && matrix.current)
-        matrix.current.scrollTop = Math.max(0, (base + 24 - n) * 21 - matrix.current.clientHeight / 2)
+        matrix.current.scrollTop = Math.max(0, (highPitch - n) * 21 - matrix.current.clientHeight / 2)
       else reveal(base + 12)
     }
   }, [bar, base])
@@ -142,6 +203,7 @@ export function Pattern({
   useEffect(
     () => () => {
       cleanup()
+      quiet()
       protect(false)
     },
     [],
@@ -155,20 +217,32 @@ export function Pattern({
   }
   function publish(list: Note[], selection: Note[] = []) {
     notesRef.current = list
+    move(null)
     set(list)
     select(selection)
     latest.current = { ...latest.current, notes: list }
   }
-  function commit(list: Note[], selection: Note[] = []) {
+  function resize(b: number) {
+    length(b)
+    const { first } = regionFor(b)
+    page(Math.floor(first / steps))
+    jump(Math.floor(first % steps))
+  }
+  function commit(list: Note[], selection: Note[] = [], strengthChange = false, newBeats = beats) {
     if (list.length > 512) {
       message('Klippet rymmer 512 toner. Skapa ett till klipp för fler.')
-      return
+      return false
     }
     if (playing && !drum) stop()
-    previous.current = [...previous.current.slice(-39), notesRef.current]
+    if (!strengthChange || velocityDrag.current !== notesRef.current)
+      previous.current = [...previous.current.slice(-39), { notes: notesRef.current, beats }]
+    if (strengthChange && velocityDrag.current) velocityDrag.current = list
     future.current = []
+    gesture.current++
+    if (newBeats !== beats) resize(newBeats)
     publish(list, selection)
     message('')
+    return true
   }
   function history(back: boolean) {
     if (recording) return
@@ -176,29 +250,40 @@ export function Pattern({
       to = back ? future : previous
     if (!from.current.length) return
     stop()
-    to.current.push(notesRef.current)
-    publish(from.current.pop()!)
+    gesture.current++
+    to.current.push({ notes: notesRef.current, beats })
+    const edit = from.current.pop()!
+    if (edit.beats !== beats) resize(edit.beats)
+    publish(edit.notes)
     message('')
   }
-  function noteOff(n: number) {
+  function noteOff(n: number, stamp?: number) {
     const hit = held.current.get(n),
       session = current.current
     if (!hit || !session) return
     const { time, power } = hit
     held.current.delete(n)
-    const pos = auto ? bound(snap(time, grid), 0, total - grid) : time
-    const raw = Math.max(0.12, session.noteTime() - time)
+    const pos = auto
+      ? snapInClip(time, region.offset, region.length, total, grid)
+      : (region.offset + time) % total
+    const raw = Math.max(0.12, session.noteTime(stamp) - time)
     const len = drum ? 1 : auto ? Math.max(grid, snap(raw, grid)) : raw
     if (notesRef.current.length + recorded.current.length >= 512) {
-      message('Klippet är fullt.')
+      overflow.current = true
+      refresh((v) => v + 1)
       return
     }
-    recorded.current.push([pos, n, Math.max(0.01, Math.min(total - pos, len)), power])
+    recorded.current.push([
+      pos,
+      n,
+      Math.max(0.01, Math.min(total - pos, region.length - localTime(pos), len)),
+      power,
+    ])
     refresh((v) => v + 1)
   }
-  function stop(wasRecording = recording) {
+  function stop(wasRecording = recording, stamp?: number) {
     if (current.current && wasRecording) {
-      for (const n of held.current.keys()) noteOff(n)
+      for (const n of held.current.keys()) noteOff(n, stamp)
       const added = recorded.current
       if (added.length) {
         commit(merge(notesRef.current, added))
@@ -206,6 +291,7 @@ export function Pattern({
           'Tagningen innehåller ' +
             added.length +
             (added.length === 1 ? ' ton.' : ' toner.') +
+            (overflow.current ? ' Klippet är fullt. Alla toner fick inte plats (512 toner).' : '') +
             ' Ångra tar bort tagningen.',
         )
       } else message('Inga toner spelades in.')
@@ -216,15 +302,28 @@ export function Pattern({
     run('idle')
   }
   function begin(take: boolean) {
+    if (take && notesRef.current.length >= 512) {
+      message('Klippet rymmer 512 toner. Skapa ett till klipp innan du spelar in.')
+      return
+    }
     cleanup()
+    gesture.current++
+    move(null)
     write(false)
     select([])
     message('')
-    page(0)
-    jump(0)
+    page(firstBar)
+    jump(firstStep)
     recorded.current = []
+    overflow.current = false
     const backing = omit
-      ? { ...p, tracks: p.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.id !== omit) })) }
+      ? {
+          ...p,
+          tracks: p.tracks.map((t) => ({
+            ...t,
+            clips: t.clips.filter((c) => c.id !== omit),
+          })),
+        }
       : p
     const session = editorTransport(
       backing,
@@ -239,6 +338,7 @@ export function Pattern({
         protect(false)
         fail()
       },
+      region,
     )
     current.current = session
     run(take ? 'record' : 'play')
@@ -247,14 +347,19 @@ export function Pattern({
     const tick = () => {
       if (current.current !== session) return
       const time = session.time()
-      if (take && time >= total) {
+      if (take && time >= region.length) {
         stop(true)
         return
       }
-      const x = Math.max(0, time) % total
+      const x = (region.offset + (Math.max(0, time) % region.length)) % total
       const i = Math.floor(x / steps)
       if (i !== last) {
+        if (last !== -1) {
+          gesture.current++
+          move(null)
+        }
         page(i)
+        jump(i === firstBar ? firstStep : 0)
         last = i
       }
       if (line.current) line.current.style.left = ((x % steps) * 100) / steps + '%'
@@ -268,39 +373,51 @@ export function Pattern({
     }
     frame.current = requestAnimationFrame(tick)
   }
-  function enter(n: number, power = drum && accent ? 1.4 : strength) {
+  function enter(n: number, power = drum && accent ? 1.4 : strength, stamp?: number) {
     if (recording && current.current) {
-      const x = current.current.noteTime()
-      if (x >= -0.5 && x < total - 0.01) {
+      const x = current.current.noteTime(stamp)
+      if (x >= -0.5 && x < region.length - 0.01) {
         held.current.set(n, { time: Math.max(0, x), power })
         reveal(n)
       }
     } else if (writing) {
       reveal(n)
-      const x = start + step
-      const note: Note = [x, n, Math.min(duration, total - x)]
+      const x = bar === firstBar && step === firstStep ? region.first : start + step
+      if (x >= total) return
+      const note = fit([x, n, drum ? 1 : duration])
       if (power !== 1) note[3] = power
-      commit(merge(notesRef.current, [note]))
-      const next = (x + duration) % total
-      jump(next % steps)
+      if (!commit(merge(notesRef.current, [note]))) return
+      const advance = (x + duration) % total
+      const next = audible(x) && !audible(advance) ? region.first : advance
+      jump(Math.floor(next % steps))
       page(Math.floor(next / steps))
     }
   }
-  function update(list: Note[], transform: (a: Note) => Note) {
-    const next = list.map(transform)
-    commit(
-      merge(
-        notes.filter((a) => !list.includes(a)),
-        next,
-      ),
-      next,
-    )
+  function update(list: Note[], transform: (a: Note) => Note, strengthChange = false) {
+    const replacements = new Map(list.map((note) => [note, transform(note)]))
+    const result = notes.map((note) => replacements.get(note) ?? note)
+    // Keep imported unisons, but never silently overwrite an occupied position.
+    if (new Set(result.map(pair)).size < new Set(notes.map(pair)).size) {
+      message('Två toner skulle hamna på samma plats. Välj ett annat steg eller finare rutnät.')
+      return false
+    }
+    commit(result, [...replacements.values()], strengthChange)
+    return true
   }
   function quantize() {
-    update(selected.length ? selected : notes, ([x, n, l, v]) => {
+    function quantized([x, n, l, v]: Note): Note {
       const at = bound(snap(x, grid), 0, total - grid)
       return [at, n, Math.min(total - at, l), v ?? 1]
-    })
+    }
+    if (!drum) return update(selected.length ? selected : notes, quantized)
+    const hits = new Map<string, Note>()
+    for (const note of notes) {
+      const hit = quantized(note)
+      const key = pair(hit)
+      if ((hit[3] ?? 1) > (hits.get(key)?.[3] ?? 0)) hits.set(key, hit)
+    }
+    commit([...hits.values()])
+    if (hits.size < notes.length) message('Samtidiga slag på samma trumma slogs ihop. Ångra återställer dem.')
   }
   function remove() {
     if (selected.length) commit(notes.filter((a) => !selected.includes(a)))
@@ -315,8 +432,14 @@ export function Pattern({
       return
     }
     const extra = selected.map(([x, n, l, v]): Note => [x + delta, n, l, v ?? 1])
-    commit(merge(notes, extra), extra)
-    page(Math.floor((left + delta) / steps))
+    const occupied = new Set(notes.map(pair))
+    if (extra.some((n) => occupied.has(pair(n)))) {
+      message('Kopian skulle hamna på befintliga toner. Flytta dem först.')
+      return
+    }
+    if (notes.length + extra.length > 512) return message('Kopian ryms inte i klippet.')
+    commit([...notes, ...extra], extra)
+    navigate(Math.floor((left + delta) / steps))
   }
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
     if (
@@ -326,19 +449,26 @@ export function Pattern({
       return
     const k = e.key.toLowerCase(),
       ctrl = e.ctrlKey || e.metaKey
+    if (k === ' ' && !ctrl && e.target instanceof HTMLElement && e.target.matches('button:focus-visible'))
+      return
     if (k === ' ' && !e.repeat) {
       e.preventDefault()
       if (mode !== 'idle') stop()
-      else if (ctrl || notes.length) begin(ctrl)
+      else if (ctrl || drum || notes.length) begin(ctrl)
       return
     }
     if (recording) return
-    if (ctrl && ['a', 'z', 'y', 'd', 's'].includes(k)) {
+    if (ctrl && k === 'enter' && !e.repeat && notes.length) {
+      e.preventDefault()
+      stop()
+      done(sound)
+      return
+    }
+    if (ctrl && ['a', 'z', 'y', 'd'].includes(k)) {
       e.preventDefault()
       if (k === 'a') select(notes)
       if (k === 'z' || k === 'y') history(k === 'z' && !e.shiftKey)
       if (k === 'd') duplicate()
-      if (k === 's' && notes.length) done(sound)
     }
     if (!selected.length || e.target instanceof HTMLInputElement) return
     if (k === 'delete' || k === 'backspace') {
@@ -348,13 +478,21 @@ export function Pattern({
     if (k.startsWith('arrow')) {
       e.preventDefault()
       const dx = k === 'arrowleft' ? -grid : k === 'arrowright' ? grid : 0
-      const dy = k === 'arrowup' ? 1 : k === 'arrowdown' ? -1 : 0
-      update(selected, ([x, n, l, v]) => [
-        bound(x + dx, 0, total - l),
-        bound(n + (drum ? -dy : dy), drum ? 0 : 6, drum ? 4 : 121),
-        l,
-        v ?? 1,
-      ])
+      const dy = (k === 'arrowup' ? 1 : k === 'arrowdown' ? -1 : 0) * (drum ? -1 : 1)
+      if (
+        selected.some(
+          ([x, n, l]) =>
+            (dx < 0 && x + dx < 0) ||
+            (dx > 0 && x + dx + l > total + 1e-7) ||
+            n + dy < 0 ||
+            n + dy > (drum ? 4 : 127),
+        )
+      ) {
+        message('Markeringen kan inte flyttas längre åt det hållet.')
+        return
+      }
+      if (update(selected, ([x, n, l, v]) => [x + dx, n + dy, l, v ?? 1]) && !drum && dy)
+        showPitch(selected[0][1] + dy)
     }
   })
   useEffect(() => {
@@ -366,6 +504,7 @@ export function Pattern({
     if (recording || e.button !== 0) return
     e.stopPropagation()
     const el = e.currentTarget
+    const id = ++gesture.current
     if (e.shiftKey) {
       select(selected.includes(note) ? selected.filter((a) => a !== note) : [...selected, note])
       return
@@ -379,24 +518,36 @@ export function Pattern({
     let next = note
     el.setPointerCapture(e.pointerId)
     el.onpointermove = (ev) => {
+      if (gesture.current !== id) return
       const dx = (ev.clientX - e.clientX) / width,
         dy = Math.round((e.clientY - ev.clientY) / height)
-      if (Math.abs(dx * width) < 3 && !dy) return
+      if (Math.abs(dx * width) < 3 && !dy) {
+        next = note
+        move(null)
+        return
+      }
       next = resize
-        ? [x, n, bound(snap(l + dx, grid), Math.min(grid, total - x), total - x), v ?? 1]
-        : [bound(snap(x + dx, grid), 0, total - l), bound(n + dy, base, base + 24), l, v ?? 1]
+        ? fit([x, n, Math.max(grid, snap(l + dx, grid)), v ?? 1])
+        : [
+            bound(snap(x + dx, grid), 0, Math.max(0, total - l)),
+            bound(n + dy, lowPitch, highPitch),
+            l,
+            v ?? 1,
+          ]
       move(next)
     }
     const clear = () => {
-      el.onpointermove = el.onpointerup = el.onpointercancel = null
+      el.onpointermove = el.onpointerup = el.onpointercancel = el.onlostpointercapture = null
       move(null)
     }
-    el.onpointercancel = clear
+    el.onpointercancel = el.onlostpointercapture = clear
     el.onpointerup = () => {
       clear()
+      // A shortcut (for example Ctrl+D) may have changed the notes during the drag.
+      if (gesture.current !== id) return
       if (next !== note) {
-        update([note], () => next)
-        page(Math.floor(next[0] / steps))
+        if (!update([note], () => next)) return
+        navigate(Math.floor(next[0] / steps))
       }
       audition(next[1])
     }
@@ -406,9 +557,8 @@ export function Pattern({
     if (dest >= total) return
     const extra = notes
       .filter(([x]) => x >= start && x < dest && x + steps < total)
-      .map(([x, n, l, v]): Note => [x + steps, n, Math.min(l, total - x - steps), v ?? 1])
-    commit([...notes.filter(([x]) => x < dest || x >= dest + steps), ...extra])
-    page(bar + 1)
+      .map(([x, n, l, v]) => fit([x + steps, n, l, v ?? 1]))
+    if (commit([...notes.filter(([x]) => x < dest || x >= dest + steps), ...extra])) navigate(bar + 1)
   }
   function chooseBeat(i: number) {
     const phrase = pattern(0, i)
@@ -417,73 +567,89 @@ export function Pattern({
         .filter(([x]) => Math.floor(x / 16) === b % 2 && x % 16 < steps)
         .map(([x, n, l]): Note => [b * steps + (x % 16), n, l]),
     ).flat()
-    commit(hits.filter(([x]) => x < total))
+    commit(hits.filter(([x]) => x < total).map(fit))
+  }
+  function fit([x, n, l, v]: Note): Note {
+    const length = Math.max(0.01, Math.min(l, total - x))
+    return v === undefined ? [x, n, length] : [x, n, length, v]
+  }
+  function atCell(at: number, x: number) {
+    return drum ? drumCell(at, total) === x : Math.abs(at - x) < 1e-6
   }
   function toggle(n: number, x: number, emphasis: boolean) {
-    const here = notesRef.current.find(([at, pitch]) => Math.floor(at) === x && pitch === n)
+    const matches = ([at, pitch]: Note) => atCell(at, x) && pitch === n
+    const here = notesRef.current.find(matches)
     if (here && !emphasis) {
-      commit(notesRef.current.filter((a) => a !== here))
+      commit(notesRef.current.filter((a) => (drum ? !matches(a) : a !== here)))
       return
     }
-    const note: Note = [
-      x,
-      n,
-      drum ? 1 : Math.min(duration, total - x),
-      emphasis ? (here?.[3] === 1.4 ? 1 : 1.4) : strength,
-    ]
-    commit(
-      merge(
-        notesRef.current.filter((a) => a !== here),
-        [note],
-      ),
-      drum ? [] : [note],
-    )
+    if (here && emphasis) {
+      const power = (here[3] ?? 1) > 1 ? 1 : 1.4
+      commit(notesRef.current.map((a) => (matches(a) ? [a[0], a[1], a[2], power] : a)))
+      audition(n)
+      return
+    }
+    const note = fit([x, n, drum ? 1 : duration, emphasis ? 1.4 : strength])
+    commit([...notesRef.current, note], drum ? [] : [note])
     audition(n)
   }
-  const painted = useRef<{ before: Note[]; last: number; add: boolean; row: number } | null>(null)
   function paint(e: PointerEvent<HTMLButtonElement>, n: number, x: number) {
     if (!drum || recording || e.button !== 0) return
     const el = e.currentTarget
     const isAccent = e.shiftKey || accent
-    painted.current = {
-      before: notes,
-      row: n,
-      last: x,
-      add: isAccent || !notes.some(([at, k]) => Math.floor(at) === x && k === n),
-    }
+    const add = isAccent || !notes.some(([at, k]) => atCell(at, x) && k === n)
+    const before = notesRef.current
     toggle(n, x, isAccent)
+    if (notesRef.current === before) return
+    // The first cell owns the undo entry. Never continue a stroke after another edit.
+    const id = gesture.current
+    let last = x
     el.setPointerCapture(e.pointerId)
     el.onpointermove = (ev) => {
-      const a = painted.current
+      if (gesture.current !== id) return
       const target = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('[data-pos]')
-      if (!target || !a || Number(target.dataset.row) !== n) return
+      if (!target || Number(target.dataset.row) !== n) return
       const to = Number(target.dataset.pos)
-      if (to === a.last || to >= total) return
-      const low = Math.min(a.last, to),
-        high = Math.max(a.last, to)
-      const list = notesRef.current.filter(
-        ([at, k]) => k !== n || Math.floor(at) < low || Math.floor(at) > high,
-      )
-      if (a.add) for (let i = low; i <= high; i++) list.push([i, n, 1, isAccent ? 1.4 : 1])
-      if (list.length <= 512) publish(list)
-      a.last = to
+      if (to === last || to >= total) return
+      const direction = Math.sign(to - last)
+      const list = [...notesRef.current]
+      while (last !== to) {
+        const i = last + direction
+        const matches = ([at, k]: Note) => k === n && atCell(at, i)
+        if (add && !list.some(matches)) {
+          if (list.length >= 512) {
+            message('Klippet rymmer 512 toner. Skapa ett till klipp för fler.')
+            break
+          }
+          list.push([i, n, 1, isAccent ? 1.4 : 1])
+        } else if (!add || isAccent) {
+          for (let j = list.length - 1; j >= 0; j--) {
+            if (!matches(list[j])) continue
+            if (add) list[j] = [list[j][0], n, list[j][2], 1.4]
+            else list.splice(j, 1)
+          }
+        }
+        last = i
+      }
+      publish(list)
     }
     el.onlostpointercapture = () => {
       el.onpointermove = null
-      painted.current = null
     }
   }
   const activeNotes = recording ? [...notes, ...recorded.current] : notes
   // Keep the 25-key view near notes from larger USB keyboards.
-  const octaves = Array.from({ length: 8 }, (_, i) => i - (kind === 1 ? 2 : 3))
+  const octaves = Array.from({ length: 8 }, (_, i) => i + firstOctave)
+  function showPitch(n: number) {
+    if (n < lowPitch || n > highPitch)
+      oct(bound(octave + Math.floor((n - base - 1) / 12), firstOctave, firstOctave + 7))
+  }
   const midi = useMidi(
     sound,
     p,
-    (n, v) => {
-      if (!drum && (n < base || n > base + 24)) {
-        oct(bound(octave + Math.floor((n - base - 1) / 12), octaves[0], octaves.at(-1)!))
-      }
-      enter(n, v)
+    (n, v, stamp) => {
+      if (!drum) showPitch(n)
+      enter(n, v, stamp)
     },
     noteOff,
     message,
@@ -560,7 +726,7 @@ export function Pattern({
             disabled={recording || !!notes.length}
             onClick={() => {
               pick(preset.voice!)
-              commit(preset.notes!.filter(([at]) => at < total))
+              commit(preset.notes!.filter(([at]) => at < total).map(fit))
               rename(preset.name)
             }}
           >
@@ -603,7 +769,7 @@ export function Pattern({
           aria-label={recording ? 'Avsluta tagning' : 'Spela in instrument'}
           aria-pressed={recording}
           disabled={playing}
-          onClick={() => (recording ? stop() : begin(true))}
+          onClick={(e) => (recording ? stop(true, e.timeStamp) : begin(true))}
         >
           <i />
           {recording ? 'Avsluta tagning' : 'Spela in'}
@@ -647,7 +813,7 @@ export function Pattern({
         sound={sound}
         p={p}
         base={base}
-        enter={enter}
+        enter={(n, stamp) => enter(n, undefined, stamp)}
         leave={noteOff}
         fail={fail}
       />
@@ -705,8 +871,7 @@ export function Pattern({
                 onChange={(e) => {
                   const d = +e.target.value
                   size(d)
-                  if (selected.length)
-                    update(selected, ([x, n, , v]) => [x, n, Math.min(d, total - x), v ?? 1])
+                  if (selected.length) update(selected, ([x, n, , v]) => fit([x, n, d, v ?? 1]))
                 }}
               >
                 {[1, 2, 4, 8].map((n) => (
@@ -723,13 +888,22 @@ export function Pattern({
                 min="1"
                 max="150"
                 aria-label="Anslagsstyrka"
+                onPointerDown={() => {
+                  velocityDrag.current = []
+                }}
+                onLostPointerCapture={() => {
+                  velocityDrag.current = null
+                }}
+                onBlur={() => {
+                  velocityDrag.current = null
+                }}
                 disabled={recording}
                 value={Math.round(strength * 100)}
                 style={{ '--value': (strength / 1.5) * 100 + '%' } as CSSProperties}
                 onChange={(e) => {
                   const v = +e.target.value / 100
                   velocity(v)
-                  if (selected.length) update(selected, ([x, n, l]) => [x, n, l, v])
+                  if (selected.length) update(selected, ([x, n, l]) => [x, n, l, v], true)
                 }}
               />
               {Math.round(strength * 100)} %
@@ -756,8 +930,8 @@ export function Pattern({
           disabled={!notes.length || recording}
           onClick={() => {
             commit([])
-            jump(0)
-            page(0)
+            jump(firstStep)
+            page(firstBar)
           }}
         >
           Rensa
@@ -770,16 +944,11 @@ export function Pattern({
           value={beats}
           onChange={(e) => {
             const b = +e.target.value
-            if (notes.some(([x, , l]) => x + l > b * 4 + 0.001)) {
+            if (notes.some(([x, , l]) => x >= b * 4 || (!drum && x + l > b * 4 + 0.001))) {
               message('Flytta eller ta bort toner som ligger utanför den nya längden först.')
               return
             }
-            length(b)
-            page(0)
-            jump(0)
-            message('')
-            previous.current = []
-            future.current = []
+            commit(notes, [], false, b)
           }}
         >
           {Array.from(
@@ -806,8 +975,10 @@ export function Pattern({
             label={'Takt ' + (i + 1)}
             aria-pressed={bar === i}
             onClick={() => {
+              gesture.current++
+              move(null)
               page(i)
-              jump(0)
+              jump(i === firstBar ? firstStep : 0)
               select([])
             }}
           >
@@ -837,7 +1008,8 @@ export function Pattern({
           {rows.map((n, r) => (
             <div
               className={
-                'editRow ' + (!drum && [1, 3, 6, 8, 10].includes((n + transpose(p)) % 12) ? 'blackRow' : '')
+                'editRow ' +
+                (!drum && [1, 3, 6, 8, 10].includes((n + transpose(p) + 12) % 12) ? 'blackRow' : '')
               }
               data-note={n}
               key={n}
@@ -879,13 +1051,14 @@ export function Pattern({
               <div className="stepLine">
                 {Array.from({ length: steps }, (_, i) => {
                   const x = start + i
-                  const hit = activeNotes.find(([at, k]) => Math.floor(at) === x && k === n)
+                  const hit = activeNotes.find(([at, k]) => atCell(at, x) && k === n)
                   return (
                     <Btn
                       key={i}
                       label={labels[r] + ', steg ' + (i + 1)}
                       data-pos={x}
                       data-row={n}
+                      style={audible(x) ? undefined : { opacity: 0.4 }}
                       disabled={recording || x >= total}
                       aria-pressed={!!hit}
                       className={
@@ -918,7 +1091,7 @@ export function Pattern({
                           width:
                             Math.max(0.3, ((Math.min(steps, gx - start + gl) - left) * 100) / steps) + '%',
                           transform: 'translateY(' + (n - gn) * 100 + '%)',
-                          opacity: 0.45 + v * 0.36,
+                          opacity: audible(gx) ? 0.45 + v * 0.36 : 0.35,
                         }}
                         onPointerDown={(e) => drag(e, a)}
                         onDoubleClick={() => commit(notes.filter((b) => b !== a))}
@@ -944,11 +1117,16 @@ export function Pattern({
       <div className="edBottom">
         {midi.controls}
         <span role="status">
-          {recording ? 'Spela med tangenterna. Tagningen läggs till i klippet.' : status || hint}
+          {recording
+            ? overflow.current
+              ? 'Klippet är fullt. Alla toner fick inte plats (512 toner).'
+              : 'Spela med tangenterna. Tagningen läggs till i klippet.'
+            : status || hint}
         </span>
         <button
           className="primary"
           disabled={!notes.length || recording}
+          title="Godkänn klippet (Ctrl + Enter). Ctrl + S sparar projektfilen när rutan är stängd."
           onClick={() => {
             stop()
             done(sound)

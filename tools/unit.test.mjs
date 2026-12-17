@@ -79,6 +79,13 @@ test('Sista trumslaget lindas inte tillbaka till första slaget', () => {
   assert(out.slice(0, 16000).every((v) => v === 0))
   assert(out.slice(17000).some((v) => v > 0))
 })
+test('Swing flyttar anslaget över taktstrecket utan att tappa det eller linda svansen', () => {
+  const sound = { kind: 0, beats: 4, notes: [[15.85, 0, 0.12]], swing: 1 }
+  const out = renderPattern({ sound, bpm: 100, signals: [new Float32Array(4000).fill(0.5)] })
+  assert(out.slice(0, 1000).every((v) => v === 0))
+  assert(out.slice(1000, 7000).some((v) => v > 0))
+  assert(out.slice(7000).every((v) => v === 0))
+})
 test('Svansens hörbarhet tar hänsyn till normalisering', () => {
   const samples = new Float32Array(1000)
   samples[500] = 0.00002

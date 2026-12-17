@@ -126,6 +126,8 @@ try {
     }
   }
   await by('Öppna som nytt projekt').last().click()
+  await page.locator('dialog').waitFor({ state: 'detached' })
+  await btn('Lektionsuppgift')
   await by('Öva · Transponera').waitFor()
   await btn('Till studion')
   for (const file of files.slice(1)) {
@@ -222,8 +224,27 @@ try {
   assert.deepEqual(taskCopy.lesson.done, [])
   await teacher()
   await btn('Elevsvar')
-  await page.locator('.inbox input').setInputFiles(Array(40).fill(response).map(upload))
+  const submissions = Array.from({ length: 41 }, (_, i) => {
+    const song = decode(response)
+    song.lesson.code = 'P' + String(i + 1).padStart(2, '0')
+    song.tracks[0].volume = (i + 1) / 50
+    const body = Buffer.from(JSON.stringify({ song, index: [] }))
+    const buffer = Buffer.concat([response.subarray(0, 8), body])
+    buffer.writeUInt32LE(body.length, 4)
+    return upload(buffer, i)
+  })
+  await page.locator('.inbox input').setInputFiles(submissions)
+  await page.getByText('Välj högst 40 filer åt gången.').waitFor()
+  await page.locator('.inbox input').setInputFiles(submissions.slice(0, 40))
   await page.locator('.inbox details').nth(39).waitFor()
+  assert.equal(await page.locator('.inbox summary').filter({ hasText: 'Dubblett' }).count(), 0)
+  assert.equal(
+    await page
+      .locator('.inbox summary')
+      .filter({ hasText: /P\d{2}/ })
+      .count(),
+    40,
+  )
   await btn('Rensa listan')
   assert.equal(await page.locator('.inbox details').count(), 0)
   // Remove just the guide in this temporary browser context to simulate an incomplete install.
@@ -235,7 +256,7 @@ try {
   )
   await btn('Pilot')
   await btn('Kör kontroll med ljud')
-  await page.getByText(/Offlinepaket saknas eller är ofullständigt/).waitFor({ timeout: 20000 })
+  await page.getByText(/Offlinepaketet kunde inte verifieras/).waitFor({ timeout: 120000 })
   assert.equal(await page.locator('.pilotPanel input[type=checkbox]').count(), 0)
   console.log('Clean copy, relinked assignment, 40 submissions and incomplete cache warning OK')
   assert.deepEqual(errors, [])

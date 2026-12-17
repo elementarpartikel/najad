@@ -9,8 +9,8 @@ import { gm } from './drumMap'
 export function useMidi(
   sound: Sound,
   p: Song,
-  enter: (n: number, v: number) => void,
-  leave: (n: number) => void,
+  enter: (n: number, v: number, stamp?: number) => void,
+  leave: (n: number, stamp?: number) => void,
   message: (v: string) => void,
   fail: () => void,
 ) {
@@ -61,15 +61,15 @@ export function useMidi(
     function display() {
       mark(Array.from(held.values(), (v) => v.n))
     }
-    function stop(key: number) {
+    function stop(key: number, stamp?: number) {
       const old = held.get(key)
       if (!old) return
       held.delete(key)
       old.release()
-      latest.current.leave(old.n)
+      latest.current.leave(old.n, stamp)
     }
-    function release() {
-      for (const key of held.keys()) stop(key)
+    function release(e?: Event) {
+      for (const key of held.keys()) stop(key, e?.timeStamp)
       sustain.clear()
       display()
     }
@@ -82,12 +82,12 @@ export function useMidi(
       const { sound, p, enter, fail, message } = latest.current
       const drum = sound.kind === 0
       if (cmd === 176) {
-        if (pitch === 120 || pitch === 123) release()
+        if (pitch === 120 || pitch === 123) release(e)
         if (pitch === 64 && !drum) {
           if (value >= 64) sustain.add(ch)
           else {
             sustain.delete(ch)
-            for (const [k, v] of held) if (v.pedal && k >> 7 === ch) stop(k)
+            for (const [k, v] of held) if (v.pedal && k >> 7 === ch) stop(k, e.timeStamp)
             display()
           }
         }
@@ -98,7 +98,7 @@ export function useMidi(
         if (!old) return
         if (!drum && sustain.has(ch)) old.pedal = true
         else {
-          stop(key)
+          stop(key, e.timeStamp)
           display()
         }
         return
@@ -106,18 +106,18 @@ export function useMidi(
       if (cmd !== 144) return
       const n = drum ? gm[pitch] : pitch - transpose(p)
       if (n === undefined) {
-        message('Trummor använder MIDI 35–59 fördelade på fem ljud.')
+        message('Trummor använder MIDI 35–82 fördelade på fem ljud.')
         return
       }
       if (n < 0 || n > 127) {
         message('Tonen är utanför projektets omfång.')
         return
       }
-      stop(key)
-      for (const [k, v] of held) if (v.n === n) stop(k)
+      stop(key, e.timeStamp)
+      for (const [k, v] of held) if (v.n === n) stop(k, e.timeStamp)
       const strength = value / 127
       held.set(key, { n, release: press(sound, p, n, fail, strength), pedal: false })
-      enter(n, strength)
+      enter(n, strength, e.timeStamp)
       display()
       message('MIDI · ' + (drum ? pads[n] : noteName(pitch)) + ' · anslag ' + value + '/127')
     }

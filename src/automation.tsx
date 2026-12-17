@@ -2,8 +2,10 @@ import { useState, type PointerEvent } from 'react'
 import { Power, Trash2 } from 'lucide-react'
 import { type Target, type Track, type Point, bound } from './music'
 import { Btn, tint } from './components'
+import { useDragReset } from './drag'
 
 export function Automation({
+  project,
   track,
   px,
   width,
@@ -11,6 +13,7 @@ export function Automation({
   set,
   blocked,
 }: {
+  project: object
   track: Track
   px: number
   width: number
@@ -21,6 +24,7 @@ export function Automation({
   const [chosen, choose] = useState<Target>('Volym'),
     [draft, draw] = useState<Point[]>()
   const [selected, select] = useState(-1)
+  const watchDrag = useDragReset(project, blocked)
   const options: Target[] = ['Volym', 'Panorering', ...(track.effects ?? []).map((e) => e.type)]
   const target = options.includes(chosen) ? chosen : 'Volym'
   const curve = track.automation?.[target],
@@ -53,6 +57,7 @@ export function Automation({
     const button = (e.target as HTMLElement).closest('button')
     const idx = button ? Number(button.dataset.point) : -1
     if (idx < 0 && points.length >= 4096) return
+    const finish = watchDrag(el, () => draw(undefined))
     let next = points
     function move(ev: { clientX: number; clientY: number }) {
       const raw = (ev.clientX - rect.left) / px
@@ -72,15 +77,10 @@ export function Automation({
     }
     el.setPointerCapture(e.pointerId)
     el.onpointermove = move
-    function finish() {
-      el.onpointermove = el.onpointerup = el.onpointercancel = null
-      draw(undefined)
-    }
     el.onpointerup = () => {
       finish()
       if (next !== points) commit(next)
     }
-    el.onpointercancel = finish
   }
   return (
     <div className={'row autoRow ' + (curve?.disabled ? 'off' : '')} style={tint(track.kind)}>
@@ -168,12 +168,13 @@ export function Automation({
               remove(i)
             }}
             onKeyDown={(e) => {
-              e.stopPropagation()
               if (['Backspace', 'Delete'].includes(e.key)) {
+                e.stopPropagation()
                 e.preventDefault()
                 remove(i)
               }
               if (!e.key.startsWith('Arrow')) return
+              e.stopPropagation()
               e.preventDefault()
               const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
               const val = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0

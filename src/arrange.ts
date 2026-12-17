@@ -45,7 +45,10 @@ function mapCurve(points: Point[], spans: Span[]) {
   for (const { from, to, delta } of spans) {
     mapped.push([from + delta, valueAt(points, from)])
     for (const [x, y] of points) if (x > from && x < to - 0.0001) mapped.push([x + delta, y])
-    if (isFinite(to)) mapped.push([to + delta - 0.0001, valueAt(points, to)])
+    if (isFinite(to)) {
+      const last = Math.max(from, to - 0.0001)
+      mapped.push([last + delta, valueAt(points, last)])
+    }
   }
   return mapped.sort(([x], [y]) => x - y).filter(([x], i, a) => i === a.length - 1 || x < a[i + 1][0])
 }

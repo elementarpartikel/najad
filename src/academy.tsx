@@ -3,6 +3,7 @@ import { Check, Play, Square, ArrowRight, Plus } from 'lucide-react'
 import { preview, quiet } from './audio'
 import { type Note, type Sound, type Song, find, transpose, bound, noteName, pads } from './music'
 import { grades, courses, gradeOf } from './grades'
+import { useProfileList } from './profileList'
 import { voiceByName } from './bank'
 
 function phrase(voice: string, notes: Note[], beats = 4): Sound {
@@ -394,7 +395,7 @@ function Visual({ sound, label }: { sound: Sound; label: string }) {
   return (
     <div className="soundGuide" aria-live="polite" aria-atomic="true">
       <b>
-        {label} · {drum ? 'Slag i taktens åtta steg' : 'Toner i tidsordning'}
+        {label} · {drum ? 'Slag i rytmens ' + sound.beats! * 2 + ' steg' : 'Toner i tidsordning'}
       </b>
       <div aria-hidden="true" className="noteGuide">
         {ns.map(([x, n, l, v = 1], i) => (
@@ -441,14 +442,8 @@ function Visual({ sound, label }: { sound: Sound; label: string }) {
   )
 }
 const storageKey = 'najad-school-v1'
-function completed(): number[] {
-  try {
-    const value = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-    return exercises.flatMap((_, i) => (Array.isArray(value) && value.includes(i) ? [i] : []))
-  } catch {
-    return []
-  }
-}
+const validExercise = (n: unknown): n is number =>
+  typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < exercises.length
 export function Academy({
   p,
   add,
@@ -464,7 +459,7 @@ export function Academy({
   back: () => void
   visual: boolean
 }) {
-  const [done, set] = useState(completed)
+  const [done, updateDone] = useProfileList(storageKey, validExercise)
   const [grade, pickGrade] = useState(linked === undefined ? -1 : gradeOf(linked))
   const ids = grade < 0 ? all : courses[grade]
   const [index, pick] = useState(linked ?? ids.find((i) => !done.includes(i)) ?? ids[0])
@@ -511,14 +506,12 @@ export function Academy({
     pass(valid)
     tell(valid ? 'Rätt! ' + task.why : task.hint)
     if (valid && linked === index) complete()
-    if (valid && !done.includes(index)) {
-      const next = [...done, index]
-      set(next)
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(next))
-      } catch {
-        warn('Framstegen sparas bara medan musikskolan är öppen.')
-      }
+    if (
+      valid &&
+      !done.includes(index) &&
+      !updateDone((old) => (old.includes(index) ? old : [...old, index]))
+    ) {
+      warn('Framstegen sparas bara medan musikskolan är öppen.')
     }
   }
   return (
@@ -560,13 +553,10 @@ export function Academy({
         <button
           onClick={() => {
             if (confirm('Nollställ dina framsteg i musikskolan i den här profilen?')) {
-              try {
-                localStorage.removeItem(storageKey)
-              } catch {
-                warn('Framstegen kunde inte rensas.')
+              if (!updateDone(() => [])) {
+                warn('Framstegen kunde bara rensas i den här fliken.')
                 return
               }
-              set([])
               go(ids[0])
             }
           }}

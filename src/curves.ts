@@ -4,9 +4,13 @@ export function valueAt(points: Point[], x: number) {
   if (x <= points[0][0]) return points[0][1]
   for (let i = 1; i < points.length; i++) {
     const [right, y] = points[i]
-    if (x <= right) {
+    // A cut often lands exactly on a point. Interpolation there can turn
+    // an exact zero into a small negative level, invalidating the edit.
+    if (x === right) return y
+    if (x < right) {
       const [left, v] = points[i - 1]
-      return v + ((y - v) * (x - left)) / (right - left)
+      const level = v + ((y - v) * (x - left)) / (right - left)
+      return Math.max(Math.min(v, y), Math.min(Math.max(v, y), level))
     }
   }
   return points[points.length - 1][1]

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useDialogSignal } from './components'
 import {
   GraduationCap,
   Download,
@@ -10,7 +11,7 @@ import {
   MessageSquareText,
 } from 'lucide-react'
 import { type Song, type Assignment, uid } from './music'
-import { archive, download } from './storage'
+import { downloadProject } from './storage'
 import { tasks } from './composition'
 import { Library, Inbox, Pilot } from './classPilot'
 import { grades, courses } from './grades'
@@ -29,6 +30,7 @@ export function Teacher({
   dirty: (changed: boolean) => void
 }) {
   const original: Assignment | undefined = p.lesson?.task ?? tasks.find((t) => t.id === p.lesson?.id)
+  const [lessonId] = useState(() => p.lesson?.id ?? uid())
   const [tab, view] = useState(p.lesson?.response ? 'review' : 'task')
   const [title, name] = useState(original?.title ?? p.title.slice(0, 100))
   const [focus, describe] = useState(original?.focus ?? '')
@@ -38,11 +40,16 @@ export function Teacher({
   const [exercise, link] = useState(original?.exercise ?? -1)
   const [pending, warn] = useState(false)
   const [changed, touch] = useState(false)
+  const signalForDialog = useDialogSignal()
+  const [saving, setSaving] = useState(false)
   useEffect(() => {
     dirty(changed || pending)
   }, [changed, pending])
-  function allowChange(song: Song) {
-    if (!(changed || pending) || confirm('Öppna en ny kopia och lämna osparade ändringar i lärarverktygen?'))
+  function allowChange(song: Song, otherEdits = pending) {
+    if (
+      !(changed || otherEdits) ||
+      confirm('Öppna en ny kopia och lämna osparade ändringar i lärarverktygen?')
+    )
       open(song)
   }
   const valid =
@@ -60,10 +67,11 @@ export function Teacher({
       minutes: +minutes,
       steps: steps.map((s) => s.trim()).filter(Boolean),
     }
-    const done = p.lesson?.done.filter((i) => original?.steps[i] === task.steps[i]) ?? []
+    const done =
+      p.lesson?.done.filter((i) => i < task.steps.length && original?.steps[i] === task.steps[i]) ?? []
     const lesson = {
       ...p.lesson,
-      id: p.lesson?.id ?? uid(),
+      id: lessonId,
       task,
       done,
       feedback,
@@ -71,17 +79,35 @@ export function Teacher({
     }
     return { ...p, lesson }
   }
-  function save(copy: boolean) {
-    if (!valid || (pending && !confirm('Fortsätta utan att hämta osparade kommentarer i Elevsvar?'))) return
-    const updated = prepare(),
-      { lesson } = updated,
-      { task } = lesson
-    if (copy) {
-      download(
-        archive({ ...updated, title: task.title, lesson: { id: lesson.id, task, done: [] } }),
-        task.title + ' - uppgift',
-        'najad',
-      )
+  const updated = prepare()
+  async function save(kind: 'task' | 'copy' | 'feedback') {
+    if (
+      saving ||
+      !valid ||
+      (pending && !confirm('Fortsätta utan att hämta osparade kommentarer i Elevsvar?'))
+    )
+      return
+    const signal = signalForDialog()
+    const { id, task } = updated.lesson
+    if (kind !== 'task') {
+      setSaving(true)
+      try {
+        const ok =
+          kind === 'copy'
+            ? await downloadProject(
+                { ...updated, title: task.title, lesson: { id, task, done: [] } },
+                task.title + ' - uppgift',
+                signal,
+              )
+            : await downloadProject(
+                updated,
+                p.title + (p.lesson?.code ? ' - ' + p.lesson.code : '') + ' - återkoppling',
+                signal,
+              )
+        if (!ok || signal.aborted) return
+      } finally {
+        if (!signal.aborted) setSaving(false)
+      }
     }
     apply(updated)
   }
@@ -94,6 +120,8 @@ export function Teacher({
   return (
     <div
       className="teacher"
+      inert={saving}
+      aria-busy={saving}
       onChange={() => {
         if (tab === 'task' || tab === 'review') touch(true)
       }}
@@ -219,10 +247,10 @@ export function Teacher({
           </div>
           <div className="actions">
             {!valid && <small>Fyll i namn, tid (1–240 min), mål och minst ett steg.</small>}
-            <button disabled={!valid} onClick={() => save(false)}>
+            <button disabled={!valid} onClick={() => save('task')}>
               Spara uppgift
             </button>
-            <button className="primary" disabled={!valid} onClick={() => save(true)}>
+            <button className="primary" disabled={!valid} onClick={() => save('copy')}>
               <Download />
               Spara och hämta elevkopia
             </button>
@@ -230,15 +258,17 @@ export function Teacher({
         </>
       ) : (
         <>
-          <h3>{original?.title}</h3>
+          <h3>{updated.lesson.task.title}</h3>
           <p>
             Elevkod {p.lesson?.code || 'saknas'}{' '}
-            {original?.exercise !== undefined &&
-              ' · ' + exerciseTitles[original.exercise] + (p.lesson?.practised ? ' klar' : ' ej klar')}
+            {updated.lesson.task.exercise !== undefined &&
+              ' · ' +
+                exerciseTitles[updated.lesson.task.exercise] +
+                (updated.lesson.practised ? ' klar' : ' ej klar')}
           </p>
-          {original?.steps.map((s, i) => (
+          {updated.lesson.task.steps.map((s, i) => (
             <p key={i}>
-              {p.lesson?.done.includes(i) ? '☑' : '☐'} {s}
+              {updated.lesson.done.includes(i) ? '☑' : '☐'} {s}
             </p>
           ))}
           <h4>Elevens reflektion</h4>
@@ -250,20 +280,7 @@ export function Teacher({
           <p>Kommentaren visas under Uppgift när eleven öppnar den returnerade projektfilen.</p>
           <div className="actions">
             {!valid && <small>Fyll i uppgiften först.</small>}
-            <button
-              disabled={!valid}
-              className="primary"
-              onClick={() => {
-                if (pending && !confirm('Fortsätta utan att hämta osparade kommentarer i Elevsvar?')) return
-                const song = prepare()
-                download(
-                  archive(song),
-                  p.title + (p.lesson?.code ? ' - ' + p.lesson.code : '') + ' - återkoppling',
-                  'najad',
-                )
-                apply(song)
-              }}
-            >
+            <button disabled={!valid} className="primary" onClick={() => save('feedback')}>
               <Download />
               Spara och hämta med återkoppling
             </button>
@@ -305,9 +322,7 @@ export function Reflection({ p, change }: { p: Song; change: (song: Song) => voi
         />
       </label>
       <button
-        onClick={() =>
-          download(archive(p), p.title + (lesson.code ? ' - ' + lesson.code : '') + ' - elevsvar', 'najad')
-        }
+        onClick={() => downloadProject(p, p.title + (lesson.code ? ' - ' + lesson.code : '') + ' - elevsvar')}
       >
         <Download />
         Hämta elevsvar

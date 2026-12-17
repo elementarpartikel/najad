@@ -153,7 +153,6 @@ try {
   await page.evaluate(() => {
     window.print = () => {
       document.body.dataset.printed = String(document.querySelectorAll('.printedScore svg').length)
-      document.body.appendChild(document.querySelector('.printedScore').cloneNode(true))
     }
   })
   await btn('Skriv ut noter')
@@ -169,7 +168,8 @@ try {
       ),
   )
   await page.pdf({ path: 'checks/score.pdf', format: 'A4' })
-  await page.evaluate(() => document.querySelector('.printedScore').remove())
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+  assert.equal(await page.locator('.printedScore').count(), 0)
   await page.emulateMedia({ media: 'screen' })
   await btn('Spara noter')
   await btn('Exportera')

@@ -11,7 +11,7 @@ export function transpose(p: Song) {
   if (index <= 0) return 0
   return ((index - 1 + (index > 12 ? 3 : 0) + 6) % 12) - 6
 }
-export const noteName = (n: number) => roots[n % 12] + (Math.floor(n / 12) - 1)
+export const noteName = (n: number) => roots[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1)
 export type Cycle = { start: number; end: number }
 export const effects = ['Reverb', 'Delay', 'EQ', 'Distortion', 'Kompressor', 'Chorus'] as const
 export type Effect = {
@@ -248,6 +248,8 @@ const recorded = samples.map(([file, type]): Sound => {
               : 'Trumljud',
     seconds: meta.duration,
     bars: meta.bars,
+    bpm: tempo || undefined,
+    fx: type === 'FX' || undefined,
     beats: tempo ? Math.round((meta.duration * tempo) / 60) : undefined,
   }
 })

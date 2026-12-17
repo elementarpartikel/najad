@@ -1,6 +1,67 @@
-# Najad Studio 0.11.1
+# Najad Studio 0.11.9
 
 En svenskspråkig musikstudio för Chrome. Inga elevkonton, externa typsnitt, analysverktyg eller molntjänster behövs. Inspelat och importerat ljud stannar på enheten när du arbetar i studion.
+
+## Nytt i 0.11.9
+
+- När datorn är upptagen utgår inspelningen av instrument från när du tryckte ned och släppte tangenterna. Det gäller även skärmens klaviatur och MIDI.
+- Det går att flytta och kopiera låtdelar med en volymkurva som når noll utan att avrundningsfel stoppar ändringen.
+- På monospår växlar Reverb mjukare när du slår av och på effekten eller tar bort den under uppspelning.
+- Nya automatiska prov kombinerar redigering, ångra, projektbyte och omladdning offline. [Fyndregistret](FYND.md) visar vilka fel som fanns tidigare och vad som upptäcktes under arbetet.
+
+## Nytt i 0.11.8
+
+- Vid första uppspelningen kan studion förbereda instrument och tempoanpassade loopar samtidigt som webbläsarens ljudsystem startar. All bearbetning görs lokalt.
+- När du öppnar en låt med många inspelningar läser studion in högst två inspelningar åt gången för vågformerna. Ångra visar rätt vågform efter redigering.
+- Varje flik kommer ihåg sitt projekt. När du själv väljer en sparad låt blir den startprojekt även om den redan är öppen i fliken. En omladdning ändrar inte datumet för senaste redigering.
+- Steginmatning och kvantisering fungerar även om du delat ett klipp mellan två steg. Noteditorn behåller rätt instrumentkategori. Reverb tonas ned när du stänger av det under uppspelning.
+- En kontroll av offlinefiler och en reparation får avslutas i turordning. Ett äldre stort projekt kan öppnas som ett mindre urval.
+
+## Nytt i 0.11.7
+
+- När du trycker på Spela kan studion läsa in flera olika ljud samtidigt, även om låten börjar med många kopior av samma loop.
+- Metronom, uppspelning och favoriter kräver mindre arbete av webbläsaren när du har många ljud eller klipp framme.
+- I långa låtar visas taktnumren kring den del du tittar på. Du kan fortfarande nå varje klipp med tangentbordet.
+
+## Nytt i 0.11.6
+
+- Inspelning i ett delat notklipp börjar i den del du hör på tidslinjen. Du kan ångra ändrad klipplängd och får besked om Beatmaker når 512 toner.
+- Ångra, Gör om och mellanslag fungerar även när en automationspunkt är markerad. Noteditorn kontrollerar låtens storlek med dina senaste ändringar innan du visar hela spåret.
+- Varje flik minns sin låt efter omladdning. En stor tidigare version kan öppnas som en mindre kopia där du väljer spår eller klipp.
+- Färre knäpp vid tempoändring, jämnare nivå vid avstängda effekter och mer likartad klang mellan förlyssning och WAV.
+- Vid täta uppdateringar skyddas offlinefiler som håller på att hämtas.
+
+## Nytt i 0.11.5
+
+- När du stänger ett projektbyte medan studion väntar på en annan flik stannar du kvar i låten. När du sparar till en kopplad fil kontrollerar Najad även om filens innehåll har ändrats.
+- Kortkommandon som används under en dragning i tidslinjen eller pianorullen får företräde. Taktkopiering, pauser och korta MIDI-toner vid taktstreck är rättade.
+- Gitarrstudion provspelar det valda klippet. Vågformen visar båda stereokanalerna och avstängd distorsion lämnar signalen opåverkad.
+- Öppna flikar följer ändringar av favoriter och avklarade övningar i samma profil. Om lagringen är full gäller fortsatta ändringar i listan bara medan panelen är öppen.
+- Uppdateringen rättar en risk för andra installationers offlinefiler i underkataloger vars namn börjar med `najad-`. Projekt och profilinställningar kan fortfarande delas mellan adresser på samma webbplats.
+
+## Nytt i 0.11.4
+
+- **Stora äldre projekt.** Ta bort spår stegvis även när låten fortfarande är för stor. För att behålla originalet, välj **Arkiv → Öppna en mindre kopia**. Spår med fler än 2 000 klipp kan hämtas i delar. Spara varje urval under eget namn.
+- **Sparning.** När en kopplad fil återfinns efter omstart kan du välja **Skriv över**, **Spara som** eller **Avbryt**. Om Chrome nekar skrivning behöver du kontrollera den hämtade kopian. Projektbyte, versionshistorik och fördröjda hämtningar har fått fler kontroller.
+- **Beatmaker och pianorulle.** Automatisk kvantisering är förvald för trummor och kan stängas av. När flera slag på samma trumma kvantiseras till samma steg behålls det starkaste. Använd **Ångra toner** för att få tillbaka ursprunget. Pianorullen kan visa hela MIDI-omfånget.
+- **Ljud och noter.** Förbättrad körstämma en oktav ned, loopskarvar, stämapparat, automationskurvor och notbindningar. Volym och klang kan ändras under förlyssning. Instrumentets klang kan skilja sig något från WAV-filen.
+- **Lärarverktyg.** Lektionsfiler och elevsvar som öppnas från lärarverktygen går direkt till studion. Välj **Lektionsuppgift** för att visa elevens instruktioner.
+
+För utveckling, se [projektplan](PROJEKTPLAN.md), [arkitektur](ARKITEKTUR.md), [kvalitetskrav](KVALITETSKRAV.md), [beslut](BESLUT.md), [granskningar](GRANSKNING.md) och [aktuell status](STATUS.md).
+
+## Nytt i 0.11.3
+
+- **Lärarverktyg.** Om du stänger rutan medan studion kontrollerar en elevkopia avbryts hämtningen. Det skyddar nästa låt mot ändringar från den förra.
+- **Sparning.** Versioner och filkopplingar kräver en sparad lokal låt. Om det står **Ej sparat** kan du fortfarande hämta en separat projektfil via **Exportera → Najad-projekt**.
+- **Pianorulle.** En grupp toner stannar vid klippkanten. Om flytt, kopiering eller kvantisering skulle lägga flera toner på samma plats får du ett meddelande och kan välja ett annat steg.
+- **WAV och inspelning.** Vid solo läser exporten bara in ljud från de spår som ska höras. Låtens längd behålls. Mikrofonen kontrollerar femminutersgränsen även när fliken inte ritas om.
+
+## Nytt i 0.11.2
+
+- **Elevsvar och projekt.** Studion läser tillbaka alla projektfiler före hämtning och direkt sparning. Stora låtar kan dela upprepade notmönster i filen. Använd 0.11.2 eller senare hos både lärare och elev för dessa filer. Gränsen för projektets inledande data är 16 000 000 byte inklusive filhuvudet. Egna ljud räknas separat.
+- **Inspelning.** När spåren är fulla får du veta det före inspelning. Om en ny mikrofontagning ändå inte går att lägga till kan du välja **Hämta tagning**. Vid öppning av äldre projekt med mer än 256 MiB egna ljud kan du välja spår till en mindre kopia eller hämta ljuden separat.
+- **Pianorulle och Beatmaker.** Ctrl + Enter lägger in klippet. Stäng rutan innan du sparar projektfilen med Ctrl + S. Flytt i sidled behåller tonhöjden. Swing kan flytta ett sent trumslag över taktstrecket utan att ljudsvansen läggs på första slaget. På ett fokuserat klipp markerar både Enter och mellanslag klippet.
+- **Kontroll inför lektionen.** Under **Lärarverktyg → Pilot** kontrollerar ljudprovet innehållet i hela offlinepaketet. Låt det arbeta klart. Vid skadat ljud, anslut till nätet och välj **Kontrollera offline → Försök igen**. Prova sedan igen utan nät.
 
 ## Nytt i 0.11.1
 
@@ -12,9 +73,9 @@ En svenskspråkig musikstudio för Chrome. Inga elevkonton, externa typsnitt, an
 ## Så arbetar du med filer och ljud
 
 - **Öppna och spara en fil.** I Chrome kan du välja **Arkiv → Öppna projekt** (Ctrl + O) eller öppna en `.najad`-fil med den installerade appen där systemet erbjuder det. Välj en lokal mapp för offlinearbete. Chrome eller skolan kan begränsa filkoppling och skrivåtkomst.
-- **Ctrl + S** sparar till den valda filen. Första gången får du välja plats om ingen fil är kopplad. Filnamnet visas under **Spara projektfil** i Arkiv. **Ctrl + Skift + S** sparar som en ny fil. Om storlek eller ändringstid har ändrats på disk stoppas vanlig sparning. Välj då en ny fil. Kopplingen sparas per lokalt projekt när Chrome tillåter det. Chrome kan fråga om skrivåtkomst på nytt. Välj **Arkiv → Koppla loss fil** om du vill ta bort kopplingen. Filen ligger kvar på disk.
+- **Ctrl + S** sparar till den valda filen. Första gången får du välja plats om ingen fil är kopplad. Filnamnet visas under **Spara projektfil** i Arkiv. **Ctrl + Skift + S** sparar som en ny fil. Sparningen stoppas om filens storlek, ändringstid eller kontrollerade innehåll ändrats. Najad kontrollerar innehållet med SHA-256 per MiB. För äldre filkopplingar utan kontrollsummor och befintliga mål över 256 MiB plus 16 MB jämförs bara storlek och ändringstid fram till nästa verifierade sparning. Välj då en ny fil. Kopplingen sparas per lokalt projekt när Chrome tillåter det. Kontrollera filnamnet när du första gången blir ombedd att bekräfta en återställd koppling. Chrome kan fråga om skrivåtkomst på nytt. Välj **Arkiv → Koppla loss fil** om du vill ta bort kopplingen. Filen ligger kvar på disk.
 - **Sparat lokalt** gäller alltid webbläsarens autosparning. Lärarens lektionsfil på disk ändras först när du själv sparar dit. Även **Mina projekt → Importera projekt** kan koppla den valda filen till låten. Använd **Exportera → Najad-projekt** för att hämta en fristående kopia. Om skolans policy blockerar filväljaren försöker studion hämta en kopia. Kontrollera att den hamnat i Hämtade filer.
-- **Flera flikar.** Om samma lokala projekt redan är öppet vid start får den nya fliken en egen låt med tillägget *flikkopia*. Kopian sparas lokalt först när du redigerar den. Originalet ligger kvar som startprojekt. Ändringar i kopian synkas inte tillbaka. I Mina projekt skyddas en låt som är öppen i en annan flik mot att öppnas för redigering, döpas om eller raderas därifrån. Skyddet använder Web Locks i samma webbläsarprofil.
+- **Flera flikar.** Om samma lokala projekt redan är öppet vid start får den nya fliken en egen låt med tillägget *flikkopia*. Kopian sparas lokalt först när du redigerar den eller väljer **Spara version**. En filkoppling i en tillfällig kopia gäller bara i den fliken. Originalet ligger kvar som startprojekt. Ändringar i kopian synkas inte tillbaka. I Mina projekt skyddas en låt som är öppen i en annan flik mot att öppnas för redigering, döpas om eller raderas därifrån. Skyddet använder Web Locks i samma webbläsarprofil.
 - **Mixer.** Kanal- och masterreglagen går i steg om 0,25 dB från −48 till 0 dB. Nedersta läget är helt tyst. Befintliga projektnivåer och automationskurvor behålls.
 - **Inspelning.** Öppna **Inställningar** eller tryck på **Taktart**. Prova att spela in ett kort ljud mot metronomen. Om inspelningen hamnar sent, höj **Extra inspelningskompensation**. Ett positivt värde flyttar nya tagningar tidigare, ett negativt senare. Värdet sparas i profilen, kan justeras ±250 ms och gäller mikrofon och gitarr via ljudingången. Pianorullen och MIDI använder enbart automatisk kompensation för ljudutgången. Börja med 0 när du byter utrustning.
 - **WAV.** Exporten kan låta efterklang och eko klinga ut. Avmarkera alternativet i exportfönstret för exakt längd, exempelvis när du gör en egen loop.
@@ -34,7 +95,7 @@ Den lokala adressen fungerar bara på datorn som kör servern. Använd samma adr
 
 ## Installera på Chromebook
 
-1. Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome och fortsätt med steg 3. För egen drift kan du packa upp **Najad-Studio-0.11.1-webb.zip** på en statisk HTTPS-webbserver. Samma innehåll finns i katalogen `dist`. Filerna kan ligga i exempelvis en egen katalog `/najad/`. Använd en stabil adress som slutar med snedstreck. Behåll mappstrukturen.
+1. Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome med nätverket på. Vid egen drift kan du i stället lägga innehållet i `dist` på en statisk HTTPS-webbserver som enheten når. Använd en stabil adress som slutar med snedstreck och behåll mappstrukturen.
 2. Kontrollera att servern levererar `sw.js` som JavaScript och `manifest.webmanifest` som `application/manifest+json`. Låt webbläsaren kontrollera om `sw.js` och `index.html` har ändrats. En inloggningssida eller omdirigering som ersätter en ljudfil eller ett skript kan förstöra offlinefunktionen. Zip-filen och dubbelklick på index.html kan inte installera en PWA.
 3. Öppna adressen i Chrome i elevens vanliga profil med nätverk. Välj **Arkiv → Installera appen** eller installationsknappen i Chrome. Skolans IT-administratör kan även lägga till webbappen via dess URL i Google Admin.
 4. Starta appen en gång med uppkoppling i varje elevprofil och vänta på **Redo offline**. Programmet och biblioteket är tillsammans cirka 45 MB. En genväg i startmenyn innebär inte i sig att alla ljud hunnit laddas ned.
@@ -44,11 +105,11 @@ Sedan 0.10.3 kontrolleras varje fils innehåll vid installationen. Vid fel välj
 
 ### Uppdatera från tidigare versioner
 
-Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.11.1** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
+Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.11.9** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
 
 ## Klassrumspilot
 
-Packa upp **Najad-Studio-0.10-klassrum.zip** separat. Öppna **Pilotguide.html** i Chrome eller skriv ut på A4. Guiden innehåller förberedelser, tre tidssatta förslag, ett elevblad och ett protokoll för gruppen. Samma guide finns i appen under **Arkiv → Lärarverktyg → Pilot**. Här går det också att prova offlinepaket, lokal skrivning och läsning samt ljud. Bekräfta själv att ljudet hörs. Kör detta med wifi avstängt efter omstart i varje elevprofil.
+Packa upp **Najad-Studio-0.11.9-klassrum.zip** separat. Öppna **Pilotguide.html** i Chrome eller skriv ut på A4. Guiden innehåller förberedelser, tre tidssatta förslag, ett elevblad och ett protokoll för gruppen. Samma guide finns i appen under **Arkiv → Lärarverktyg → Pilot**. Här går det också att prova offlinepaket, lokal skrivning och läsning samt ljud. Bekräfta själv att ljudet hörs. Kör detta med wifi avstängt efter omstart i varje elevprofil.
 
 ### Sex lektionsfiler
 
@@ -346,17 +407,22 @@ node tools/bench.mjs --large
 node tools/bench.mjs --large --production
 ```
 
-GitHub Actions bygger appen och kör testsviten, omstartsprovet, `stage.mjs` och `stretch.mjs` vid ändringar på main och vid pull requests. `npm test` kör enhetstester för historik, spår, reglage och syntes, `tools/workflow.mjs` för filåtkomst, parallella flikar och WAV-längd, grundprovet, `tools/regression.mjs` för redigering, elevsvar och MIDI samt `tools/offline-test.mjs` för installationsfel och uppdateringar under `/najad/`. Testerna använder lokalt installerad Chrome med tillfällig profil. Det första testet kör med simulerad mikrofon och nätverket avstängt efter installation. `cold-start.mjs` kontrollerar PWA-manifestet och stänger både webbläsare och server innan det återöppnar projektet utan nätverk. Det tredje provar instrumentpanelen, effekterna, ljudpaketen, taktarten, loopområdet och WAV-filerna offline. Det fjärde testar bland annat inspelning av ackord i realtid, pianorullens verktyg, Beatmaker, mixern, projektexport och återöppning. Det femte mäter automatisering och samplerns tonhöjd i WAV samt testar vågformsredigering och flera lokala låtar offline.
+GitHub Actions är konfigurerat för två parallella jobb vid push till main och pull requests. Båda bygger med Node 24. Lokalt används Chrome med tillfälliga testprofiler. Kör mot det färdiga bygget.
+
+- `npm test` kör Node-proven `unit.test.mjs`, `projects.test.mjs`, `audio114.test.mjs`, `maintenance118.test.mjs` och `model119.test.mjs`. Chrome-proven under `tools/` är `test.mjs`, `regression.mjs`, `offline-test.mjs`, `workflow.mjs`, `stability.mjs`, `editor114.mjs`, `review115.mjs`, `audio115.mjs`, `updates116.mjs` med och utan `--rollback`, `studio116.mjs`, `files116.mjs`, `roll116.mjs`, `sound116.mjs`, `audio117.mjs`, `ui117.mjs`, `library117.mjs`, `projects118.mjs`, `audio118.mjs`, `notes118.mjs`, `memory118.mjs`, `sequence119.mjs`, `record119.mjs` och `reverb119.mjs`. Det första jobbet kör även `cold-start.mjs`, `stage.mjs` och `stretch.mjs`.
+- `npm run test:studio` kör det andra jobbets klassrums-, studio- och belastningsprov. Se [kvalitetskraven](KVALITETSKRAV.md) för alla delprov. Uppgradering från tidigare version provas lokalt med det äldre bygget.
 
 Testet i `stage.mjs` provar MIDI-filer, notredigering och utskriftsvy, stämning med en testton, inspelning, förstärkare och elevläge. Testet i `stretch.mjs` mäter både tonhöjd och längd i WAV-filer och kontrollerar bortklippning och tystnad. Biblioteken midi-file, abcjs och Signalsmith Stretch distribueras lokalt. Licenser finns i `dist/licenses.txt`.
 
 Testet i `harbour.mjs` stänger av nätverket och testservern, öppnar studion igen och provar direktstart med loopar, de tio ursprungliga övningarna, de nya ljudpaketen, separat körspår och versionshistoriken. Det jämför återställda projekt inklusive ljud byte för byte. En simulerad testton används för körstämman.
 
-Testet i `pilot.mjs` använder två rapporterade processorer och ett fönster på 1024 × 650. Efter avstängning av nät och server provar det hjälpinställningar, pilotkontroll, guide, sex lektionsfiler, de 14 nya övningarna, elevsvar och återkoppling. Provfilerna hamnar i `checks/pilot`. Kör `node tools/pilot.mjs --publish` för att avsiktligt återskapa filerna i `pilot`. För uppdateringstestet, packa upp den gamla webbversionen i `checks/version-0110` och kör `node tools/upgrade.mjs 0.11.0`.
+Testet i `pilot.mjs` använder två rapporterade processorer och ett fönster på 1024 × 650. Efter avstängning av nät och server provar det hjälpinställningar, pilotkontroll, guide, sex lektionsfiler, de 14 nya övningarna, elevsvar och återkoppling. Provfilerna hamnar i `checks/pilot`. Kör `node tools/pilot.mjs --publish` för att avsiktligt återskapa filerna i `pilot`. För uppdateringstestet, packa upp den gamla webbversionen i `checks/version-0117` och kör `node tools/upgrade.mjs 0.11.7`.
 
 Skoltestet kontrollerar simulerad MIDI, låtdelar, text, mastering, elevsvar och återkoppling. Det skapar även uppgiften i `checks/Sista-bussen.najad`. Med `--production` provar belastningstestet dessutom aktiverad mastering, låtdelar och följande text med två rapporterade logiska processorer.
 
-Klassrumstestet kontrollerar sångbearbetning med en testton, mikrofon, ackord, alla sex mallar, flermarkering, gruppmix, sparande och återöppning offline. Belastningstestet mäter tiden från uppspelningskommandot till att pausknappen visas för 64 respektive 144 klipp. Det använder Chrome med fyrfaldig CPU-strypning och upprepade mönster i en importerad låt. Kör ett test i taget för att minska variationer. För en jämförelse med 0.5, packa upp den i `checks/version-05` och använd `--old`. Mätningen säger inget om ljudfördröjning eller hur många olika inspelningar som ryms i en viss Chromebook.
+Klassrumstestet kontrollerar sångbearbetning med en testton, mikrofon, ackord, alla sex mallar, flermarkering, gruppmix, sparande och återöppning offline. Belastningstestet använder upprepade mönster i en importerad låt med 64 eller 144 klipp i Chrome med fyrdubblad CPU-bromsning. Kör ett test i taget. Använd `node tools/bench.mjs --large --production --runs=3` för att mäta första uppspelningen och omspelning från början i tre separata profiler. Lägg till `--baseline` för att jämföra med 0.11.7 i `checks/version-0117`. För en äldre jämförelse med 0.5 i `checks/version-05` finns `--old`.
+
+`clickToStartMs` mäter från klick till att ljudmotorn ber den första ljudkällan starta. `clickToSignalMs` mäter till den första avläsningen med signal i studions stereomätare. `clickToPauseMs` mäter till att knappen byter namn. `playMs` inkluderar även testverktygets väntan. Ingen av tiderna mäter ljudfördröjningen fram till hörlurarna. Prova biblioteket separat med `node tools/library117.mjs --measure` och lägg till `--old` för samma prov på 0.11.6. För att jämföra vågformer och klippredigering med 0.11.7 kör du `node tools/memory118.mjs` med och utan `--old`.
 
 ### Ljudkällor och underhåll
 

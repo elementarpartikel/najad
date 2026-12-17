@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { plans, planSong } from './plans'
 import { grades, gradeOf } from './grades'
-import { archive, detachedProject, openArchive, download, testStorage } from './storage'
+import { downloadProject, detachedProject, openArchive, download, testStorage } from './storage'
 import { offline, StorageStatus } from './offline'
 import { tasks } from './composition'
 import type { Assignment } from './music'
@@ -9,7 +9,7 @@ import { fresh, find, end, type Song } from './music'
 import { quiet, preview, unlock, play, halt } from './audio'
 import { Download, Headphones, BookOpen } from 'lucide-react'
 
-type Open = { open: (song: Song) => void }
+type Open = { open: (song: Song, otherEdits?: boolean) => void }
 export function Library({ open }: Open) {
   const [grade, set] = useState(0)
   return (
@@ -54,10 +54,7 @@ export function Library({ open }: Open) {
               </p>
               <div className="planButtons">
                 <button onClick={() => open(planSong(plan))}>Öppna som nytt projekt</button>
-                <button
-                  className="primary"
-                  onClick={() => download(archive(planSong(plan)), plan.title, 'najad')}
-                >
+                <button className="primary" onClick={() => downloadProject(planSong(plan), plan.title)}>
                   <Download />
                   Hämta lektionsfil
                 </button>
@@ -90,7 +87,10 @@ export function Inbox({ active, open, warn }: { active: boolean; warn: (v: boole
     [playing, started] = useState(false)
   const ticket = useRef(0),
     timer = useRef<number>(0)
+  const pendingExport = useRef<AbortController | null>(null)
   function stop() {
+    pendingExport.current?.abort()
+    pendingExport.current = null
     ticket.current++
     clearTimeout(timer.current)
     halt()
@@ -196,13 +196,22 @@ export function Inbox({ active, open, warn }: { active: boolean; warn: (v: boole
       if (request !== ticket.current) return
       const song = { ...p, lesson: { ...p.lesson!, feedback: row.feedback } }
       if (save) {
-        download(
-          archive(song),
-          row.title + ' - ' + (row.code || 'svar') + '-' + (i + 1) + ' - återkoppling',
-          'najad',
+        const exportJob = (pendingExport.current = new AbortController())
+        if (
+          !(await downloadProject(
+            song,
+            row.title + ' - ' + (row.code || 'svar') + '-' + (i + 1) + ' - återkoppling',
+            exportJob.signal,
+          ))
         )
+          return
+        if (request !== ticket.current) return
         update(row, row.feedback, false)
-      } else open(song)
+      } else
+        open(
+          song,
+          rows.some((r) => r !== row && r.edited),
+        )
     } catch {
       if (request === ticket.current) tell('Kunde inte läsa svaret igen. Kontrollera att filen finns kvar.')
     } finally {
@@ -363,7 +372,7 @@ export function Pilot() {
       [
         cache
           ? 'Offlinepaket klart'
-          : 'Offlinepaket saknas eller är ofullständigt. Anslut till nätet, ladda om och vänta på Redo offline.',
+          : 'Offlinepaketet kunde inte verifieras. Anslut till nätet och välj Kontrollera offline → Försök igen.',
         storage ? 'Provlagring klar' : 'Lagring misslyckades. Kontrollera profil och ledigt utrymme.',
         sound ? 'Ljud startat' : 'Kunde inte starta ljudet. Kontrollera ljudinställningarna.',
       ].join(' · '),

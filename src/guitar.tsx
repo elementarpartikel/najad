@@ -1,9 +1,10 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { Headphones, Mic, Play, Square, Guitar as GuitarIcon } from 'lucide-react'
-import { ampChain, models, pedals, clean, pitch, type Amp } from './amp'
+import { ampChain, models, pedals, clean, pitch, tunerWindow, type Amp } from './amp'
 import { noteName, clip, track, type Track, type Song } from './music'
 import { presets } from './bank'
 import * as audio from './audio'
+import { region } from './wave'
 
 const riff = { ...presets.find((s) => s.name === 'Elgitarr ren')!, name: 'Gitarriff', preset: false }
 const strings = [40, 45, 50, 55, 59, 64]
@@ -11,11 +12,13 @@ const frequency = (n: number) => 440 * 2 ** ((n - 69) / 12)
 export function Guitar({
   p,
   current,
+  selected: selectedId,
   apply,
   record,
 }: {
   p: Song
   current?: Track
+  selected?: string
   apply: (t: Track, create: boolean) => void
   record: (amp?: Amp) => void
 }) {
@@ -33,7 +36,10 @@ export function Guitar({
     mounted = useRef(true)
   const selected = p.tracks.find((t) => t.id === id)
   const settings = dry ? undefined : amp
-  const sample = selected?.clips[0]?.sound ?? riff
+  const example = selected?.clips.find((c) => c.id === selectedId) ?? selected?.clips[0]
+  const sample = example?.sound ?? riff
+  const asset = p.assets[sample.file ?? sample.sampler?.file ?? '']
+  const referenceTone = useRef<OscillatorNode | undefined>(undefined)
   const nearest = hz ? Math.round(69 + 12 * Math.log2(hz / 440)) : 0
   const cents = hz ? Math.round(1200 * Math.log2(hz / frequency(nearest))) : 0
   function off() {
@@ -79,7 +85,7 @@ export function Guitar({
     const ac = audio.unlock(),
       input = ac.createMediaStreamSource(live),
       analyser = ac.createAnalyser()
-    analyser.fftSize = 8192
+    analyser.fftSize = tunerWindow(ac.sampleRate)
     const buf = new Float32Array(analyser.fftSize)
     input.connect(analyser)
     const timer = setInterval(() => {
@@ -134,39 +140,59 @@ export function Guitar({
     const loop = audio.unlock().createBufferSource()
     let alive = true,
       started = false
-    if (test)
-      audio
-        .source(sample, p)
-        .then((buffer) => {
-          if (!alive) return
-          loop.buffer = buffer
-          loop.loop = true
-          if (sample.beats) loop.playbackRate.value = (buffer.duration * p.bpm) / 60 / sample.beats
-          loop.connect(input)
-          loop.start()
-          started = true
-        })
-        .catch(() => {
-          if (!alive) return
-          preview(false)
-          info('Kunde inte provspela klippet.')
-        })
+    // A cut pattern can cross the original loop boundary. Render just the
+    // excerpt in that case. Recordings use native loop points to avoid a copy.
+    const cut = example && sample.beats && example.len < sample.beats
+    const buffer = cut ? region(example, p) : audio.source(sample, p)
+    buffer
+      .then((buffer) => {
+        if (!alive) return
+        loop.buffer = buffer
+        loop.loop = true
+        let start = 0
+        if (sample.beats && !cut) {
+          loop.playbackRate.value = (buffer.duration * p.bpm) / 60 / sample.beats
+          start = (((example?.offset ?? 0) % sample.beats) * buffer.duration) / sample.beats
+        } else if (example && !sample.beats) {
+          start = (example.offset * 60) / p.bpm
+          if (start >= buffer.duration) throw Error('Klippet börjar efter inspelningen.')
+          loop.loopStart = start
+          loop.loopEnd = Math.min(buffer.duration, start + (example.len * 60) / p.bpm)
+        }
+        loop.connect(input)
+        loop.start(0, start)
+        started = true
+      })
+      .catch(() => {
+        if (!alive) return
+        preview(false)
+        info('Kunde inte provspela klippet.')
+      })
     return () => {
       alive = false
       if (started) loop.stop()
       loop.disconnect()
     }
-  }, [test, sample, p])
+  }, [test, example, sample, asset, p.bpm, p.tonality])
+  function stopReference() {
+    referenceTone.current?.stop()
+    referenceTone.current = undefined
+  }
+  useEffect(() => stopReference, [p.master])
   function reference(n: number) {
+    stopReference()
+    if (!p.master) return
     const ac = audio.unlock(),
       osc = ac.createOscillator(),
       gain = ac.createGain()
+    referenceTone.current = osc
+    const now = ac.currentTime
     osc.frequency.value = frequency(n)
-    gain.gain.setValueAtTime(0.085, ac.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 1.25)
+    gain.gain.setValueAtTime(0.085 * p.master, now)
+    gain.gain.exponentialRampToValueAtTime(0.0001 * p.master, now + 1.25)
     osc.connect(gain).connect(ac.destination)
     osc.start()
-    osc.stop(ac.currentTime + 1.25)
+    osc.stop(now + 1.25)
   }
   return (
     <div className="stage guitarLab">

@@ -63,12 +63,12 @@ export function masterBus(ac: BaseAudioContext, input: GainNode) {
     .connect(output)
   input.connect(dry).connect(output)
   let initial = true
-  function update(settings?: Mastering) {
+  function update(settings?: Mastering, now = ac.currentTime) {
     const spec = profiles[settings?.profile ?? 0],
       amount = settings?.amount ?? 0
     function set(param: AudioParam, value: number) {
       if (initial) param.value = value
-      else param.setTargetAtTime(value, ac.currentTime, 0.008)
+      else param.cancelScheduledValues(now).setTargetAtTime(value, now, 0.008)
     }
     set(low.gain, spec.low * amount)
     set(mid.gain, spec.mid * amount)

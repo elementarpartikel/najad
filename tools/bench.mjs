@@ -3,21 +3,93 @@ import { preview } from 'vite'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const old = process.argv.includes('--old')
+const baseline = process.argv.includes('--baseline')
 const production = process.argv.includes('--production') && !old
+const port = Number(process.env.NAJAD_BENCH_PORT ?? 4196)
+const runs = Number(process.argv.find((arg) => arg.startsWith('--runs='))?.slice(7) ?? 1)
+assert(Number.isSafeInteger(runs) && runs > 0, 'Ange antal försök med --runs=3')
+const size = process.argv.includes('--large') ? 12 : 8
 const server = await preview({
-  build: { outDir: old ? 'checks/version-05' : 'dist' },
-  preview: { host: '127.0.0.1', port: 4196, strictPort: true },
+  build: { outDir: old ? 'checks/version-05' : baseline ? 'checks/version-0118' : 'dist' },
+  preview: { host: '127.0.0.1', port, strictPort: true },
 })
 const browser = await chromium.launch({ channel: 'chrome' })
-try {
+
+// Textstudio reads the existing Web Audio master meters during this continuous
+// test song. Time to the first non-silent reading includes waiting for a UI
+// frame. It can miss isolated short attacks and is not speaker latency.
+function observeAudio() {
+  let sample, context
+  window.observePlay = (button) => {
+    const start = performance.now()
+    const elapsed = () => Math.round(performance.now() - start)
+    const times = (window.playTimes = {
+      contextMs: null,
+      resumeMs: null,
+      clickToRunningMs: context?.state === 'running' ? 0 : null,
+    })
+    sample = { times, elapsed }
+    const change = new MutationObserver(() => {
+      if (button.getAttribute('aria-label') !== 'Pausa') return
+      times.clickToPauseMs = elapsed()
+      change.disconnect()
+    })
+    change.observe(button, { attributes: true, attributeFilter: ['aria-label'] })
+  }
+  window.AudioContext = class extends AudioContext {
+    constructor(...args) {
+      const start = performance.now()
+      super(...args)
+      context = this
+      if (!sample) return
+      sample.times.contextMs = Math.round(performance.now() - start)
+      if (this.state === 'running') sample.times.clickToRunningMs = sample.elapsed()
+    }
+    resume() {
+      const start = performance.now()
+      const current = sample
+      const promise = super.resume()
+      // unlock() and play() can both request resume before the context runs.
+      if (current && !current.resuming) {
+        current.resuming = true
+        promise.then(
+          () => {
+            current.times.resumeMs = Math.round(performance.now() - start)
+            current.times.clickToRunningMs ??= current.elapsed()
+          },
+          () => {},
+        )
+      }
+      return promise
+    }
+  }
+  const start = AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start = function (...args) {
+    if (sample && this.context === context) sample.times.clickToStartMs ??= sample.elapsed()
+    return start.apply(this, args)
+  }
+  const read = AnalyserNode.prototype.getFloatTimeDomainData
+  AnalyserNode.prototype.getFloatTimeDomainData = function (data) {
+    read.call(this, data)
+    if (sample && this.context === context && data.some((value) => Math.abs(value) > 0.0001)) {
+      sample.times.clickToSignalMs = sample.elapsed()
+      sample = undefined
+    }
+  }
+}
+
+async function run() {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 690 } })
   const page = await ctx.newPage()
   const cdp = await ctx.newCDPSession(page)
-  if (production) await cdp.send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: 2 })
+  if (production) {
+    await cdp.send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: 2 })
+    await page.addInitScript(observeAudio)
+  }
   page.setDefaultTimeout(90000)
   const by = (name) => page.getByRole('button', { name, exact: true })
   const btn = (name) => by(name).click()
-  await page.goto('http://127.0.0.1:4196/')
+  await page.goto('http://127.0.0.1:' + port + '/')
   await page.getByText('Redo offline').waitFor({ timeout: 60000 })
   await ctx.setOffline(true)
   if (!old) {
@@ -33,7 +105,6 @@ try {
   const b = fs.readFileSync(await f.path())
   const header = JSON.parse(b.subarray(8, 8 + b.readUInt32LE(4)))
   const tracks = header.song.tracks
-  const size = process.argv.includes('--large') ? 12 : 8
   header.song.tracks = Array.from({ length: size }, (_, i) => {
     const t = tracks[i % tracks.length]
     return {
@@ -87,33 +158,64 @@ try {
     await btn('Textstudio')
     await page.getByLabel('Följ låten').check()
     await page.locator('.app.lean').waitFor()
-    await by('Spela').focus()
   }
   await page.getByText('Sparat lokalt', { exact: true }).waitFor()
-  await page.waitForTimeout(700)
-  const start = Date.now()
-  await btn('Spela')
-  await by('Pausa').waitFor()
-  const play = Date.now() - start
-  await page.waitForTimeout(1500)
-  assert.notEqual(await page.locator('.timer').textContent(), '00:00:00')
+  async function play() {
+    if (production) await by('Spela').focus()
+    await page.waitForTimeout(700)
+    if (production)
+      await by('Spela').evaluate((button) => {
+        button.addEventListener('click', () => window.observePlay(button), { capture: true, once: true })
+      })
+    const start = Date.now()
+    await btn('Spela')
+    await by('Pausa').waitFor()
+    const playMs = Date.now() - start
+    await page.waitForTimeout(1500)
+    assert.notEqual(await page.locator('.timer').textContent(), '00:00:00')
+    if (!production) return { playMs }
+    const times = await page.evaluate(() => window.playTimes)
+    for (const key of ['clickToPauseMs', 'clickToRunningMs', 'clickToStartMs', 'clickToSignalMs'])
+      assert(Number.isFinite(times[key]), 'Saknar ' + key)
+    assert.equal(await page.getByLabel('Låttext', { exact: true }).inputValue(), 'Test med sångtext')
+    assert((await page.locator('.levels i').first().getAttribute('style')).includes('scaleX('))
+    return { playMs, ...times }
+  }
+  const first = await play()
   const result = {
-    version: old ? '0.5' : JSON.parse(fs.readFileSync('package.json')).version,
+    version: old ? '0.5' : baseline ? '0.11.8' : JSON.parse(fs.readFileSync('package.json')).version,
     production,
     clips: await page.locator('.clip').count(),
     svgNotes: await page.locator('.clip svg rect').count(),
     nodes: await page.locator('*').count(),
-    playMs: play,
+    ...first,
   }
   if (production) {
-    assert.equal(await page.getByLabel('Låttext', { exact: true }).inputValue(), 'Test med sångtext')
-    assert((await page.locator('.levels i').first().getAttribute('style')).includes('scaleX('))
+    await btn('Stoppa')
+    assert.equal(await page.locator('.timer').textContent(), '00:00:00')
+    result.repeat = await play()
   }
-  console.log(result)
+  await ctx.close()
+  return result
+}
+
+try {
+  const results = []
+  for (let i = 0; i < runs; i++) {
+    const result = await run()
+    console.log(result)
+    results.push(result)
+  }
+  const [result] = results
   fs.mkdirSync('checks', { recursive: true })
   fs.writeFileSync(
-    'checks/bench-' + result.version + '-' + size + (production ? '-production' : '') + '.json',
-    JSON.stringify(result),
+    (baseline ? 'checks/baseline-' : 'checks/bench-') +
+      result.version +
+      '-' +
+      size +
+      (production ? '-production' : '') +
+      '.json',
+    JSON.stringify(runs === 1 ? result : results),
   )
 } finally {
   await browser.close()

@@ -1,15 +1,14 @@
 import { masterBus, peakGain } from './master'
 import { tailFrames, tailSeconds } from './levels'
-import { drumGain, type PatternJob } from './pattern'
-import { renderQueued } from './patternQueue'
+import { drumGain, toneCoefficient, type PatternJob } from './pattern'
+import { renderQueued, stretchQueued } from './patternQueue'
 import { generatePeaks } from '@waveform-playlist/core'
-import { type Song, type Sound, groupFor, muted, drumKit, end, bound } from './music'
+import { type Song, type Sound, type Track, groupFor, muted, drumKit, end, bound } from './music'
 import { ampChain } from './amp'
 import { voiceByName } from './bank'
 import { automate, type Segment } from './curves'
 import { rack } from './effects'
 import { barLength, transpose, struckAt, type Cycle } from './music'
-import { matchTempo } from './stretch'
 
 let context: AudioContext
 export function unlock() {
@@ -92,23 +91,19 @@ function sample(name: string) {
       : /^@[a-f0-9]{12}$/.test(name)
         ? './sounds/' + name.slice(1) + '.ogg'
         : './pack/' + encodeURIComponent(name) + '.flac'
-    const r = await fetch(url)
-    if (!r.ok) throw Error('Ljudfil saknas')
-    return decoder.decodeAudioData(await r.arrayBuffer())
+    try {
+      const r = await fetch(url)
+      if (!r.ok) throw Error('Ljudfil saknas')
+      return await decoder.decodeAudioData(await r.arrayBuffer())
+    } catch (error) {
+      // A decode failure can also mean low memory. Let the worker check the bytes first.
+      navigator.serviceWorker?.controller?.postMessage({ verifySound: new URL(url, document.baseURI).href })
+      throw error
+    }
   })
 }
 const patternKeys = new WeakMap<Sound, string>()
-export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBuffer> {
-  if (s.file) {
-    if (p.assets[s.file]) return decode(p.assets[s.file])
-    if (s.beats && s.bpm && s.bpm !== p.bpm && s.kind !== 0)
-      return cached(s.file + ':' + p.bpm, async () =>
-        matchTempo(await sample(s.file!), (60 * s.beats!) / p.bpm),
-      )
-    return sample(s.file)
-  }
-  if (s.sampler && !p.assets[s.sampler.file]) return Promise.reject(Error('Sampling saknas'))
-  const shift = s.kind === 0 ? 0 : transpose(p)
+function patternKey(s: Sound) {
   let signature = patternKeys.get(s)
   if (!signature) {
     signature = JSON.stringify([
@@ -125,6 +120,25 @@ export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBu
     ])
     patternKeys.set(s, signature)
   }
+  return signature
+}
+function stretchSeconds(s: Sound, p: Song) {
+  return s.beats && s.bpm && s.bpm !== p.bpm && s.kind !== 0 && !s.fx ? (60 * s.beats) / p.bpm : 0
+}
+export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBuffer> {
+  if (s.file) {
+    if (p.assets[s.file]) return decode(p.assets[s.file])
+    const seconds = stretchSeconds(s, p)
+    if (seconds)
+      return cached(
+        s.file + ':' + seconds,
+        async () => stretchQueued(await sample(s.file!), seconds, signal),
+        signal,
+      )
+    return sample(s.file)
+  }
+  if (s.sampler && !p.assets[s.sampler.file]) return Promise.reject(Error('Sampling saknas'))
+  const shift = s.kind === 0 ? 0 : transpose(p)
   const key =
     'sequence:' +
     p.bpm +
@@ -132,7 +146,7 @@ export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBu
     shift +
     ':' +
     (s.sampler ? assetKey(p.assets[s.sampler.file]) : '') +
-    signature
+    patternKey(s)
   return cached(
     key,
     async () => {
@@ -162,7 +176,7 @@ async function drumBuffer(s: Sound, n: number) {
     const start = Math.round(offset * 44100)
     const buf = decoder.createBuffer(1, Math.min(src.length - start, 55125), 44100)
     const data = buf.getChannelData(0)
-    const a = (s.tone ?? 1) === 1 ? 1 : 1 - Math.exp((-2 * Math.PI * 200 * 100 ** s.tone!) / 44100)
+    const a = toneCoefficient(s.tone)
     let y = 0
     for (let i = 0; i < data.length; i++) {
       y += (src[start + i] - y) * a
@@ -202,18 +216,27 @@ export function waveform(buf: AudioBuffer, n: number) {
   const entries = shapes.get(buf) ?? new Map<number, number[]>()
   const existing = entries.get(n)
   if (existing) return existing
-  const peaks = generatePeaks(buf.getChannelData(0), Math.max(1, Math.ceil(buf.length / n)), 16)
-  const bins = []
-  for (let i = 0; i < peaks.length; i += 2)
-    bins.push(Math.max(Math.abs(peaks[i]), Math.abs(peaks[i + 1])) / 32768)
+  const width = Math.max(1, Math.ceil(buf.length / n))
+  const bins: number[] = []
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const peaks = generatePeaks(buf.getChannelData(ch), width, 16)
+    for (let i = 0; i < peaks.length; i += 2)
+      bins[i / 2] = Math.max(bins[i / 2] ?? 0, Math.abs(peaks[i]) / 32768, Math.abs(peaks[i + 1]) / 32768)
+  }
   if (entries.size >= 3) entries.delete(entries.keys().next().value!)
   entries.set(n, bins)
   shapes.set(buf, entries)
   return bins
 }
+function timbreFilter(ac: BaseAudioContext, tone = 1) {
+  const a = toneCoefficient(tone, ac.sampleRate)
+  return a === 1 ? ac.createGain() : ac.createIIRFilter([a], [1, a - 1])
+}
 // Independent note sources allow chords and simultaneous touchscreen input.
+let keySession = 0
 export function press(sound: Sound, p: Song, n: number, fail: () => void, velocity = 1) {
-  const ac = unlock(),
+  const token = keySession,
+    ac = unlock(),
     node = ac.createBufferSource(),
     gain = ac.createGain()
   let released = false,
@@ -239,16 +262,14 @@ export function press(sound: Sound, p: Song, n: number, fail: () => void, veloci
         : source(key, p)
   void buffer
     .then((buf) => {
+      if (token !== keySession) return
       node.buffer = buf
       let level = 0.5 * p.master * velocity
       if (drums) {
         node.connect(gain)
         level *= drumGain(sound, n) * (sound.level ?? 1)
       } else if (zone || sound.sampler) {
-        const filter = ac.createBiquadFilter()
-        filter.type = 'lowpass'
-        filter.frequency.value = 200 * 100 ** (sound.tone ?? 1)
-        node.connect(filter).connect(gain)
+        node.connect(timbreFilter(ac, sound.tone)).connect(gain)
         level *=
           (sound.level ?? 1) * (zone?.gain ?? 1) * (sound.sampler ? 0.8 : sound.kind === 1 ? 1.12 : 0.72)
         if (sound.sampler) {
@@ -262,21 +283,83 @@ export function press(sound: Sound, p: Song, n: number, fail: () => void, veloci
       started = true
       if (released) stop()
     })
-    .catch(fail)
+    .catch(() => {
+      if (token === keySession) fail()
+    })
   return () => {
     released = true
     stop()
   }
 }
+function trackPan(ac: BaseAudioContext, input: GainNode, liveMono: boolean) {
+  const pan = ac.createStereoPanner()
+  input.connect(pan)
+  const params = [pan.pan]
+  if (!liveMono) return { output: pan, params }
+  const output = ac.createGain()
+  pan.connect(output)
+  let previous: boolean | undefined
+  let blend: { mono: GainNode; stereo: GainNode; active: boolean } | undefined
+  function update(hasRoom: boolean, active: boolean, now: number) {
+    if (!blend && hasRoom) {
+      // Only a mono track with Reverb needs both pan laws. Downmix before
+      // panning, so the dry level follows the same curve even at the edges.
+      const monoPan = ac.createStereoPanner()
+      monoPan.channelCount = 1
+      // Retain both curves even if Reverb is removed from the rack entirely.
+      pan.channelCountMode = 'explicit'
+      params.push(monoPan.pan)
+      const mono = ac.createGain(),
+        stereo = ac.createGain()
+      const initial = previous ?? active
+      mono.gain.value = initial ? 0 : 1
+      stereo.gain.value = initial ? 1 : 0
+      pan.disconnect(output)
+      pan.connect(stereo).connect(output)
+      input.connect(monoPan).connect(mono).connect(output)
+      blend = { mono, stereo, active: initial }
+    }
+    previous = active
+    if (blend && blend.active !== active) {
+      blend.active = active
+      blend.mono.gain.setTargetAtTime(active ? 0 : 1, now, 0.008)
+      blend.stereo.gain.setTargetAtTime(active ? 1 : 0, now, 0.008)
+    }
+  }
+  return { output, params, update }
+}
 type Channel = {
+  previous?: Track
   envelope: GainNode
   analysers?: AnalyserNode[]
   input: GainNode
   fx: ReturnType<typeof rack>
   gain: GainNode
-  pan: StereoPannerNode
+  pan: ReturnType<typeof trackPan>
 }
-function mixer(ac: BaseAudioContext, p: Song) {
+// With three or more inputs Web Audio can change the order of addition
+// between renders. A compressor can amplify even the rounding difference.
+// Fix the order for exports only, keeping live playback's graph small.
+function connectMix(ac: BaseAudioContext, channels: Map<string, Channel>, master: GainNode) {
+  let buses: AudioNode[] = Array.from(channels.values(), (ch) => ch.pan.output)
+  if (ac instanceof OfflineAudioContext) {
+    while (buses.length > 2) {
+      const next: AudioNode[] = []
+      for (let i = 0; i < buses.length; i += 2) {
+        if (i + 1 === buses.length) next.push(buses[i])
+        else {
+          const sum = ac.createGain()
+          buses[i].connect(sum)
+          buses[i + 1].connect(sum)
+          next.push(sum)
+        }
+      }
+      buses = next
+    }
+  }
+  for (const bus of buses) bus.connect(master)
+}
+function mixer(ac: BaseAudioContext, p: Song, stereoTracks?: Set<string>) {
   const master = ac.createGain()
   const bus = p.mastering ? masterBus(ac, master) : undefined
   const output = bus?.output ?? master
@@ -294,49 +377,63 @@ function mixer(ac: BaseAudioContext, p: Song) {
   }
   const channels = new Map<string, Channel>()
   for (const t of p.tracks) {
+    const liveMono = !!stereoTracks && !stereoTracks.has(t.id)
     const gain = ac.createGain(),
-      pan = ac.createStereoPanner()
-    const envelope = ac.createGain()
-    gain.connect(envelope).connect(pan).connect(master)
+      envelope = ac.createGain()
+    gain.connect(envelope)
+    const pan = trackPan(ac, envelope, liveMono)
     const input = ac.createGain()
     const pre = t.amp ? ampChain(ac, input, t.amp).output : input
-    channels.set(t.id, { envelope, input, fx: rack(ac, pre, gain, p.bpm), gain, pan })
+    channels.set(t.id, { envelope, input, fx: rack(ac, pre, gain, p.bpm, liveMono), gain, pan })
   }
+  connectMix(ac, channels, master)
   let project = p
   let segments: Segment[] = []
-  function plan(part: Segment) {
-    for (const t of project.tracks) {
-      const ch = channels.get(t.id)
-      if (!ch || !t.automation) continue
-      automate(ch.envelope.gain, t.automation.Volym, part)
-      automate(ch.pan.pan, t.automation.Panorering, part, (v) => 2 * v - 1)
-      ch.fx.automate(t.effects, t.automation, part)
-    }
+  function plan(t: Track, ch: Channel, part: Segment) {
+    if (!t.automation) return
+    automate(ch.envelope.gain, t.automation.Volym, part)
+    for (const param of ch.pan.params)
+      automate(param, t.automation.Panorering, part, (v) => 2 * v - 1)
+    ch.fx.automate(t.effects, t.automation, part)
   }
   function scheduleCurves(part: Segment) {
     segments = segments.filter((s) => s.when + (s.to - s.from) * s.beat > ac.currentTime)
     segments.push(part)
-    plan(part)
+    for (const t of project.tracks) {
+      const ch = channels.get(t.id)
+      if (ch) plan(t, ch, part)
+    }
   }
   function update(song: Song) {
     project = song
-    bus?.update(song.mastering)
+    const now = ac.currentTime
+    const remaining = segments.flatMap((s) => {
+      const when = Math.max(now, s.when)
+      const from = s.from + (when - s.when) / s.beat
+      return from < s.to ? [{ ...s, when, from }] : []
+    })
+    bus?.update(song.mastering, now)
     master.gain.value = song.master * 0.6
     for (const t of song.tracks) {
       const ch = channels.get(t.id)
-      if (ch) {
-        ch.fx.update(t.effects)
-        ch.gain.gain.value = muted(t, song) ? 0 : t.volume * (groupFor(t, song)?.volume ?? 1)
-        ch.pan.pan.cancelScheduledValues(ac.currentTime)
-        ch.pan.pan.setValueAtTime(t.pan, ac.currentTime)
-        ch.envelope.gain.cancelScheduledValues(ac.currentTime)
-        ch.envelope.gain.setValueAtTime(1, ac.currentTime)
+      if (!ch) continue
+      ch.gain.gain.value = muted(t, song) ? 0 : t.volume * (groupFor(t, song)?.volume ?? 1)
+      // Fader and solo changes must leave already scheduled ramps intact.
+      const prev = ch.previous
+      ch.previous = t
+      if (prev && prev.pan === t.pan && prev.automation === t.automation && prev.effects === t.effects)
+        continue
+      const curves = remaining.length ? t.automation : undefined
+      const stereo = ch.fx.update(t.effects, now, t.automation)
+      ch.pan.update?.(!!t.effects?.some((e) => e.type === 'Reverb'), stereo, now)
+      for (const param of ch.pan.params) {
+        param.cancelAndHoldAtTime(now)
+        if (!curves?.Panorering?.points.length || curves.Panorering.disabled)
+          param.setValueAtTime(t.pan, now)
       }
-    }
-    for (const s of segments) {
-      const when = Math.max(ac.currentTime, s.when)
-      const from = s.from + (when - s.when) / s.beat
-      if (from < s.to) plan({ ...s, when, from })
+      ch.envelope.gain.cancelScheduledValues(now)
+      if (!curves?.Volym?.points.length || curves.Volym.disabled) ch.envelope.gain.setValueAtTime(1, now)
+      for (const part of remaining) plan(t, ch, part)
     }
   }
   update(p)
@@ -344,23 +441,45 @@ function mixer(ac: BaseAudioContext, p: Song) {
 }
 type Mix = ReturnType<typeof mixer>
 export async function prepare(p: Song, from = 0, to = Infinity, signal?: AbortSignal) {
+  signal?.throwIfAborted()
+  // Keep each result until the entire arrangement is ready, even if the LRU
+  // evicts it. Imported copies can have distinct Sound objects for the same audio.
+  type Job = { sound: Sound; buf?: AudioBuffer }
+  const files = new Map<string | Blob, Job>()
+  const patterns = new Map<string | Blob, Job>()
+  function job(sound: Sound) {
+    const queue = sound.file ? files : patterns
+    const key = sound.file
+      ? (p.assets[sound.file] ?? sound.file + ':' + stretchSeconds(sound, p))
+      : patternKey(sound)
+    const existing = queue.get(key)
+    if (existing) return existing
+    const task: Job = { sound }
+    queue.set(key, task)
+    return task
+  }
   const entries = p.tracks.flatMap((t) =>
-    t.clips.filter((c) => c.start + c.len > from && c.start < to).map((c) => ({ id: t.id, c })),
+    t.clips
+      .filter((c) => c.start + c.len > from && c.start < to)
+      .map((c) => ({ id: t.id, c, task: job(c.sound) })),
   )
-  const data = new Array<{ id: string; c: (typeof entries)[number]['c']; buf: AudioBuffer }>(entries.length)
-  let index = 0
-  // Bound simultaneous fetch/decode operations on machines with little memory.
+  // Overlap the single synthesis worker with decoding. Each slot takes a
+  // distinct job and helps the other queue when its own runs out.
+  const fileJobs = files.values()
+  const patternJobs = patterns.values()
   await Promise.all(
-    Array.from({ length: Math.min(4, entries.length) }, async () => {
-      while (index < entries.length) {
+    Array.from({ length: Math.min(4, files.size + patterns.size) }, async (_, i) => {
+      const first = i === 0 ? patternJobs : fileJobs
+      const second = i === 0 ? fileJobs : patternJobs
+      for (;;) {
         signal?.throwIfAborted()
-        const i = index++,
-          entry = entries[i]
-        data[i] = { ...entry, buf: await source(entry.c.sound, p, signal) }
+        const task = first.next().value ?? second.next().value
+        if (!task) return
+        task.buf = await source(task.sound, p, signal)
       }
     }),
   )
-  return data
+  return entries.map(({ id, c, task }) => ({ id, c, buf: task.buf! }))
 }
 function schedule(
   ac: BaseAudioContext,
@@ -416,7 +535,7 @@ export function channelPeak(id: string) {
   if (!channel) return 0
   if (!channel.analysers) {
     const split = context.createChannelSplitter(2)
-    channel.pan.connect(split)
+    channel.pan.output.connect(split)
     channel.analysers = [0, 1].map((i) => {
       const analyser = context.createAnalyser()
       analyser.fftSize = samples.length
@@ -452,6 +571,7 @@ export function mixChange(p: Song) {
   if (clickBus) clickBus.gain.value = p.master * 0.6
 }
 export function halt() {
+  keySession++
   serial++
   preparing?.controller.abort()
   preparing = undefined
@@ -478,8 +598,12 @@ export async function play(
   const request = (preparing = { controller: new AbortController(), song: p })
   let data: Awaited<ReturnType<typeof prepare>>
   try {
-    if (ac.state !== 'running') await ac.resume()
-    data = await prepare(p, region?.start ?? from, region?.end, request.controller.signal)
+    // Neither decoding nor synthesis needs the live audio device.
+    const [ready] = await Promise.all([
+      prepare(p, region?.start ?? from, region?.end, request.controller.signal),
+      ac.state === 'running' ? undefined : ac.resume(),
+    ])
+    data = ready
   } catch (e) {
     if (token !== serial) return false
     request.controller.abort()
@@ -489,7 +613,8 @@ export async function play(
   }
   if (token !== serial) return false
   p = request.song
-  live = mixer(ac, p)
+  const stereoTracks = new Set(data.filter(({ buf }) => buf.numberOfChannels > 1).map(({ id }) => id))
+  live = mixer(ac, p, stereoTracks)
   if (click) {
     clickBus = ac.createGain()
     clickBus.gain.value = p.master * 0.6
@@ -562,6 +687,7 @@ export async function play(
 let previewNode: AudioBufferSourceNode | undefined,
   ticket = 0
 export function quiet() {
+  keySession++
   ticket++
   previewNode?.stop()
   previewNode = undefined
@@ -607,14 +733,56 @@ export function editorTransport(
   countIn: boolean,
   click: boolean,
   fail: () => void,
+  region?: { offset: number; length: number },
 ) {
   const ac = unlock(),
     sound = read(),
     unit = 15 / p.bpm,
-    total = sound.beats! * 4
+    patternSteps = sound.beats! * 4,
+    offset = region?.offset ?? 0,
+    total = region?.length ?? patternSteps
   const bus = ac.createGain()
   bus.gain.value = p.master * 0.5
   bus.connect(ac.destination)
+  // Keep the click and backing separate. Shape the editor signal live without
+  // re-rendering a full pattern or retaining one drum buffer per slider step.
+  const instrument = ac.createGain()
+  let tone = sound.tone ?? 1,
+    level = sound.level ?? 1
+  instrument.gain.value = level
+  function branch(value: number) {
+    const filter = timbreFilter(ac, value)
+    const mix = ac.createGain()
+    instrument.connect(filter).connect(mix).connect(bus)
+    return { filter, mix }
+  }
+  let active = branch(tone)
+  let retiring: typeof active | undefined
+  let fadeEnd = 0
+  function monitor(s: Sound) {
+    const now = ac.currentTime
+    const nextTone = s.tone ?? 1,
+      nextLevel = s.level ?? 1
+    if (level !== nextLevel) {
+      instrument.gain.cancelScheduledValues(now).setTargetAtTime(nextLevel, now, 0.008)
+      level = nextLevel
+    }
+    // IIR coefficients are immutable. Crossfade between at most two filters.
+    if (retiring) {
+      if (now < fadeEnd) return
+      instrument.disconnect(retiring.filter)
+      retiring.mix.disconnect()
+      retiring = undefined
+    }
+    if (tone !== nextTone) {
+      retiring = active
+      active = branch(nextTone)
+      fadeEnd = now + 0.008
+      retiring.mix.gain.setValueAtTime(1, now).linearRampToValueAtTime(0, fadeEnd)
+      active.mix.gain.setValueAtTime(0, now).linearRampToValueAtTime(1, fadeEnd)
+      tone = nextTone
+    }
+  }
   let backing: Mix | undefined,
     timer: number | undefined,
     stopped = false,
@@ -638,10 +806,10 @@ export function editorTransport(
   }
   const time = () => (ac.currentTime - origin) / unit
   const bank = new Map<string, AudioBuffer>()
-  const key = (s: Sound, n: number) => [s.voice, s.drums?.[n], s.tone, n].join(':')
+  const key = (s: Sound, n: number) => [s.voice, s.drums?.[n], n].join(':')
   async function load(s: Sound, n: number) {
     const id = key(s, n)
-    if (!bank.has(id)) bank.set(id, await drumBuffer(s, n))
+    if (!bank.has(id)) bank.set(id, await drumBuffer({ ...s, tone: undefined }, n))
   }
   async function start() {
     if (ac.state !== 'running') await ac.resume()
@@ -649,28 +817,61 @@ export function editorTransport(
     const drums = sound.kind === 0
     const [data, buf] = await Promise.all([
       recording ? prepare(p, at, at + total / 4, controller.signal) : Promise.resolve([]),
-      !drums && sound.notes!.length ? source(sound, p, controller.signal) : Promise.resolve(null),
+      !drums && sound.notes!.length
+        ? source({ ...sound, tone: undefined, level: undefined }, p, controller.signal)
+        : Promise.resolve(null),
       drums ? Promise.all([0, 1, 2, 3, 4].map((n) => load(sound, n))) : null,
     ])
     if (stopped) return
     if (recording) backing = mixer(ac, p)
     const bar = barLength(p) * 4
     const lead = recording && countIn ? bar : 0
-    origin = ac.currentTime + 0.045 + lead * unit
+    // A sub-sample start interpolates adjacent samples and dulls treble at 44.1 kHz.
+    origin = Math.round((ac.currentTime + 0.045 + lead * unit) * ac.sampleRate) / ac.sampleRate
     if (backing) schedule(ac, backing, p, data, at, origin, at + total / 4).forEach(hold)
     if (buf) {
       const node = ac.createBufferSource()
-      node.buffer = buf
-      node.playbackRate.value = buf.duration / (total * unit)
-      node.loop = !recording
-      node.connect(bus)
-      node.start(origin)
+      let playback = buf
+      const step = buf.duration / patternSteps
+      let startAt = offset * step
+      // Only a trimmed loop crossing the pattern boundary needs a contiguous copy.
+      // Recording makes just one pass and can wrap the original source directly.
+      if (!recording && total < patternSteps) {
+        if (offset + total <= patternSteps) {
+          node.loopStart = startAt
+          node.loopEnd = (offset + total) * step
+        } else {
+          const frames = Math.max(1, Math.round((total / patternSteps) * buf.length))
+          const first = Math.round((offset / patternSteps) * buf.length)
+          const slice = ac.createBuffer(buf.numberOfChannels, frames, buf.sampleRate)
+          for (let i = 0; i < buf.numberOfChannels; i++) {
+            const src = buf.getChannelData(i)
+            const tail = src.subarray(first, first + frames)
+            slice.getChannelData(i).set(tail)
+            slice.getChannelData(i).set(src.subarray(0, frames - tail.length), tail.length)
+          }
+          playback = slice
+          startAt = 0
+        }
+      }
+      node.buffer = playback
+      node.playbackRate.value = playback === buf ? step / unit : playback.duration / (total * unit)
+      node.loop = true
+      node.connect(instrument)
+      node.start(origin, startAt)
+      if (recording) node.stop(origin + total * unit)
       hold(node)
     }
+    // A cut can start in a drum's decay and wrap once into the next pattern.
+    const spans = [{ from: offset, to: Math.min(offset + total, patternSteps), local: 0 }]
+    if (offset + total > patternSteps)
+      spans.push({ from: 0, to: offset + total - patternSteps, local: patternSteps - offset })
     let next = -lead
     function tick() {
       const now = time()
       if (stopped || (recording && now >= total)) return
+      const s = read()
+      monitor(s)
       const until = Math.min(recording ? total : Infinity, now + 0.115 / unit)
       next = Math.max(next, now)
       if (until <= next) return
@@ -688,28 +889,43 @@ export function editorTransport(
         hold(osc)
       }
       if (drums) {
-        const s = read()
-        for (let i = 0; i < 5; i++) void load(s, i).catch(fail)
-        for (const [x, n, , v] of s.notes!) {
-          const local = struckAt(x, s) % total
-          const pos = local + Math.max(0, Math.ceil((next - local) / total)) * total
-          if (pos < next || pos >= until) continue
-          const t = origin + pos * unit
-          const hit = (buffer: AudioBuffer) => {
-            if (stopped || t < ac.currentTime - 0.05) return
-            const node = ac.createBufferSource(),
-              gain = ac.createGain()
-            node.buffer = buffer
-            node.connect(gain).connect(bus)
-            gain.gain.value =
-              drumGain(s, n, v) * (s.level ?? 1) * (!s.voice && !s.drums?.[n] && x % 4 !== 0 ? 0.8 : 1)
-            node.start(t)
-            hold(node)
-          }
-          const buffer = bank.get(key(s, n))
-          if (buffer) hit(buffer)
-          else void drumBuffer(s, n).then(hit).catch(fail)
+        const failed = () => {
+          if (!stopped) fail()
         }
+        for (let i = 0; i < 5; i++) void load(s, i).catch(failed)
+        for (const span of spans)
+          for (const [x, n, , v] of s.notes!) {
+            const onset = struckAt(x, s)
+            if (onset >= span.to) continue
+            const start = Math.max(onset, span.from)
+            const local = span.local + (start - span.from)
+            const pos = local + Math.max(0, Math.ceil((next - local) / total)) * total
+            if (pos < next || pos >= until) continue
+            const t = origin + pos * unit,
+              skip = (start - onset) * unit,
+              duration = (span.to - start) * unit
+            const hit = (buffer: AudioBuffer) => {
+              if (stopped || t < ac.currentTime - 0.05 || skip >= buffer.duration) return
+              const node = ac.createBufferSource(),
+                gain = ac.createGain()
+              node.buffer = buffer
+              node.connect(gain).connect(instrument)
+              const level = drumGain(s, n, v) * (!s.voice && !s.drums?.[n] && x % 4 !== 0 ? 0.8 : 1)
+              const fade = Math.min(0.003, duration / 3)
+              gain.gain.value = level
+              if (skip) gain.gain.setValueAtTime(0, t).linearRampToValueAtTime(level, t + fade)
+              if (skip + duration < buffer.duration)
+                gain.gain.setValueAtTime(level, t + duration - fade).linearRampToValueAtTime(0, t + duration)
+              node.start(t, skip, duration)
+              hold(node)
+            }
+            const buffer = bank.get(key(s, n))
+            if (buffer) hit(buffer)
+            else
+              void drumBuffer({ ...s, tone: undefined }, n)
+                .then(hit)
+                .catch(failed)
+          }
       }
       next = until
     }
@@ -722,8 +938,12 @@ export function editorTransport(
       fail()
     }
   })
-  // Only the playback path delays the beat heard by a keyboard player.
-  const noteTime = () => time() - outputDelay(ac) / unit
+  // Keep the audio clock as the reference. Input timestamps share the page's
+  // performance time origin and tell us how long a queued event waited.
+  const noteTime = (stamp?: number) => {
+    const wait = stamp && stamp > 0 ? Math.max(0, performance.now() - stamp) / 1000 : 0
+    return time() - (outputDelay(ac) + wait) / unit
+  }
   return { time: recording ? noteTime : time, noteTime, stop, total }
 }
 export function extraSeconds(p: Song) {
@@ -743,7 +963,10 @@ export async function wav(p: Song, includeTail = true) {
     minimum = Math.ceil(seconds * rate),
     extra = includeTail ? extraSeconds(p) : 0,
     ac = new OfflineAudioContext(2, minimum + Math.ceil(extra * rate), rate)
-  schedule(ac, mixer(ac, p), p, await prepare(p), 0, 0)
+  // Render the full timeline but don't decode files on muted or non-solo tracks.
+  // Live playback still prepares every track so mute/solo can change during playback.
+  const audible = { ...p, tracks: p.tracks.filter((t) => !muted(t, p)) }
+  schedule(ac, mixer(ac, audible), audible, await prepare(audible), 0, 0)
   const buffer = await ac.startRendering()
   const gain = p.mastering?.normalize ? peakGain(buffer) : 1
   const frames = extra

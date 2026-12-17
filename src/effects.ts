@@ -29,10 +29,12 @@ function room(ac: BaseAudioContext) {
 }
 
 // Keep processors alive while moving sliders so delay lines and room tails survive.
-export function rack(ac: BaseAudioContext, input: GainNode, output: AudioNode, bpm: number) {
+export function rack(ac: BaseAudioContext, input: GainNode, output: AudioNode, bpm: number, liveMono = false) {
   let signature = ''
+  let layout: Effect[] = []
   let envelopes: ((curves: Curves, part: Segment) => void)[] = []
-  let params: ((fx: Effect) => void)[] = []
+  let params: ((fx: Effect, curves?: Curves) => boolean)[] = []
+  let now = 0
   let oscillators: OscillatorNode[] = []
   let nodes: AudioNode[] = []
   function clear() {
@@ -49,6 +51,7 @@ export function rack(ac: BaseAudioContext, input: GainNode, output: AudioNode, b
     return node
   }
   function build(list: Effect[]) {
+    const addingRoom = liveMono && !!signature && !layout.some((e) => e.type === 'Reverb')
     clear()
     let last: AudioNode = input
     for (const { type } of list) {
@@ -59,21 +62,40 @@ export function rack(ac: BaseAudioContext, input: GainNode, output: AudioNode, b
       // controlled on the processor itself, avoiding an unaligned parallel path.
       const serial = type === 'EQ' || type === 'Kompressor'
       const controls: [AudioParam, (v: number) => number][] = []
+      let direct: GainNode | undefined
+      let initial = true
       if (type === 'Kompressor') last.connect(dry).connect(sum)
       if (!serial) {
         if (type === 'Distortion') {
+          // Oversampling delays even an identity curve, and a WaveShaper
+          // clips inputs above unity. Bypass must skip both shapers.
+          direct = keep(ac.createGain())
+          last.connect(direct).connect(sum)
           const match = keep(ac.createWaveShaper())
           match.oversample = '2x'
           match.curve = new Float32Array([-1, 0, 1])
-          last.connect(match).connect(dry).connect(sum)
+          // Match the wet path's latency without clipping summed audio at unity.
+          const pad = keep(ac.createGain()),
+            restore = keep(ac.createGain())
+          pad.gain.value = 1 / 64
+          restore.gain.value = 64
+          last.connect(pad).connect(match).connect(restore).connect(dry).connect(sum)
         } else last.connect(dry).connect(sum)
       }
       wet.connect(sum)
+      let connected = true
+      let fade: ConstantSourceNode | undefined
       let mix = 1
-      const set = (p: AudioParam, n: number) =>
-        ac.currentTime === 0 ? (p.value = n) : p.setTargetAtTime(n, ac.currentTime, 0.008)
+      function set(p: AudioParam, n: number) {
+        p.cancelScheduledValues(now)
+        if (initial) p.setValueAtTime(n, now)
+        else p.setTargetAtTime(n, now, 0.008)
+      }
       let adjust: (a: number, b: number) => void
       if (type === 'Reverb') {
+        // Keep downstream filters and delays running at a stable channel count.
+        // The live mono mixer fades between the original two pan laws instead.
+        if (liveMono) sum.channelCountMode = 'explicit'
         const roomNode = keep(ac.createConvolver())
         roomNode.buffer = room(ac)
         const pre = keep(ac.createDelay(0.2)),
@@ -152,21 +174,72 @@ export function rack(ac: BaseAudioContext, input: GainNode, output: AudioNode, b
       envelopes.push((curves, part) => {
         for (const [param, map] of controls) automate(param, curves[type], part, map)
       })
-      params.push((effect) => {
+      params.push((effect, curves) => {
+        const curve = curves?.[type]
+        const automated = !effect.bypass && !curve?.disabled && curve?.points.length
+        const active = automated ? curve.points.some(([, y]) => y > 0) : !effect.bypass && effect.amount > 0
+        // Even a silent stereo connection upmixes a mono source before the
+        // panner, changing its centre level and pan law when bypassed.
+        if (type === 'Kompressor' || type === 'Reverb') {
+          if (active && fade) {
+            fade.onended = null
+            fade = undefined
+          }
+          if (active && !connected) {
+            wet.connect(sum)
+            connected = true
+          } else if (!active && connected && !fade) {
+            const disconnect = () => {
+              if (nodes.includes(wet)) wet.disconnect(sum)
+              connected = false
+              fade = undefined
+            }
+            if (type === 'Reverb' && !initial && ac instanceof AudioContext) {
+              // Let the gain decay for ten time constants on the audio clock,
+              // even when the device is suspended during the fade.
+              fade = ac.createConstantSource()
+              fade.onended = disconnect
+              fade.start(now)
+              fade.stop(now + 0.08)
+            } else disconnect()
+          }
+        }
         if (type === 'Kompressor') {
           // Switch routes without clearing delay or reverb elsewhere in the rack.
-          dry.gain.setValueAtTime(effect.bypass ? 1 : 0, ac.currentTime)
-          wet.gain.setValueAtTime(effect.bypass ? 0 : 1, ac.currentTime)
+          dry.gain.cancelScheduledValues(now).setValueAtTime(active ? 0 : 1, now)
         }
         const v = effect.bypass ? 0 : effect.amount
         const defaults = settings[effect.type]
         controls.length = 0
         adjust(effect.a ?? defaults[1], effect.b ?? defaults[3])
-        if (!serial) controls.push([dry.gain, (x) => 1 - x * mix], [wet.gain, (x) => x * mix])
-        for (const [param, map] of controls) {
-          param.cancelScheduledValues(ac.currentTime)
-          set(param, map(v))
+        if (initial && type === 'Reverb' && addingRoom) {
+          // A newly inserted room starts dry. The ordinary controls then
+          // fade in its wet signal on the same clock as the pan transition.
+          wet.gain.value = 0
+          initial = false
         }
+        if (!serial) controls.push([dry.gain, (x) => 1 - x * mix], [wet.gain, (x) => x * mix])
+        if (type === 'Reverb' && automated && !active) {
+          // A flat zero curve must also fade out instead of stepping to zero.
+          set(dry.gain, 1)
+          set(wet.gain, 0)
+          controls.length = 0
+        }
+        if (direct) {
+          set(direct.gain, active ? 0 : 1)
+          if (!active) {
+            set(dry.gain, 0)
+            set(wet.gain, 0)
+            // A flat zero curve must not turn the latency-matched path back on.
+            controls.length = 0
+          }
+        }
+        for (const [param, map] of controls) {
+          if (automated) param.cancelScheduledValues(now)
+          else set(param, map(v))
+        }
+        initial = false
+        return active && (type === 'Reverb' || type === 'Kompressor')
       })
       last = sum
     }
@@ -175,17 +248,35 @@ export function rack(ac: BaseAudioContext, input: GainNode, output: AudioNode, b
   return {
     clear,
     automate(list: Effect[] = [], curves: Curves = {}, part: Segment) {
-      list.forEach((effect, i) => {
+      // After a removal the internal layout includes a bypassed slot.
+      const slots = layout.length === list.length ? list : layout
+      slots.forEach((effect, i) => {
         if (!effect.bypass) envelopes[i](curves, part)
       })
     },
-    update(list: Effect[] = []) {
+    update(list: Effect[] = [], time = ac.currentTime, curves?: Curves) {
+      now = time
+      // Removing only Reverb during playback can use the regular bypass
+      // fade. Keep the silent slot until the next rebuild or stop so other
+      // effects retain their state, including a quick undo of the removal.
+      if (liveMono && list.length + 1 === layout.length) {
+        const index = layout.findIndex((e) => e.type === 'Reverb')
+        if (index >= 0 && list.every((e, i) => e.type === layout[i < index ? i : i + 1].type)) {
+          list = list.slice()
+          list.splice(index, 0, { ...layout[index], bypass: true })
+        }
+      }
       const id = JSON.stringify(list.map((e) => e.type))
       if (signature !== id) {
         build(list)
         signature = id
       }
-      list.forEach((effect, i) => params[i](effect))
+      layout = list
+      let stereo = false
+      list.forEach((effect, i) => {
+        if (params[i](effect, curves)) stereo = true
+      })
+      return stereo
     },
   }
 }

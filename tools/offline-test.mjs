@@ -13,7 +13,7 @@ let wrong = true,
 const server = createServer((req, res) => {
   const key = decodeURIComponent(req.url.slice('/najad/'.length)) || 'index.html'
   if (!req.url.startsWith('/najad/') || (!files.includes(key) && key !== 'sw.js')) {
-    res.writeHead(404).end()
+    res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Saknas')
     return
   }
   res.setHeader('Cache-Control', 'no-store')
@@ -43,16 +43,20 @@ try {
     await page.locator('.offline').filter({ hasText: name }).waitFor({ timeout: 30000 })
     console.log(name)
   }
-  const retry = async () => {
+  const retry = async (fixFile = true) => {
     await page.locator('.offline').click()
-    await page.getByRole('button', { name: 'Försök igen' }).click()
+    // Keep serving the broken file until the failure dialog is actionable.
+    // A background browser update must not fix it before the retry click.
+    const button = page.getByRole('button', { name: 'Försök igen' })
+    await button.click({ trial: true })
+    if (fixFile) wrong = false
+    await button.click()
     await page.keyboard.press('Escape')
   }
   await page.goto(url)
   await status('Kontrollera offline')
   assert.equal(attempts, 3)
   assert.deepEqual(await page.evaluate(() => caches.keys()), [])
-  wrong = false
   await retry()
   await status('Redo offline')
   console.log('SRI, tre försök och återhämtning efter trasig första installation OK')
@@ -77,7 +81,6 @@ try {
   await status('Förbereder offline')
   await status('Kontrollera offline')
   assert.equal((await page.evaluate(() => caches.keys())).length, 1)
-  wrong = false
   await retry()
   await status('Uppdatering klar')
   assert.equal(soundRequests, 0)
@@ -89,7 +92,7 @@ try {
   await status('Redo offline')
   const keys = await page.evaluate(() => caches.keys())
   assert.equal(keys.length, 1)
-  assert(keys[0].includes('/najad/najad-2-'))
+  assert(keys[0].includes('/najad/najad-v2-2-'))
   await page.evaluate(async () => {
     const cache = await caches.open((await caches.keys())[0])
     await cache.delete('./pilot.html')
@@ -98,6 +101,13 @@ try {
   await page.reload()
   await status('Kontrollera offline')
   await ctx.setOffline(false)
+  const guide = await ctx.newPage()
+  const guideResponse = await guide.goto(url + 'pilot.html')
+  assert.equal(guideResponse.status(), 200)
+  assert((await guideResponse.text()).includes('<!-- toolbar -->'))
+  assert.equal((await guide.goto(url + 'okand-sida.html')).status(), 404)
+  await guide.close()
+  console.log('Saknad pilotguide hämtades från rätt adress, okänd sökväg förblev 404')
   await page.evaluate(async () => {
     const cache = await caches.open((await caches.keys())[0])
     await cache.delete('./index.html')
@@ -107,19 +117,59 @@ try {
   await status('Kontrollera offline')
   wrong = true
   attempts = 0
-  await retry()
+  await retry(false)
   await status('Kontrollera offline')
   assert.equal(attempts, 3)
   wrong = false
   await retry()
   await status('Redo offline')
   await ctx.setOffline(true)
+  // A damaged response with a valid cache key cannot pass the teacher's full check.
+  const corrupt = async () =>
+    page.evaluate(async () => {
+      const store = await caches.open((await caches.keys())[0])
+      const req = (await store.keys()).find((k) => /Boom Bap.*flac/.test(decodeURI(k.url)))
+      await store.put(req, new Response(new Uint8Array(0), { headers: { 'Content-Type': 'audio/flac' } }))
+      return req.url
+    })
+  const broken = await corrupt()
+  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  const pilot = async () => {
+    await click('Lärarverktyg')
+    await click('Pilot')
+    await click('Kör kontroll med ljud')
+  }
+  await pilot()
+  await page.getByText(/Offlinepaketet kunde inte verifieras/).waitFor({ timeout: 120000 })
+  await click('Stäng')
+  await status('Kontrollera offline')
+  assert.equal(await page.evaluate(async (url) => !!(await caches.match(url)), broken), false)
+  const count = soundRequests
+  await ctx.setOffline(false)
+  await retry()
+  await status('Redo offline')
+  assert.equal(soundRequests, count + 1)
+  await ctx.setOffline(true)
+  await pilot()
+  await page.getByText(/Offlinepaket klart · Provlagring klar · Ljud startat/).waitFor({ timeout: 120000 })
+  await click('Stäng')
+  await corrupt()
+  await click('Lägg till Boom Bap')
+  await click('Spela')
+  await status('Kontrollera offline')
+  await ctx.setOffline(false)
+  await retry()
+  await status('Redo offline')
+  await ctx.setOffline(true)
+  await click('Spela')
+  await page.getByRole('button', { name: 'Pausa', exact: true }).waitFor()
+  console.log('Skadat ljud upptäckt av Pilot och ljudmotorn, riktad reparation och uppspelning offline OK')
   for (const file of ['index.html', 'pilot.html']) {
     const html = await page.evaluate(async (name) => (await fetch(name)).text(), file)
     assert.equal(html, fs.readFileSync('dist/' + file, 'utf8'))
   }
-  await page.getByRole('button', { name: 'Lägg till Boom Bap', exact: true }).click()
-  await page.locator('.clip').waitFor()
+  await click('Stoppa')
+  assert.equal(await page.locator('.clip').count(), 1)
   console.log(
     'Uppdatering under /najad/, gammal cache skyddad, återanvändning av ljud och omstart offline OK',
   )

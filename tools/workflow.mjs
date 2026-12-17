@@ -153,6 +153,7 @@ try {
   await ready(page)
   const original = await stored()
   const other = await ctx.newPage()
+  other.setDefaultTimeout(10000)
   await other.goto(url)
   await other
     .getByText(/\(flikkopia\)/)
@@ -160,30 +161,129 @@ try {
     .waitFor({ timeout: 7000 })
   await other.getByText('Tillfällig flikkopia', { exact: true }).waitFor()
   assert.deepEqual(await stored(), original)
+  // Opening the locked original must fail before reading its possibly large body.
+  await other.evaluate(() => {
+    const get = IDBObjectStore.prototype.get
+    window.projectReads = []
+    IDBObjectStore.prototype.get = function (key) {
+      if (String(key).startsWith('project:')) window.projectReads.push(key)
+      return get.call(this, key)
+    }
+  })
+  await by('Arkiv', other).click()
+  await other.locator('.dropdown').getByText('Mina projekt', { exact: true }).click()
+  await other.locator('.projectLink').first().click()
+  await other.getByText(/Låten är öppen i en annan flik/).waitFor()
+  assert.deepEqual(await other.evaluate(() => window.projectReads), [])
+  // Rapid typing used to schedule a snapshot before its project existed.
+  await by('Textstudio', other).click()
+  await other.getByLabel('Låttext', { exact: true }).pressSequentially('Hej')
+  await ready(other)
+  assert.equal(await other.getByText(/Versionshistoriken kunde inte sparas/).count(), 0)
+  await by('Stäng textstudio', other).click()
+  await by('Arkiv', other).click()
+  await other.locator('.dropdown').getByText('Versionshistorik', { exact: true }).click()
+  await other.locator('.revisionList').getByText('Automatisk version', { exact: true }).waitFor()
+  const [snapshot] = await Promise.all([
+    other.waitForEvent('download'),
+    by('Hämta version Automatisk version', other).click(),
+  ])
+  const initial = JSON.parse(fs.readFileSync(await snapshot.path()).subarray(8)).song
+  assert(!initial.notebook?.lyrics)
+  await other.keyboard.press('Escape')
+  await by('Ljudbibliotek', other).click()
   await by('Lägg till Night Drive', other).click()
   await ready(other)
   assert.equal(await other.locator('.clip').count(), 3)
   assert.equal(await clips.count(), 2)
   assert.deepEqual(await stored(), { active: original.active, count: original.count + 1 })
+  // Discard the result of a late file check after closing either dialog.
+  const aborted = []
+  other.on('download', (file) => aborted.push(file.suggestedFilename()))
+  for (const [tab, label] of [
+    ['Versionshistorik', 'Hämta version Automatisk version'],
+    ['Mina projekt', 'Hämta .*flikkopia'],
+  ]) {
+    await by('Arkiv', other).click()
+    await other.locator('.dropdown').getByText(tab, { exact: true }).click()
+    await other.evaluate(() => {
+      window.resumeArchive = undefined
+      const read = Blob.prototype.text
+      Blob.prototype.text = async function () {
+        Blob.prototype.text = read
+        await new Promise((resolve) => (window.resumeArchive = resolve))
+        return read.call(this)
+      }
+    })
+    await other.getByRole('button', { name: new RegExp(label) }).click()
+    await other.waitForFunction(() => !!window.resumeArchive)
+    await other.keyboard.press('Escape')
+    await other.locator('dialog').waitFor({ state: 'detached' })
+    await other.evaluate(() => window.resumeArchive())
+    await other.waitForTimeout(150)
+  }
+  assert.deepEqual(aborted, [])
+  const copyId = await other.evaluate(() => sessionStorage.getItem('najad-tab-project'))
+  assert(copyId && copyId !== original.active)
   await other.close()
+  await page.bringToFront()
+  // Chrome can report a closed tab before releasing its Web Lock. Never
+  // request deletion while the browser still reports another owner.
+  await page.waitForFunction(
+    async (id) => !(await navigator.locks.query()).held.some((l) => l.name === 'najad-project-' + id),
+    copyId,
+    { timeout: 30000 },
+  )
   await page.reload()
   await ready(page)
   assert.equal(await clips.count(), 2)
   await btn('Arkiv')
   await page.locator('.linkedFile').waitFor()
   await page.locator('.dropdown').getByText('Mina projekt', { exact: true }).click()
-  page.once('dialog', (d) => d.accept())
+  let confirmation
+  page.once('dialog', (d) => {
+    confirmation = d.message()
+    return d.accept()
+  })
   const remove = page.getByRole('button', { name: /Radera .*flikkopia/ })
   await remove.click()
-  await remove.waitFor({ state: 'detached' })
+  assert.match(confirmation ?? '', /Radera .*flikkopia/)
+  try {
+    await remove.waitFor({ state: 'detached' })
+  } catch (error) {
+    console.error(
+      'Fel vid borttagning',
+      await page.locator('.projects [role=alert]').allTextContents(),
+      await stored(),
+    )
+    throw error
+  }
   assert.deepEqual(await stored(), original)
   await btn('Stäng')
+  await page.keyboard.press('Control+s')
+  await by('Skriv över').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('dialog').waitFor({ state: 'detached' })
   await page.evaluate(() => {
     window.saveName = 'unexpected.najad'
   })
   await page.evaluate(() => window.launch())
   await btn('Spara projektfil')
+  await btn('Avbryt')
+  await btn('Spara projektfil')
+  await by('Skriv över').waitFor()
+  await page.evaluate(() => {
+    const proto = FileSystemFileHandle.prototype
+    const ask = proto.requestPermission
+    proto.requestPermission = function (...args) {
+      window.writeActivation = navigator.userActivation.isActive
+      return ask.apply(this, args)
+    }
+  })
+  await page.waitForTimeout(5500)
+  await btn('Skriv över')
   await page.locator('dialog').getByText('Sparat i test.najad', { exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => window.writeActivation), true)
   await btn('Öppna')
   await page.getByText('Öppnar…', { exact: true }).waitFor({ state: 'hidden' })
   await ready(page)
@@ -237,6 +337,139 @@ try {
   assert.equal(long.readUInt32LE(40), long.length - 44)
   assert.deepEqual(errors, [])
   console.log('Offline WAV exact length and audible effect tail OK', exact.length, long.length)
+  // A transient read failure must allow reserving a new project for a manual version.
+  const baseline = await stored()
+  const failed = await ctx.newPage()
+  failed.setDefaultTimeout(10000)
+  await failed.addInitScript(() => {
+    const get = IDBObjectStore.prototype.get
+    IDBObjectStore.prototype.get = function (key) {
+      if (key === 'active') {
+        IDBObjectStore.prototype.get = get
+        throw new DOMException('Läsfel', 'UnknownError')
+      }
+      return get.call(this, key)
+    }
+  })
+  await failed.goto(url)
+  await failed.getByText('Kunde inte läsa', { exact: true }).waitFor()
+  await by('Arkiv', failed).click()
+  await failed.locator('.dropdown').getByText('Versionshistorik', { exact: true }).click()
+  await by('Spara version', failed).click()
+  await failed.locator('.revisionList').getByText('Egen version', { exact: true }).waitFor()
+  assert.deepEqual(await stored(), { active: baseline.active, count: baseline.count + 1 })
+  await failed.close()
+  console.log('Manuell version efter läsfel lämnar det aktiva projektet i fred OK')
+
+  // Closing the history after the version has loaded but before Web Locks
+  // answers must also cancel the switch, leaving the original editable.
+  await btn('Arkiv')
+  await page.locator('.dropdown').getByText('Versionshistorik', { exact: true }).click()
+  await btn('Spara version')
+  await page.locator('.revisionList').getByText('Egen version', { exact: true }).waitFor()
+  const beforeCopy = await stored()
+  await page.evaluate(() => {
+    const request = navigator.locks.request.bind(navigator.locks)
+    navigator.locks.request = async (...args) => {
+      navigator.locks.request = request
+      await new Promise((resolve) => (window.resumeRequest = resolve))
+      await request(...args)
+      window.releasedTarget = true
+    }
+  })
+  await by('Öppna kopia').first().click()
+  await page.waitForFunction(() => !!window.resumeRequest)
+  await page.keyboard.press('Escape')
+  await page.locator('dialog').waitFor({ state: 'detached' })
+  await page.evaluate(() => window.resumeRequest())
+  await page.waitForFunction(() => window.releasedTarget)
+  assert.deepEqual(await stored(), beforeCopy)
+  await btn('Arkiv')
+  await page.locator('.dropdown').getByText('Versionshistorik', { exact: true }).click()
+  await by('Öppna kopia').first().click()
+  await page.locator('dialog').waitFor({ state: 'detached' })
+  await ready(page)
+  assert.notEqual((await stored()).active, beforeCopy.active)
+  assert.equal((await stored()).count, beforeCopy.count + 1)
+  assert.equal(await clips.count(), 1)
+  console.log('Avbruten och genomförd versionskopiering med fliklås OK')
+
+  // Another writer may win the lock immediately after close. Its file must
+  // never become the trusted baseline for the next save.
+  await page.evaluate(() => {
+    window.saveName = 'race.najad'
+    const close = FileSystemWritableFileStream.prototype.close
+    FileSystemWritableFileStream.prototype.close = async function () {
+      FileSystemWritableFileStream.prototype.close = close
+      await close.call(this)
+      const handle = await window.showSaveFilePicker()
+      const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer())
+      bytes[bytes.length - 1] ^= 1
+      const stream = await handle.createWritable()
+      await stream.write(bytes)
+      await stream.close()
+      window.lastByte = bytes.at(-1)
+    }
+  })
+  await page.keyboard.press('Control+s')
+  await page.getByText(/Filen har ändrats på disk/).waitFor()
+  await page.evaluate(() => (window.saveName = 'safe.najad'))
+  await page.keyboard.press('Control+s')
+  await page.getByText('Sparat i safe.najad', { exact: true }).waitFor()
+  assert.equal(
+    await page.evaluate(async () => {
+      const handle = await (await navigator.storage.getDirectory()).getFileHandle('race.najad')
+      return new Uint8Array(await (await handle.getFile()).arrayBuffer()).at(-1) === window.lastByte
+    }),
+    true,
+  )
+
+  // Model coarse timestamps on a drive. Change audio only and preserve both
+  // the byte count and exposed modification time.
+  await page.evaluate(async () => {
+    const handle = await window.showSaveFilePicker()
+    const file = await handle.getFile()
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    bytes[bytes.length - 1] ^= 1
+    const stream = await handle.createWritable()
+    await stream.write(bytes)
+    await stream.close()
+    const getFile = FileSystemFileHandle.prototype.getFile
+    FileSystemFileHandle.prototype.getFile = async function () {
+      const latest = await getFile.call(this)
+      return Object.defineProperty(latest, 'lastModified', { value: file.lastModified })
+    }
+  })
+  await page.keyboard.press('Control+s')
+  await page.getByText(/Filen har ändrats på disk/).waitFor()
+  // An explicit Save As may replace the file the user selected. If it
+  // changes again during preparation, that later edit must be protected.
+  await page.keyboard.press('Control+Shift+s')
+  await page.getByText('Sparat i safe.najad', { exact: true }).waitFor()
+  await page.evaluate(() => {
+    const create = FileSystemFileHandle.prototype.createWritable
+    FileSystemFileHandle.prototype.createWritable = async function (options) {
+      FileSystemFileHandle.prototype.createWritable = create
+      const bytes = new Uint8Array(await (await this.getFile()).arrayBuffer())
+      bytes[bytes.length - 1] ^= 1
+      const external = await create.call(this)
+      await external.write(bytes)
+      await external.close()
+      window.expectedByte = bytes.at(-1)
+      return create.call(this, options)
+    }
+  })
+  await page.keyboard.press('Control+Shift+s')
+  await page.getByText(/Filen har ändrats på disk/).waitFor()
+  assert.equal(
+    await page.evaluate(async () => {
+      const file = await (await window.showSaveFilePicker()).getFile()
+      return new Uint8Array(await file.arrayBuffer()).at(-1) === window.expectedByte
+    }),
+    true,
+  )
+  assert.deepEqual(errors, [])
+  console.log('Skydd mot konkurrerande sparning och ljudändring med samma storlek och tid OK')
 } finally {
   await browser.close()
   await server.close()

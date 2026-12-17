@@ -1,7 +1,16 @@
 const prefix = self.registration.scope + 'najad-'
-const cacheName = self.registration.scope + version
-async function matches(f, response) {
-  const hash = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer())
+// A child scope (for example ./najad-pilot/) shares the origin's CacheStorage.
+const previousRelease = (key) =>
+  key.startsWith(prefix) &&
+  key !== cacheName &&
+  /^(?:v2-)?(?:\d+-)?[a-f0-9]{14}$/.test(key.slice(prefix.length))
+// A waiting 0.11.5 worker must not recognise and delete this new install.
+const cacheName = prefix + 'v2-' + version.slice('najad-'.length)
+async function matches(f, response, preserve = true) {
+  const hash = await crypto.subtle.digest(
+    'SHA-256',
+    await (preserve ? response.clone() : response).arrayBuffer(),
+  )
   return 'sha256-' + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity[f]
 }
 async function retrieve(f, req, previous, signal) {
@@ -21,7 +30,7 @@ async function retrieve(f, req, previous, signal) {
   }
   // Reuse only bytes that match the new release, even from a legacy cache.
   if (previous && /\.(ogg|flac|wav)$/.test(f)) {
-    const old = await previous.match(req, { ignoreVary: true })
+    const old = await caches.match(req, { cacheName: previous, ignoreVary: true })
     if (old && (await matches(f, old))) return old
   }
   for (let attempt = 0; ; attempt++) {
@@ -37,9 +46,9 @@ async function retrieve(f, req, previous, signal) {
   }
 }
 async function populate(repair = false) {
+  const existing = await caches.keys()
   const store = await caches.open(cacheName)
-  const oldName = (await caches.keys()).find((key) => key.startsWith(prefix) && key !== cacheName)
-  const previous = oldName && (await caches.open(oldName))
+  const previous = existing.findLast(previousRelease)
   const remaining = files.slice()
   const controller = new AbortController()
   const jobs = Array.from({ length: 10 }, async () => {
@@ -58,11 +67,13 @@ async function populate(repair = false) {
   })
   try {
     await Promise.all(jobs)
+    // A deleted Cache object can still accept writes but is no longer addressable.
+    if (!(await caches.has(cacheName))) throw Error('Offlinecachen försvann under installationen.')
   } catch (error) {
     remaining.length = 0
     controller.abort()
     await Promise.allSettled(jobs)
-    if (!repair) await caches.delete(cacheName)
+    if (!repair && !existing.includes(cacheName)) await caches.delete(cacheName)
     throw error
   }
 }
@@ -70,8 +81,12 @@ self.addEventListener('install', (event) => event.waitUntil(populate()))
 self.addEventListener('activate', (event) =>
   event.waitUntil(
     (async () => {
-      for (const key of await caches.keys())
-        if (key.startsWith(prefix) && key !== cacheName) await caches.delete(key)
+      // Take the snapshot BEFORE checking for another installation. A newer
+      // worker can already be downloading when this waiting worker activates.
+      // Cache order alone is insufficient when rolling back to a previous build.
+      const keys = await caches.keys()
+      if (keys.includes(cacheName) && !self.registration.installing && !self.registration.waiting)
+        for (const key of keys) if (previousRelease(key)) await caches.delete(key)
       await self.clients.claim()
     })(),
   ),
@@ -84,33 +99,96 @@ self.addEventListener('fetch', (event) => {
       // Precached files are immutable and identical for all same-origin requests.
       // A module request may send Origin even when the preload did not (Vary: Origin).
       const hit = await store.match(event.request, { ignoreSearch: true, ignoreVary: true })
-      if (!hit && event.request.mode === 'navigate')
+      if (
+        !hit &&
+        event.request.mode === 'navigate' &&
+        new URL(event.request.url).pathname === new URL(self.registration.scope).pathname
+      )
         return (await store.match('index.html', { ignoreVary: true })) || fetch(event.request)
       return hit || fetch(event.request)
     })(),
   )
 })
-let repairing
+async function verify(names) {
+  const store = await caches.open(cacheName)
+  const pending = names.slice()
+  let ok = true
+  // Only an explicit pilot check scans the package. Bound concurrent reads even on large machines.
+  const reads = await Promise.allSettled(
+    Array.from({ length: Math.min(3, names.length) }, async () => {
+      while (pending.length) {
+        const name = pending.pop()
+        const url = new URL(name, self.registration.scope)
+        const hit = await store.match(url, { ignoreVary: true })
+        if (!hit) ok = false
+        else if (!(await matches(name, hit, false))) {
+          ok = false
+          // Only a confirmed mismatch is discarded. The normal repair path fetches missing entries.
+          await store.delete(url, { ignoreVary: true })
+        }
+      }
+    }),
+  )
+  if (reads.some((read) => read.status === 'rejected')) ok = false
+  if (!ok && !repairing) {
+    const clients = await self.clients.matchAll({ type: 'window' })
+    if (!repairing) for (const client of clients) client.postMessage('damaged')
+  }
+  return ok
+}
+// A verification can delete a corrupt entry. Finish those deletes before
+// repairing and let checks requested during a repair see the repaired bytes.
+let maintenance = Promise.resolve()
+function enqueue(task) {
+  const result = maintenance.then(task)
+  maintenance = result.catch(() => {})
+  return result
+}
+let repairing, checking
 self.addEventListener('message', (e) => {
+  if (e.data === 'verify' && e.ports[0]) {
+    if (!checking) {
+      const current = enqueue(() => verify(files)).finally(() => {
+        if (checking === current) checking = undefined
+      })
+      checking = current
+    }
+    e.waitUntil(
+      checking.then(
+        (ok) => e.ports[0].postMessage(ok),
+        () => e.ports[0].postMessage(false),
+      ),
+    )
+  }
+  if (typeof e.data?.verifySound === 'string') {
+    const name = files.find(
+      (f) => /\.(ogg|flac|wav)$/.test(f) && new URL(f, self.registration.scope).href === e.data.verifySound,
+    )
+    if (name) e.waitUntil(enqueue(() => verify([name])))
+  }
   if (e.data === 'repair') {
-    repairing ??= populate(true)
-      .then(
-        () => 'repaired',
-        () => 'repair-failed',
-      )
-      .then(async (result) => {
+    if (!repairing) checking = undefined
+    repairing ??= enqueue(async () => {
+      try {
+        const result = await populate(true).then(
+          () => 'repaired',
+          () => 'repair-failed',
+        )
         for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage(result)
-      })
-      .finally(() => {
+      } finally {
         repairing = undefined
-      })
+      }
+    })
     e.waitUntil(repairing)
   }
-  if (e.data === 'check')
+  if (e.data === 'check' && e.ports[0])
     e.waitUntil(
-      caches.open(cacheName).then(async (s) => {
-        const keys = new Set((await s.keys()).map((x) => x.url))
-        e.ports[0].postMessage(files.every((f) => keys.has(new URL(f, self.registration.scope).href)))
-      }),
+      caches
+        .open(cacheName)
+        .then(async (s) => {
+          const keys = new Set((await s.keys()).map((x) => x.url))
+          e.ports[0].postMessage(files.every((f) => keys.has(new URL(f, self.registration.scope).href)))
+        })
+        .catch(() => e.ports[0].postMessage(false)),
     )
 })

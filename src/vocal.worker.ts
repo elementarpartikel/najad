@@ -101,9 +101,9 @@ function processVoice({ data, rate, scale, strength, gate, speed, harmony, blend
   }
   // Apply harmony after the lead, reusing the analysis and destination buffer.
   // Leave consonants unshifted instead of stacking several copies of them.
-  // A grain extends at most one detected period on either side. Use a
-  // rolling overlap buffer so long sustained tones need no extra clip-sized arrays.
-  const margin = (diff.length + 1) * dec
+  // Keep a full output period on either side even for the lower octave.
+  // Reuse a rolling buffer rather than allocating another pair of clip-sized arrays.
+  const margin = Math.ceil(2.5 * (diff.length + 1) * dec)
   const size = 2 * margin + 2
   const patch = new Float32Array(size),
     weights = new Float32Array(size)
@@ -145,13 +145,17 @@ function processVoice({ data, rate, scale, strength, gate, speed, harmony, blend
         while (src + period / 2 < dst) src += period
         const center = Math.round(src),
           to = Math.round(dst),
-          radius = Math.round(period)
+          radius = Math.min(margin - 1, Math.round(period / Math.min(1, ratio)))
         flush(to - margin)
         for (let j = -radius; j <= radius; j++) {
-          if (to + j < left || to + j >= right || center + j < 0 || center + j >= data.length) continue
+          // Two intact source periods per grain would reproduce the original
+          // pitch at exactly -12 semitones. Stretch one period across the octave.
+          const pos = center + (interval === -7 ? j / 2 : j)
+          if (to + j < left || to + j >= right || pos < 0 || pos > data.length - 1) continue
           const i = (to + j) % size
           const w = 0.5 + 0.5 * Math.cos((Math.PI * j) / radius)
-          patch[i] += data[center + j] * w
+          const sample = Number.isInteger(pos) ? data[pos] : (data[pos - 0.5] + data[pos + 0.5]) * 0.5
+          patch[i] += sample * w
           weights[i] += w
         }
         dst += period / ratio

@@ -12,7 +12,7 @@ function publish(next: State) {
   if (next === 'loading') timeout = window.setTimeout(() => publish('error'), 240000)
   for (const notify of listeners) notify()
 }
-function check(worker: ServiceWorker) {
+function check(worker: ServiceWorker, verify = false) {
   return new Promise<boolean>((resolve) => {
     const channel = new MessageChannel()
     function done(ok: boolean) {
@@ -20,10 +20,10 @@ function check(worker: ServiceWorker) {
       channel.port1.close()
       resolve(ok)
     }
-    const timer = setTimeout(() => done(false), 10000)
+    const timer = setTimeout(() => done(false), verify ? 120000 : 10000)
     channel.port1.onmessage = (e) => done(e.data === true)
     try {
-      worker.postMessage('check', [channel.port2])
+      worker.postMessage(verify ? 'verify' : 'check', [channel.port2])
     } catch {
       done(false)
     }
@@ -58,6 +58,7 @@ function inspect() {
   })
 }
 async function start(retry = false) {
+  ++generation
   publish('loading')
   if (!import.meta.env.PROD || !navigator.serviceWorker) return publish('error')
   try {
@@ -105,8 +106,10 @@ export async function offline() {
     publish('uncontrolled')
     return false
   }
-  const ok = await check(worker)
+  const token = generation
+  const ok = await check(worker, true)
   if (
+    token !== generation ||
     reg.installing ||
     reg.waiting ||
     worker !== reg.active ||
@@ -121,7 +124,10 @@ if (import.meta.env.PROD && navigator.serviceWorker) {
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.source !== registration?.active || registration?.installing || registration?.waiting) return
     if (e.data === 'repaired') inspect()
-    else if (e.data === 'repair-failed') publish('error')
+    else if (e.data === 'repair-failed' || e.data === 'damaged') {
+      ++generation
+      publish('error')
+    }
   })
   void navigator.storage?.persist?.().catch(() => false)
 }

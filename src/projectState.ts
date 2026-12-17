@@ -1,4 +1,24 @@
-import type { Song, Track } from './music'
+import type { Song, Track, Cycle } from './music'
+
+// Keep only the assets referenced by this snapshot. Older snapshots own their own references.
+export function compact(p: Song): Song {
+  if (!p.assets || !Object.keys(p.assets).length) return p
+  const files = new Set<string>()
+  for (const track of p.tracks)
+    for (const { sound } of track.clips) {
+      if (sound.file) files.add(sound.file)
+      if (sound.sampler) files.add(sound.sampler.file)
+    }
+  const entries = Object.entries(p.assets)
+  if (entries.every(([id]) => files.has(id))) return p
+  return { ...p, assets: Object.fromEntries(entries.filter(([id]) => files.has(id))) }
+}
+
+// Reapply the minimum after floating-point shifts, including when a region is moved to zero.
+export function fitCycle({ start, end }: Cycle): Cycle {
+  const left = Math.min(99999.75, Math.max(0, start))
+  return { start: left, end: Math.min(100000, Math.max(left + 0.25, end)) }
+}
 
 export function projectState(song: Song) {
   return { song, past: [] as Song[], future: [] as Song[], key: '', at: 0 }
@@ -40,7 +60,7 @@ export function projectReducer(state: State, action: Edit): State {
     const { at, key } = action
     const merge = key && key === state.key && at - state.at <= 500
     return {
-      song: action.song.tracks.length < song.tracks.length ? pruneGroups(action.song) : action.song,
+      song: compact(action.song.tracks.length < song.tracks.length ? pruneGroups(action.song) : action.song),
       past: merge ? past : [...past.slice(-39), song],
       future: [],
       key,

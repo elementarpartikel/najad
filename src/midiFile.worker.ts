@@ -39,7 +39,9 @@ function decode(data: ArrayBuffer): MidiSong {
     const active = new Map<number, Note>(),
       sustained = new Map<number, Map<number, Note>>()
     const finish = (n: Note, end: number) => {
-      n[2] = Math.max(0.01, end - n[0])
+      // Keep exact tick lengths until the clip boundaries are known. Simultaneous
+      // on/off events still need a positive length shorter than one tick at maximum PPQ.
+      n[2] = Math.max(0.00001, end - n[0])
     }
     for (const e of events) {
       tick += e.deltaTime
@@ -61,10 +63,8 @@ function decode(data: ArrayBuffer): MidiSong {
         }
       }
       if (e.type === 'trackName') {
+        // midi-file exposes raw bytes. Trimming before decoding can remove a UTF-8 continuation byte.
         name = e.text
-          .slice(0, 100)
-          .replace(/[\x00-\x1f]/g, '')
-          .trim()
         try {
           name = new TextDecoder('utf-8', { fatal: true }).decode(
             Uint8Array.from(name, (c) => c.charCodeAt(0)),
@@ -72,6 +72,11 @@ function decode(data: ArrayBuffer): MidiSong {
         } catch {
           /* Latin-1 */
         }
+        name = name
+          .replace(/[\x00-\x1f]/g, '')
+          .trim()
+          .slice(0, 120)
+          .replace(/[\ud800-\udbff]$/, '')
       }
       if (!('channel' in e)) continue
       const ch = e.channel

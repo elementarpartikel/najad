@@ -14,6 +14,7 @@ import {
 import { presets } from './bank'
 import * as audio from './audio'
 import { timelineNotes } from './midiFile'
+import type { TuneObject } from 'abcjs'
 
 function spell(n: number, accidentals: Map<string, boolean>) {
   const octave = Math.floor(n / 12) - 1,
@@ -25,13 +26,18 @@ function spell(n: number, accidentals: Map<string, boolean>) {
   accidentals.set(raw, sharp)
   return sign + raw
 }
+// A short note must remain to the left of a rest or the end of the clip.
+const writtenStart = (x: number, len: number, steps: number) =>
+  Math.min(Math.round(x), Math.ceil(x + len) - 1, steps - 1)
 function notation(p: Song, notes: Note[], steps: number, bass: boolean, shift: number) {
   const bar = barLength(p) * 4
-  const grid = notes.map(([x, n, len]) => ({
-    x: Math.round(x),
-    n: bound(n + shift, 0, 127),
-    to: Math.max(Math.round(x) + 1, Math.round(x + len)),
-  }))
+  const beam = p.meter === '6/8' ? 6 : 4
+  const ties: { from: boolean; to: boolean }[][] = []
+  let sustained = new Set<number>()
+  const grid = notes.map(([x, n, len]) => {
+    const start = writtenStart(x, len, steps)
+    return { x: start, n: bound(n + shift, 0, 127), to: Math.max(start + 1, Math.round(x + len)) }
+  })
   const starts = new Map<number, number>()
   let code = 'X:1\nM:' + (p.meter ?? '4/4') + '\nL:1/16\nK:C clef=' + (bass ? 'bass' : 'treble') + '\n'
   const acc = new Map<string, boolean>()
@@ -48,18 +54,36 @@ function notation(p: Song, notes: Note[], steps: number, bass: boolean, shift: n
       .filter((n) => n.x <= x && n.to > x)
       .sort((a, b) => a.n - b.n || b.to - a.to)
       .filter((n, i, a) => !i || a[i - 1].n !== n.n)
-    const tied = (n: (typeof active)[number]) => (n.to > x + len && x + len < steps ? '-' : '')
+    if (active.length)
+      ties.push(active.map((n) => ({ from: sustained.has(n.n), to: n.to > x + len && x + len < steps })))
+    sustained = new Set(active.filter((n) => n.to > x + len).map((n) => n.n))
     const dur = len === 1 ? '' : String(len)
     starts.set(code.length, x)
     if (!active.length) code += 'z' + dur
-    else if (active.length === 1) code += spell(active[0].n, acc) + dur + tied(active[0])
-    else code += '[' + active.map((n) => spell(n.n, acc) + tied(n)).join('') + ']' + dur
+    else if (active.length === 1) code += spell(active[0].n, acc) + dur
+    else code += '[' + active.map((n) => spell(n.n, acc)).join('') + ']' + dur
     x += len
     if (x === steps) code += '|]'
     else if (x % bar === 0) code += '|' + (x % (bar * 4) === 0 ? '\n' : '')
-    else if (x % 4 === 0) code += ' '
+    else if (x % beam === 0) code += ' '
   }
-  return { code, starts }
+  // abcjs parses chord ties by position. Associate them by pitch instead, even when
+  // the next event is a single note or the continuing voice moves within a chord.
+  function afterParsing(tune: TuneObject) {
+    let index = 0
+    for (const line of tune.lines) {
+      for (const item of line.staff?.[0]?.voices?.[0] ?? []) {
+        if (item.el_type !== 'note' || !item.pitches?.length) continue
+        const segment = ties[index++]
+        item.pitches.forEach((pitch, i) => {
+          if (segment?.[i]?.from) pitch.endTie = true
+          if (segment?.[i]?.to) pitch.startTie = {}
+        })
+      }
+    }
+    return tune
+  }
+  return { code, starts, afterParsing }
 }
 type Source = { t: Track; c: Clip }
 type Props = {
@@ -108,7 +132,7 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
       preset: false,
       name: 'Min melodi',
       notes: [],
-      beats: bar,
+      beats: barLength(p) * 4, // Start a new melody with four measures.
     },
   )
   const notes = sound.notes!,
@@ -118,25 +142,19 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
     [duration, rhythm] = useState(4),
     [chord, stack] = useState(false)
   const [bass, clef] = useState(sound.kind === 1),
-    [full, scope] = useState(false),
+    [expanded, scope] = useState<Note[]>(),
     [playing, listen] = useState(false),
     [msg, info] = useState('')
   const history = useRef<{ notes: Note[]; cursor: number }[]>([])
   const [ready, rendered] = useState(false)
   const staff = useRef<HTMLDivElement>(null),
     paper = useRef<HTMLDivElement>(null)
+  const full = !!expanded
   const score = useMemo(() => {
-    if (!full || !source) return notation(p, notes, steps, bass, shift)
-    const t = { ...source.t, clips: source.t.clips.map((c) => (c === source.c ? { ...c, sound } : c)) }
-    const ns = timelineNotes(t, p)
-    return notation(
-      p,
-      ns,
-      Math.max(1, Math.ceil(Math.max(0, ...ns.map(([x, , d]) => x + d)) / bar)) * bar,
-      bass,
-      0,
-    )
-  }, [full, sound, bass])
+    if (!expanded) return notation(p, notes, steps, bass, shift)
+    const size = Math.max(0, ...expanded.map(([x, , d]) => x + d))
+    return notation(p, expanded, Math.max(1, Math.ceil(size / bar)) * bar, bass, 0)
+  }, [expanded, sound, bass])
   useEffect(() => {
     let alive = true
     rendered(false)
@@ -144,6 +162,7 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
       .then(({ default: renderAbc }) => {
         if (!alive) return
         renderAbc(staff.current!, score.code, {
+          afterParsing: score.afterParsing,
           oneSvgPerLine: true,
           staffwidth: 760,
           add_classes: true,
@@ -187,41 +206,69 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
     set({ ...sound, notes: next.sort((a, b) => a[0] - b[0] || a[1] - b[1]) })
     if (move) go(Math.min(steps, cursor + duration))
   }
-  const here = ([x]: Note) => Math.round(x) === cursor
+  const here = ([x, , len]: Note) => writtenStart(x, len, steps) === cursor
   function enter(n?: number) {
-    const kept: Note[] =
-      n === undefined
-        ? notes.flatMap<Note>((note) => {
-            const [x, pitch, len, v] = note
-            if (x >= cursor && x < cursor + duration) return []
-            if (x < cursor && x + len > cursor) return [[x, pitch, Math.max(0.01, cursor - x), v]]
-            return [note]
-          })
-        : notes.filter((a) => !here(a) || (chord && a[1] !== n))
+    const kept = notes.flatMap<Note>((note) => {
+      const [x, pitch, len, v] = note
+      if (n !== undefined && chord && pitch !== n) return [note]
+      // Rest entry must target the same written onsets as note entry and deletion.
+      const start = writtenStart(x, len, steps)
+      if (start >= cursor && start < cursor + (n === undefined ? duration : 1)) return []
+      if (x < cursor && x + len > cursor) return cursor - x < 0.01 ? [] : [[x, pitch, cursor - x, v ?? 1]]
+      return [note]
+    })
     if (n !== undefined) {
-      kept.push([cursor, n, Math.min(duration, steps - cursor)])
+      const next = kept.reduce(
+        (end, [x, pitch]) => (x > cursor && (!chord || pitch === n) ? Math.min(x, end) : end),
+        steps,
+      )
+      kept.push([cursor, n, Math.min(duration, next - cursor)])
+    }
+    update(kept, !chord || n === undefined)
+    if (n !== undefined && kept.length <= 512) {
       const release = audio.press(sound, p, n, () => info('Tonen kunde inte spelas.'))
       setTimeout(release, 240)
     }
-    update(kept, !chord || n === undefined)
   }
   const canPrintTrack =
     source &&
     source.t.clips.every((c) => c.start + c.len <= (64 * bar) / 4) &&
-    source.t.clips.reduce(
-      (s, c) => s + (c.sound.notes?.length ?? 0) * Math.ceil(c.len / (c.sound.beats ?? 1) + 1),
-      0,
-    ) < 4096
+    source.t.clips.reduce((s, c) => {
+      const draft = c === source.c ? sound : c.sound
+      return s + (draft.notes?.length ?? 0) * Math.ceil(c.len / (draft.beats ?? 1) + 1)
+    }, 0) < 4096
+  function showTrack() {
+    if (full) return scope(undefined)
+    if (!source || !canPrintTrack) return
+    // Expand outside render so that a failed preview keeps unsaved notes.
+    try {
+      const clips = source.t.clips.map((c) => (c === source.c ? { ...c, sound } : c))
+      scope(timelineNotes({ ...source.t, clips }, p))
+      info('')
+    } catch {
+      info('Kunde inte visa hela spåret. Du kan fortsätta redigera och spara klippet.')
+    }
+  }
+  const printed = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    const clean = () => {
+      printed.current?.remove()
+      printed.current = null
+    }
+    window.addEventListener('afterprint', clean)
+    return () => {
+      window.removeEventListener('afterprint', clean)
+      clean()
+    }
+  }, [])
   function print() {
+    printed.current?.remove()
     const sheet = paper.current!.cloneNode(true) as HTMLElement
     sheet.classList.add('printedScore')
     sheet.querySelectorAll('.atCursor').forEach((n) => n.classList.remove('atCursor'))
     document.body.appendChild(sheet)
-    try {
-      window.print()
-    } finally {
-      sheet.remove()
-    }
+    printed.current = sheet
+    window.print()
   }
   return (
     <>
@@ -233,7 +280,7 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
               value={sound.voice}
               onChange={(e) => {
                 const v = presets.find((s) => s.voice === e.target.value)!
-                set({ ...sound, kind: v.kind, voice: v.voice })
+                set({ ...sound, kind: v.kind, voice: v.voice, category: v.category, pack: v.pack })
                 clef(v.kind === 1)
               }}
             >
@@ -264,10 +311,10 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
         <button onClick={() => clef(!bass)}>{bass ? 'F-klav' : 'G-klav'}</button>
         {source && (
           <button
-            disabled={!canPrintTrack}
+            disabled={!full && !canPrintTrack}
             title="Högst 64 takter och cirka 2 000 toner"
             aria-pressed={full}
-            onClick={() => scope(!full)}
+            onClick={showTrack}
           >
             Visa hela spåret
           </button>
@@ -385,6 +432,11 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
       )}
       <div className="stageRow">
         {msg && <span role="alert">{msg}</span>}
+        {source && !canPrintTrack && (
+          <span role="status">
+            Spåret är för långt eller har för många toner för helvisning. Du kan spara klippet som vanligt.
+          </span>
+        )}
         <button
           disabled={!notes.length}
           onClick={() => {

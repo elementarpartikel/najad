@@ -5,9 +5,20 @@ export type PatternJob = {
   signals: Float32Array[]
   zones?: { gain: number; offset: number; root: number; index: number }[]
 }
-export const struckAt = (step: number, s: Sound) =>
-  step + (s.kind === 0 && Math.floor(step) % 2 === 1 ? (s.swing ?? 0) * 0.5 : 0)
+// Match the closest visible pad. A late attack in the final cell belongs to this loop.
+export function drumCell(step: number, total: number) {
+  return Math.min(Math.round(step), Math.ceil(total) - 1)
+}
+// Only the onset wraps. A sample tail must never bleed into the start of the clip.
+export function struckAt(step: number, s: Sound) {
+  if (s.kind !== 0 || drumCell(step, (s.beats ?? Infinity) * 4) % 2 !== 1) return step
+  const hit = step + (s.swing ?? 0) * 0.5
+  return s.beats ? hit % (4 * s.beats) : hit
+}
 export const drumGain = (s: Sound, n: number, v = 1) => (s.drumLevels?.[n] ?? 1) * v
+// One-pole low-pass shared with the live Web Audio filter.
+export const toneCoefficient = (tone = 1, rate = 44100) =>
+  tone === 1 ? 1 : 1 - Math.exp((-2 * Math.PI * 200 * 100 ** tone) / rate)
 // Each pattern is rendered once per tempo. Playback and WAV export share the same samples.
 // Interpolate one shared sine table. The tonal loops otherwise evaluate
 // multiple transcendental functions for each sample of each note.
@@ -46,7 +57,7 @@ function sequence({ sound: s, bpm, signals, zones }: PatternJob) {
   if (s.kind === 0) {
     for (const [x, n, , v] of s.notes!) {
       const data = signals[n]
-      const pos = Math.round(struckAt(x, s) * step)
+      const pos = Math.min(out.length - 1, Math.round(struckAt(x, s) * step))
       const level = drumGain(s, n, v) * (!s.voice && !s.drums?.[n] && x % 4 !== 0 ? 0.8 : 1)
       const count = Math.min(data.length, out.length - pos)
       for (let j = 0; j < count; j++)
@@ -110,12 +121,11 @@ function sequence({ sound: s, bpm, signals, zones }: PatternJob) {
 export function renderPattern(job: PatternJob) {
   const s = job.sound
   const data = sequence(job)
-  const cutoff = 200 * 100 ** (s.tone ?? 1),
-    a = 1 - Math.exp((-2 * Math.PI * cutoff) / 44100)
+  const a = s.kind === 0 ? 1 : toneCoefficient(s.tone)
   let y = 0
   if (s.tone !== undefined || s.level !== undefined)
     for (let j = 0; j < data.length; j++) {
-      y += (data[j] - y) * (s.kind === 0 || s.tone === undefined || s.tone === 1 ? 1 : a)
+      y += (data[j] - y) * a
       data[j] = y * (s.level ?? 1)
     }
 

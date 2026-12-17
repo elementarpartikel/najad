@@ -193,6 +193,12 @@ try {
   await fresh()
   await btn('Noteditor')
   await page.locator('.abcjs-rest').first().waitFor()
+  await page.evaluate(() => document.documentElement.classList.add('moreContrast', 'largeRead'))
+  const keys = await page
+    .locator('.pitchKeys button')
+    .evaluateAll((nodes) => nodes.slice(1, 3).map((n) => getComputedStyle(n).backgroundColor))
+  assert.notEqual(keys[0], keys[1])
+  await page.evaluate(() => document.documentElement.classList.remove('moreContrast', 'largeRead'))
   await btn('Ackord')
   await btn('C4')
   await btn('E4')

@@ -1,5 +1,4 @@
 import { masterBus, peakGain } from './master'
-import { adjustment } from './latency'
 import { tailFrames, tailSeconds } from './levels'
 import { drumGain, type PatternJob } from './pattern'
 import { renderQueued } from './patternQueue'
@@ -23,14 +22,23 @@ const decoder = new OfflineAudioContext(2, 1, 44100)
 function pool(mib: number) {
   return { buffers: new Map<string | Sound, AudioBuffer>(), bytes: 0, limit: mib * 1024 * 1024 }
 }
-const libraryPool = pool(32)
+const libraryPool = pool(20)
+const sequences = pool(12)
 const recordingPool = pool(
   ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4) <= 2 ? 56 : 104,
 )
 const loading = new Map<string | Sound, Promise<AudioBuffer>>()
 const byteSize = (b: AudioBuffer) => b.length * b.numberOfChannels * 4
-function cached(key: string | Sound, load: () => Promise<AudioBuffer>) {
-  const cache = typeof key === 'string' && key.startsWith('user:') ? recordingPool : libraryPool
+const jobs = new WeakMap<AbortSignal, typeof loading>()
+function cached(key: string | Sound, load: () => Promise<AudioBuffer>, signal?: AbortSignal) {
+  const requests = signal ? (jobs.get(signal) ?? new Map<string | Sound, Promise<AudioBuffer>>()) : loading
+  if (signal) jobs.set(signal, requests)
+  const cache =
+    typeof key === 'string' && key.startsWith('user:')
+      ? recordingPool
+      : typeof key === 'string' && key.startsWith('sequence:')
+        ? sequences
+        : libraryPool
   const { buffers } = cache
   const hit = buffers.get(key)
   if (hit) {
@@ -38,11 +46,11 @@ function cached(key: string | Sound, load: () => Promise<AudioBuffer>) {
     buffers.set(key, hit)
     return Promise.resolve(hit)
   }
-  const pending = loading.get(key)
+  const pending = requests.get(key)
   if (pending) return pending
   const request = load()
     .then((b) => {
-      if (byteSize(b) > cache.limit) return b
+      if (buffers.has(key) || byteSize(b) > cache.limit) return b
       cache.bytes += byteSize(b)
       buffers.set(key, b)
       while (cache.bytes > cache.limit && buffers.size) {
@@ -52,8 +60,8 @@ function cached(key: string | Sound, load: () => Promise<AudioBuffer>) {
       }
       return b
     })
-    .finally(() => loading.delete(key))
-  loading.set(key, request)
+    .finally(() => requests.delete(key))
+  requests.set(key, request)
   return request
 }
 const personal = new WeakMap<Blob, string>()
@@ -66,8 +74,16 @@ function assetKey(blob: Blob) {
   }
   return id
 }
+const largeRecordings = new WeakMap<Blob, WeakRef<AudioBuffer>>()
 export function decode(blob: Blob) {
-  return cached(assetKey(blob), async () => decoder.decodeAudioData(await blob.arrayBuffer()))
+  if (!blob) return Promise.reject(Error('Ljudfil saknas'))
+  const recent = largeRecordings.get(blob)?.deref()
+  if (recent) return Promise.resolve(recent)
+  return cached(assetKey(blob), async () => {
+    const data = await decoder.decodeAudioData(await blob.arrayBuffer())
+    if (byteSize(data) > recordingPool.limit) largeRecordings.set(blob, new WeakRef(data))
+    return data
+  })
 }
 function sample(name: string) {
   return cached(name, async () => {
@@ -82,7 +98,7 @@ function sample(name: string) {
   })
 }
 const patternKeys = new WeakMap<Sound, string>()
-export function source(s: Sound, p: Song): Promise<AudioBuffer> {
+export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBuffer> {
   if (s.file) {
     if (p.assets[s.file]) return decode(p.assets[s.file])
     if (s.beats && s.bpm && s.bpm !== p.bpm && s.kind !== 0)
@@ -91,6 +107,7 @@ export function source(s: Sound, p: Song): Promise<AudioBuffer> {
       )
     return sample(s.file)
   }
+  if (s.sampler && !p.assets[s.sampler.file]) return Promise.reject(Error('Sampling saknas'))
   const shift = s.kind === 0 ? 0 : transpose(p)
   let signature = patternKeys.get(s)
   if (!signature) {
@@ -116,14 +133,19 @@ export function source(s: Sound, p: Song): Promise<AudioBuffer> {
     ':' +
     (s.sampler ? assetKey(p.assets[s.sampler.file]) : '') +
     signature
-  return cached(key, async () => {
-    const buf = await sequence(
-      shift ? { ...s, notes: s.notes!.map(([x, n, l, v]) => [x, n + shift, l, v]) } : s,
-      p.bpm,
-      s.sampler ? await decode(p.assets[s.sampler.file]) : undefined,
-    )
-    return buf
-  })
+  return cached(
+    key,
+    async () => {
+      const buf = await sequence(
+        shift ? { ...s, notes: s.notes!.map(([x, n, l, v]) => [x, n + shift, l, v]) } : s,
+        p.bpm,
+        s.sampler ? await decode(p.assets[s.sampler.file]) : undefined,
+        signal,
+      )
+      return buf
+    },
+    signal,
+  )
 }
 function drumSample(s: Sound, n: number) {
   const voice = s.voice ? voiceByName.get(s.voice) : undefined
@@ -149,7 +171,8 @@ async function drumBuffer(s: Sound, n: number) {
     return buf
   })
 }
-async function sequence(sound: Sound, bpm: number, user?: AudioBuffer) {
+async function sequence(sound: Sound, bpm: number, user?: AudioBuffer, signal?: AbortSignal) {
+  signal?.throwIfAborted()
   const job: PatternJob = { sound, bpm, signals: [] }
   if (user) job.signals.push(user.getChannelData(0))
   else if (sound.kind === 0) {
@@ -169,7 +192,7 @@ async function sequence(sound: Sound, bpm: number, user?: AudioBuffer) {
       job.signals = buffers.map((buf) => buf.getChannelData(0))
     }
   }
-  const data = await renderQueued(job)
+  const data = await renderQueued(job, signal)
   const buf = decoder.createBuffer(1, data.length, 44100)
   buf.copyToChannel(data, 0)
   return buf
@@ -226,7 +249,8 @@ export function press(sound: Sound, p: Song, n: number, fail: () => void, veloci
         filter.type = 'lowpass'
         filter.frequency.value = 200 * 100 ** (sound.tone ?? 1)
         node.connect(filter).connect(gain)
-        level *= (sound.level ?? 1) * (zone?.gain ?? 1) * (sound.kind === 1 ? 1.12 : 0.72)
+        level *=
+          (sound.level ?? 1) * (zone?.gain ?? 1) * (sound.sampler ? 0.8 : sound.kind === 1 ? 1.12 : 0.72)
         if (sound.sampler) {
           node.playbackRate.value = 2 ** ((pitch - sound.sampler.root) / 12)
           node.loop = sound.sampler.loop
@@ -246,7 +270,7 @@ export function press(sound: Sound, p: Song, n: number, fail: () => void, veloci
 }
 type Channel = {
   envelope: GainNode
-  analyser?: AnalyserNode
+  analysers?: AnalyserNode[]
   input: GainNode
   fx: ReturnType<typeof rack>
   gain: GainNode
@@ -275,7 +299,7 @@ function mixer(ac: BaseAudioContext, p: Song) {
     const envelope = ac.createGain()
     gain.connect(envelope).connect(pan).connect(master)
     const input = ac.createGain()
-    const pre = t.amp ? ampChain(ac, input, t.amp) : input
+    const pre = t.amp ? ampChain(ac, input, t.amp).output : input
     channels.set(t.id, { envelope, input, fx: rack(ac, pre, gain, p.bpm), gain, pan })
   }
   let project = p
@@ -304,9 +328,9 @@ function mixer(ac: BaseAudioContext, p: Song) {
         ch.fx.update(t.effects)
         ch.gain.gain.value = muted(t, song) ? 0 : t.volume * (groupFor(t, song)?.volume ?? 1)
         ch.pan.pan.cancelScheduledValues(ac.currentTime)
-        ch.pan.pan.value = t.pan
+        ch.pan.pan.setValueAtTime(t.pan, ac.currentTime)
         ch.envelope.gain.cancelScheduledValues(ac.currentTime)
-        ch.envelope.gain.value = 1
+        ch.envelope.gain.setValueAtTime(1, ac.currentTime)
       }
     }
     for (const s of segments) {
@@ -319,7 +343,7 @@ function mixer(ac: BaseAudioContext, p: Song) {
   return { master, output, channels, update, levels, scheduleCurves, masterSettings: bus?.update }
 }
 type Mix = ReturnType<typeof mixer>
-export async function prepare(p: Song, from = 0, to = Infinity) {
+export async function prepare(p: Song, from = 0, to = Infinity, signal?: AbortSignal) {
   const entries = p.tracks.flatMap((t) =>
     t.clips.filter((c) => c.start + c.len > from && c.start < to).map((c) => ({ id: t.id, c })),
   )
@@ -329,9 +353,10 @@ export async function prepare(p: Song, from = 0, to = Infinity) {
   await Promise.all(
     Array.from({ length: Math.min(4, entries.length) }, async () => {
       while (index < entries.length) {
+        signal?.throwIfAborted()
         const i = index++,
           entry = entries[i]
-        data[i] = { ...entry, buf: await source(entry.c.sound, p) }
+        data[i] = { ...entry, buf: await source(entry.c.sound, p, signal) }
       }
     }),
   )
@@ -367,7 +392,8 @@ function schedule(
       .linearRampToValueAtTime(1, t + fade)
       .setValueAtTime(1, t + duration - fade)
       .linearRampToValueAtTime(0, t + duration)
-    node.start(t, ((c.offset + skip) * beat * ratio) % buf.duration)
+    const offset = (c.offset + skip) * beat * ratio
+    node.start(t, node.loop ? offset % buf.duration : offset)
     node.stop(t + duration)
     nodes.push(node)
   }
@@ -388,14 +414,21 @@ const samples = new Float32Array(512)
 export function channelPeak(id: string) {
   const channel = live?.channels.get(id)
   if (!channel) return 0
-  if (!channel.analyser) {
-    channel.analyser = context.createAnalyser()
-    channel.analyser.fftSize = samples.length
-    channel.pan.connect(channel.analyser)
+  if (!channel.analysers) {
+    const split = context.createChannelSplitter(2)
+    channel.pan.connect(split)
+    channel.analysers = [0, 1].map((i) => {
+      const analyser = context.createAnalyser()
+      analyser.fftSize = samples.length
+      split.connect(analyser, i)
+      return analyser
+    })
   }
-  channel.analyser.getFloatTimeDomainData(samples)
   let peak = 0
-  for (const value of samples) peak = Math.max(peak, Math.abs(value))
+  for (const analyser of channel.analysers) {
+    analyser.getFloatTimeDomainData(samples)
+    for (const value of samples) peak = Math.max(peak, Math.abs(value))
+  }
   return peak
 }
 export function peaks() {
@@ -411,12 +444,17 @@ export function peaks() {
 export function monitorMaster(settings: Song['mastering']) {
   live?.masterSettings?.(settings)
 }
+const outputDelay = (ac: AudioContext) => (ac.baseLatency || 0) + (ac.outputLatency || 0)
+let preparing: { controller: AbortController; song: Song } | undefined
 export function mixChange(p: Song) {
+  if (preparing) preparing.song = p
   live?.update(p)
   if (clickBus) clickBus.gain.value = p.master * 0.6
 }
 export function halt() {
   serial++
+  preparing?.controller.abort()
+  preparing = undefined
   clearInterval(metronome)
   clickBus?.disconnect()
   clickBus = undefined
@@ -437,8 +475,20 @@ export async function play(
   halt()
   const token = serial,
     ac = unlock()
-  const data = await prepare(p, region?.start ?? from, region?.end)
+  const request = (preparing = { controller: new AbortController(), song: p })
+  let data: Awaited<ReturnType<typeof prepare>>
+  try {
+    if (ac.state !== 'running') await ac.resume()
+    data = await prepare(p, region?.start ?? from, region?.end, request.controller.signal)
+  } catch (e) {
+    if (token !== serial) return false
+    request.controller.abort()
+    throw e
+  } finally {
+    if (preparing === request) preparing = undefined
+  }
   if (token !== serial) return false
+  p = request.song
   live = mixer(ac, p)
   if (click) {
     clickBus = ac.createGain()
@@ -506,7 +556,7 @@ export async function play(
     tick()
     metronome = setInterval(tick, 85)
   }
-  onStart?.(Math.max(0, start - ac.currentTime) + (ac.outputLatency || 0))
+  onStart?.(Math.max(0, start - ac.currentTime) + outputDelay(ac))
   return true
 }
 let previewNode: AudioBufferSourceNode | undefined,
@@ -569,6 +619,7 @@ export function editorTransport(
     timer: number | undefined,
     stopped = false,
     origin = Infinity
+  const controller = new AbortController()
   const sources = new Set<AudioScheduledSourceNode>()
   function hold(node: AudioScheduledSourceNode) {
     sources.add(node)
@@ -576,6 +627,7 @@ export function editorTransport(
   }
   function stop() {
     stopped = true
+    controller.abort()
     window.clearInterval(timer)
     bus.disconnect()
     backing?.output.disconnect()
@@ -592,10 +644,12 @@ export function editorTransport(
     if (!bank.has(id)) bank.set(id, await drumBuffer(s, n))
   }
   async function start() {
+    if (ac.state !== 'running') await ac.resume()
+    if (stopped) return
     const drums = sound.kind === 0
     const [data, buf] = await Promise.all([
-      recording ? prepare(p, at, at + total / 4) : Promise.resolve([]),
-      !drums && sound.notes!.length ? source(sound, p) : Promise.resolve(null),
+      recording ? prepare(p, at, at + total / 4, controller.signal) : Promise.resolve([]),
+      !drums && sound.notes!.length ? source(sound, p, controller.signal) : Promise.resolve(null),
       drums ? Promise.all([0, 1, 2, 3, 4].map((n) => load(sound, n))) : null,
     ])
     if (stopped) return
@@ -668,8 +722,9 @@ export function editorTransport(
       fail()
     }
   })
-  const offset = ((ac.outputLatency || 0) + adjustment() / 1000) / unit
-  return { time: recording ? () => time() - offset : time, stop, total }
+  // Only the playback path delays the beat heard by a keyboard player.
+  const noteTime = () => time() - outputDelay(ac) / unit
+  return { time: recording ? noteTime : time, noteTime, stop, total }
 }
 export function extraSeconds(p: Song) {
   const last = end(p)
@@ -690,8 +745,9 @@ export async function wav(p: Song, includeTail = true) {
     ac = new OfflineAudioContext(2, minimum + Math.ceil(extra * rate), rate)
   schedule(ac, mixer(ac, p), p, await prepare(p), 0, 0)
   const buffer = await ac.startRendering()
+  const gain = p.mastering?.normalize ? peakGain(buffer) : 1
   const frames = extra
-    ? tailFrames([buffer.getChannelData(0), buffer.getChannelData(1)], minimum, rate)
+    ? tailFrames([buffer.getChannelData(0), buffer.getChannelData(1)], minimum, rate, gain)
     : minimum
   if (extra && frames === buffer.length) {
     for (let channel = 0; channel < 2; channel++) {
@@ -700,7 +756,7 @@ export async function wav(p: Song, includeTail = true) {
       for (let j = 0; j < fade; j++) data[frames - 1 - j] *= j / fade
     }
   }
-  return encodeWav(buffer, p.mastering?.normalize ? peakGain(buffer) : 1, frames)
+  return encodeWav(buffer, gain, frames)
 }
 export function encodeWav(rendered: AudioBuffer, gain = 1, frames = rendered.length) {
   const rate = rendered.sampleRate,

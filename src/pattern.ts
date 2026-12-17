@@ -48,7 +48,9 @@ function sequence({ sound: s, bpm, signals, zones }: PatternJob) {
       const data = signals[n]
       const pos = Math.round(struckAt(x, s) * step)
       const level = drumGain(s, n, v) * (!s.voice && !s.drums?.[n] && x % 4 !== 0 ? 0.8 : 1)
-      for (let j = 0; j < data.length; j++) out[(pos + j) % out.length] += data[j] * level
+      const count = Math.min(data.length, out.length - pos)
+      for (let j = 0; j < count; j++)
+        out[pos + j] += data[j] * level * Math.min(1, (out.length - pos - j) / 120)
     }
     return out
   }

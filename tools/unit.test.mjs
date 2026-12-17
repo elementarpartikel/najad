@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { projectReducer, projectState, withTrack } from '../src/projectState.ts'
@@ -71,4 +72,20 @@ test('Syntes ger samma ljud vid omrendering och bevarar samplerdata', () => {
   })
   assert(data.every(Number.isFinite))
   assert.deepEqual(signal, before)
+})
+test('Sista trumslaget lindas inte tillbaka till första slaget', () => {
+  const sound = { kind: 0, beats: 1, notes: [[3, 0, 1]] }
+  const out = renderPattern({ sound, bpm: 120, signals: [new Float32Array(10000).fill(0.5)] })
+  assert(out.slice(0, 16000).every((v) => v === 0))
+  assert(out.slice(17000).some((v) => v > 0))
+})
+test('Svansens hörbarhet tar hänsyn till normalisering', () => {
+  const samples = new Float32Array(1000)
+  samples[500] = 0.00002
+  assert.equal(tailFrames([samples], 100, 1000, 2), 541)
+})
+test('Samma säkerhetspolicy online och offline och samma pilotguide', () => {
+  const csp = fs.readFileSync('netlify.toml', 'utf8').match(/Content-Security-Policy = "([^"]+)"/)[1]
+  assert(fs.readFileSync('tools/worker.js', 'utf8').includes('"' + csp + '"'))
+  assert.deepEqual(fs.readFileSync('pilot/Pilotguide.html'), fs.readFileSync('public/pilot.html'))
 })

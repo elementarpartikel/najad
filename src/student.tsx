@@ -83,7 +83,11 @@ export function Student({
           <Plus /> Börja i ett nytt projekt
         </button>
       )}
-      <progress max={4} value={done.filter(Boolean).length + Number(heard)} />
+      <progress
+        aria-label="Framsteg i låtdelen"
+        max={4}
+        value={done.filter(Boolean).length + Number(heard)}
+      />
       <small>
         {index ? 'Refrängen börjar efter åtta slag.' : 'Ljuden börjar tillsammans från start.'} Du kan alltid
         ångra.
@@ -109,7 +113,7 @@ export function Student({
       </button>
       {heard && next < 0 && (
         <>
-          <b>Klart! Prova att ändra volymen på ett spår.</b>
+          <b role="status">Klart! Prova att ändra volymen på ett spår.</b>
           {!index ? (
             <button
               onClick={() => {

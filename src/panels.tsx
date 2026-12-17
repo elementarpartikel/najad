@@ -151,6 +151,11 @@ export function Effects({
             value={query}
             onChange={(e) => search(e.target.value)}
           />
+          {query && (
+            <Btn label="Rensa effektsökning" onClick={() => search('')}>
+              <X />
+            </Btn>
+          )}
         </label>
         <div className="filters">
           {['Alla', ...new Set(categories)].map((s) => (

@@ -1,15 +1,22 @@
-# Najad Studio 0.11.0
+# Najad Studio 0.11.1
 
 En svenskspråkig musikstudio för Chrome. Inga elevkonton, externa typsnitt, analysverktyg eller molntjänster behövs. Inspelat och importerat ljud stannar på enheten när du arbetar i studion.
 
-## Nytt i 0.11.0
+## Nytt i 0.11.1
+
+- **Offlinekontroll.** Efter en hård omladdning kan fliken sakna tillgång till offlinepaketet. Om du ser **Ladda om för offline**, spara låten, tryck Ctrl + R och vänta på **Redo offline**. Kontrollera gärna med wifi avstängt.
+- **Säkrare projektfiler.** Studion kontrollerar att projektets struktur kan läsas tillbaka innan du skriver över en fil. En låt kan ha upp till 128 spår, högst 2 000 klipp per spår och upp till 256 MiB egna ljud som används av klippen. Bibliotekets ljud räknas separat.
+- **Redigering.** I en automationsbana skapar Enter en punkt på första lediga steg. Flytta den med piltangenterna. Mixerns reglage visar nivå i dB. Skift + pil ändrar med 1 dB och dubbelklick återställer grundnivån.
+- **Inspelning.** Du kan ändra förstärkarens reglage medan gitarrloopen spelar. Varm bas ger referenstonerna E1, A1, D2 och G2. I elevläge hittar du inspelningskompensationen under **Arkiv → Projektinställningar**.
+
+## Så arbetar du med filer och ljud
 
 - **Öppna och spara en fil.** I Chrome kan du välja **Arkiv → Öppna projekt** (Ctrl + O) eller öppna en `.najad`-fil med den installerade appen där systemet erbjuder det. Välj en lokal mapp för offlinearbete. Chrome eller skolan kan begränsa filkoppling och skrivåtkomst.
-- **Ctrl + S** sparar till den valda filen. Första gången får du välja plats om ingen fil är kopplad. Filnamnet visas under **Spara projektfil** i Arkiv. **Ctrl + Skift + S** sparar som en ny fil. Om storlek eller ändringstid har ändrats på disk stoppas vanlig sparning. Välj då en ny fil. Kopplingen gäller tills projektet byts eller fönstret laddas om.
-- **Sparat lokalt** gäller alltid webbläsarens autosparning. Lärarens lektionsfil på disk ändras först när du själv sparar dit. Använd **Mina projekt → Importera projekt** och **Exportera → Najad-projekt** för att arbeta med en fristående kopia eller om filväljaren är spärrad.
-- **Flera flikar.** Om samma lokala projekt redan är öppet vid start får den nya fliken en egen låt med tillägget *flikkopia*. Ändringar i kopian synkas inte tillbaka. I Mina projekt skyddas en låt som är öppen i en annan flik mot att öppnas för redigering, döpas om eller raderas därifrån. Skyddet använder Web Locks i samma webbläsarprofil.
+- **Ctrl + S** sparar till den valda filen. Första gången får du välja plats om ingen fil är kopplad. Filnamnet visas under **Spara projektfil** i Arkiv. **Ctrl + Skift + S** sparar som en ny fil. Om storlek eller ändringstid har ändrats på disk stoppas vanlig sparning. Välj då en ny fil. Kopplingen sparas per lokalt projekt när Chrome tillåter det. Chrome kan fråga om skrivåtkomst på nytt. Välj **Arkiv → Koppla loss fil** om du vill ta bort kopplingen. Filen ligger kvar på disk.
+- **Sparat lokalt** gäller alltid webbläsarens autosparning. Lärarens lektionsfil på disk ändras först när du själv sparar dit. Även **Mina projekt → Importera projekt** kan koppla den valda filen till låten. Använd **Exportera → Najad-projekt** för att hämta en fristående kopia. Om skolans policy blockerar filväljaren försöker studion hämta en kopia. Kontrollera att den hamnat i Hämtade filer.
+- **Flera flikar.** Om samma lokala projekt redan är öppet vid start får den nya fliken en egen låt med tillägget *flikkopia*. Kopian sparas lokalt först när du redigerar den. Originalet ligger kvar som startprojekt. Ändringar i kopian synkas inte tillbaka. I Mina projekt skyddas en låt som är öppen i en annan flik mot att öppnas för redigering, döpas om eller raderas därifrån. Skyddet använder Web Locks i samma webbläsarprofil.
 - **Mixer.** Kanal- och masterreglagen går i steg om 0,25 dB från −48 till 0 dB. Nedersta läget är helt tyst. Befintliga projektnivåer och automationskurvor behålls.
-- **Inspelning.** Öppna **Inställningar** eller tryck på **Taktart**. Prova att spela in ett kort ljud mot metronomen. Om inspelningen hamnar sent, höj **Extra inspelningskompensation**. Ett positivt värde flyttar nya tagningar tidigare, ett negativt senare. Värdet sparas i profilen, kan justeras ±250 ms och gäller mikrofon, gitarr och instrument. Börja med 0 när du byter utrustning.
+- **Inspelning.** Öppna **Inställningar** eller tryck på **Taktart**. Prova att spela in ett kort ljud mot metronomen. Om inspelningen hamnar sent, höj **Extra inspelningskompensation**. Ett positivt värde flyttar nya tagningar tidigare, ett negativt senare. Värdet sparas i profilen, kan justeras ±250 ms och gäller mikrofon och gitarr via ljudingången. Pianorullen och MIDI använder enbart automatisk kompensation för ljudutgången. Börja med 0 när du byter utrustning.
 - **WAV.** Exporten kan låta efterklang och eko klinga ut. Avmarkera alternativet i exportfönstret för exakt längd, exempelvis när du gör en egen loop.
 - **Bakgrundsarbete.** Najad beräknar noter, trummor och samplingar i en lokal arbetstråd. Ett jobb i taget och avstängning efter 30 sekunders vila begränsar minnesanvändningen. Vid mer än 12 MiB ingångsdata för ett mönster eller om arbetstråden är spärrad beräknar studion ljudet i huvudtråden.
 
@@ -27,7 +34,7 @@ Den lokala adressen fungerar bara på datorn som kör servern. Använd samma adr
 
 ## Installera på Chromebook
 
-1. Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome och fortsätt med steg 3. För egen drift kan du packa upp **Najad-Studio-0.11.0-webb.zip** på en statisk HTTPS-webbserver. Samma innehåll finns i katalogen `dist`. Filerna kan ligga i exempelvis en egen katalog `/najad/`. Använd en stabil adress som slutar med snedstreck. Behåll mappstrukturen.
+1. Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome och fortsätt med steg 3. För egen drift kan du packa upp **Najad-Studio-0.11.1-webb.zip** på en statisk HTTPS-webbserver. Samma innehåll finns i katalogen `dist`. Filerna kan ligga i exempelvis en egen katalog `/najad/`. Använd en stabil adress som slutar med snedstreck. Behåll mappstrukturen.
 2. Kontrollera att servern levererar `sw.js` som JavaScript och `manifest.webmanifest` som `application/manifest+json`. Låt webbläsaren kontrollera om `sw.js` och `index.html` har ändrats. En inloggningssida eller omdirigering som ersätter en ljudfil eller ett skript kan förstöra offlinefunktionen. Zip-filen och dubbelklick på index.html kan inte installera en PWA.
 3. Öppna adressen i Chrome i elevens vanliga profil med nätverk. Välj **Arkiv → Installera appen** eller installationsknappen i Chrome. Skolans IT-administratör kan även lägga till webbappen via dess URL i Google Admin.
 4. Starta appen en gång med uppkoppling i varje elevprofil och vänta på **Redo offline**. Programmet och biblioteket är tillsammans cirka 45 MB. En genväg i startmenyn innebär inte i sig att alla ljud hunnit laddas ned.
@@ -37,9 +44,9 @@ Sedan 0.10.3 kontrolleras varje fils innehåll vid installationen. Vid fel välj
 
 ### Uppdatera från tidigare versioner
 
-Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.11.0** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
+Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.11.1** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
 
-## Klassrumspilot i 0.10
+## Klassrumspilot
 
 Packa upp **Najad-Studio-0.10-klassrum.zip** separat. Öppna **Pilotguide.html** i Chrome eller skriv ut på A4. Guiden innehåller förberedelser, tre tidssatta förslag, ett elevblad och ett protokoll för gruppen. Samma guide finns i appen under **Arkiv → Lärarverktyg → Pilot**. Här går det också att prova offlinepaket, lokal skrivning och läsning samt ljud. Bekräfta själv att ljudet hörs. Kör detta med wifi avstängt efter omstart i varje elevprofil.
 
@@ -100,7 +107,7 @@ Blanda med originalstämman med **Körandel** eller kryssa för **Eget körspår
 - Nedladdningsknappen hämtar en enskild version som projektfil. Under **Mina projekt** kan du även se versionerna för andra låtar.
 - **Rensa historiken** tar bort äldre versioner av den valda låten. Raderar du ett helt projekt försvinner också dess historik. Äldre versioner kan innehålla inspelningar som har tagits bort från tidslinjen.
 
-Upp till 12 versioner per låt delar på högst 96 MB ljud i historiken. Oförändrade inspelningar lagras en gång för dessa versioner. När utrymmet fylls kan äldre versioner försvinna, även namngivna. En enskild version med mer ljud än så ryms inte. Historiken stannar i samma webbläsarprofil och följer inte med i en exporterad projektfil. Hämta därför viktiga versioner som separata **.najad**-filer, särskilt på delade eller centralt rensade skoldatorer.
+Upp till 12 versioner per låt delar på högst 96 MiB ljud i historiken. Oförändrade inspelningar lagras en gång för dessa versioner. När utrymmet fylls kan äldre versioner försvinna, även namngivna. En enskild version med mer ljud än så ryms inte. Historiken stannar i samma webbläsarprofil och följer inte med i en exporterad projektfil. Hämta därför viktiga versioner som separata **.najad**-filer, särskilt på delade eller centralt rensade skoldatorer.
 
 ## Verktyg från 0.8
 
@@ -318,7 +325,7 @@ Realtidssamarbete och central lärarportal ingår inte i denna version.
 
 ## Bygge och tester
 
-Projektet har byggts med Node 24, npm, Vite, TypeScript och React. Web Audio API sköter mix och uppspelning. Tonberäkningarna finns i `src/pattern.ts` och Waveform Playlist Core används för vågformer. Gränssnitt, projektmodell och mönstereditor är egna.
+Använd Node 24 eller senare. Kör `npm run dev` för utvecklingsservern. Ikoner, syntljud, licenstext och ljudmodulen för tidssträckning skapas vid utvecklingsstart och vid bygge. Projektet har byggts med Node 24, npm, Vite, TypeScript och React. Web Audio API sköter mix och uppspelning. Tonberäkningarna finns i `src/pattern.ts` och Waveform Playlist Core används för vågformer. Gränssnitt, projektmodell och mönstereditor är egna.
 
 ```powershell
 npm.cmd ci
@@ -339,13 +346,13 @@ node tools/bench.mjs --large
 node tools/bench.mjs --large --production
 ```
 
-GitHub Actions bygger appen och kör testsviten och omstartsprovet vid ändringar på main och vid pull requests. `npm test` kör enhetstester för historik, spår, reglage och syntes, `tools/workflow.mjs` för filåtkomst, parallella flikar och WAV-längd, grundprovet, `tools/regression.mjs` för redigering, elevsvar och MIDI samt `tools/offline-test.mjs` för installationsfel och uppdateringar under `/najad/`. Testerna använder lokalt installerad Chrome med tillfällig profil. Det första testet kör med simulerad mikrofon och nätverket avstängt efter installation. `cold-start.mjs` kontrollerar PWA-manifestet och stänger både webbläsare och server innan det återöppnar projektet utan nätverk. Det tredje provar instrumentpanelen, effekterna, ljudpaketen, taktarten, loopområdet och WAV-filerna offline. Det fjärde testar bland annat inspelning av ackord i realtid, pianorullens verktyg, Beatmaker, mixern, projektexport och återöppning. Det femte mäter automatisering och samplerns tonhöjd i WAV samt testar vågformsredigering och flera lokala låtar offline.
+GitHub Actions bygger appen och kör testsviten, omstartsprovet, `stage.mjs` och `stretch.mjs` vid ändringar på main och vid pull requests. `npm test` kör enhetstester för historik, spår, reglage och syntes, `tools/workflow.mjs` för filåtkomst, parallella flikar och WAV-längd, grundprovet, `tools/regression.mjs` för redigering, elevsvar och MIDI samt `tools/offline-test.mjs` för installationsfel och uppdateringar under `/najad/`. Testerna använder lokalt installerad Chrome med tillfällig profil. Det första testet kör med simulerad mikrofon och nätverket avstängt efter installation. `cold-start.mjs` kontrollerar PWA-manifestet och stänger både webbläsare och server innan det återöppnar projektet utan nätverk. Det tredje provar instrumentpanelen, effekterna, ljudpaketen, taktarten, loopområdet och WAV-filerna offline. Det fjärde testar bland annat inspelning av ackord i realtid, pianorullens verktyg, Beatmaker, mixern, projektexport och återöppning. Det femte mäter automatisering och samplerns tonhöjd i WAV samt testar vågformsredigering och flera lokala låtar offline.
 
-Testet i `stage.mjs` provar MIDI-filer, notredigering och utskriftsvy, stämning med en testton, inspelning, förstärkare och elevläge. Testet i `stretch.mjs` mäter både tonhöjd och längd i WAV-filer och kontrollerar bortklippning och tystnad. Biblioteken midi-file, abcjs och Signalsmith Stretch distribueras lokalt. Licenser finns i `public/licenses.txt`.
+Testet i `stage.mjs` provar MIDI-filer, notredigering och utskriftsvy, stämning med en testton, inspelning, förstärkare och elevläge. Testet i `stretch.mjs` mäter både tonhöjd och längd i WAV-filer och kontrollerar bortklippning och tystnad. Biblioteken midi-file, abcjs och Signalsmith Stretch distribueras lokalt. Licenser finns i `dist/licenses.txt`.
 
 Testet i `harbour.mjs` stänger av nätverket och testservern, öppnar studion igen och provar direktstart med loopar, de tio ursprungliga övningarna, de nya ljudpaketen, separat körspår och versionshistoriken. Det jämför återställda projekt inklusive ljud byte för byte. En simulerad testton används för körstämman.
 
-Testet i `pilot.mjs` använder två rapporterade processorer och ett fönster på 1024 × 650. Efter avstängning av nät och server provar det hjälpinställningar, pilotkontroll, guide, sex lektionsfiler, de 14 nya övningarna, elevsvar och återkoppling. Provfilerna hamnar i `checks/pilot`. Kör `node tools/pilot.mjs --publish` för att avsiktligt återskapa filerna i `pilot`. För uppdateringstestet, packa upp den gamla webbversionen i `checks/version-0103` och kör `node tools/upgrade.mjs 0.10.3`.
+Testet i `pilot.mjs` använder två rapporterade processorer och ett fönster på 1024 × 650. Efter avstängning av nät och server provar det hjälpinställningar, pilotkontroll, guide, sex lektionsfiler, de 14 nya övningarna, elevsvar och återkoppling. Provfilerna hamnar i `checks/pilot`. Kör `node tools/pilot.mjs --publish` för att avsiktligt återskapa filerna i `pilot`. För uppdateringstestet, packa upp den gamla webbversionen i `checks/version-0110` och kör `node tools/upgrade.mjs 0.11.0`.
 
 Skoltestet kontrollerar simulerad MIDI, låtdelar, text, mastering, elevsvar och återkoppling. Det skapar även uppgiften i `checks/Sista-bussen.najad`. Med `--production` provar belastningstestet dessutom aktiverad mastering, låtdelar och följande text med två rapporterade logiska processorer.
 
@@ -353,7 +360,7 @@ Klassrumstestet kontrollerar sångbearbetning med en testton, mikrofon, ackord, 
 
 ### Ljudkällor och underhåll
 
-Ljuden från [Phazite Sounds](https://github.com/august-byrne/phazite-sounds/tree/fc8450d7f43b1bebccc4c37e674318c20ae4bc19/pack), [Audio Tools](https://audiotools.com.ar/samplepack/), [Versilian Community Sample Library](https://github.com/sgossner/VCSL) och [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) har publicerats under CC0. Se `public/pack/sources.json`, `public/pack/LICENSE.txt`, `public/sounds/sources.json` och `public/licenses.txt`. Egna notmönster finns i `src/music.ts`, `src/bank.ts` och `src/coast.ts`. `tools/synthesize.mjs` genererar de nya WAV-filerna vid bygge utan externa ljudkällor.
+Ljuden från [Phazite Sounds](https://github.com/august-byrne/phazite-sounds/tree/fc8450d7f43b1bebccc4c37e674318c20ae4bc19/pack), [Audio Tools](https://audiotools.com.ar/samplepack/), [Versilian Community Sample Library](https://github.com/sgossner/VCSL) och [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) har publicerats under CC0. Se `public/pack/sources.json`, `public/pack/LICENSE.txt`, `public/sounds/sources.json` och `dist/licenses.txt`. Egna notmönster finns i `src/music.ts`, `src/bank.ts` och `src/coast.ts`. `tools/synthesize.mjs` genererar de nya WAV-filerna vid bygge utan externa ljudkällor.
 
 Alla färdiga ljud och metadata finns i projektet. Vid vanligt bygge behövs varken extern ljudhämtning eller FFmpeg. För att kontrollera en uppgradering, packa upp version 0.8 i `checks/version-08` och kör `node tools/upgrade.mjs 0.8`. För 0.7 används `checks/version-07` och argumentet 0.7. För 0.6 används `checks/version-06` och argumentet 0.6. För 0.5 använder du `checks/version-05` och argumentet 0.5. För 0.4 använder du `checks/version-04` och argumentet 0.4. För 0.3 använder du `checks/version-03` och argumentet 0.3. För tidigare versioner används `checks/version-02` respektive `checks/old-version` med versionsargument 0.2 respektive 0.1.
 

@@ -190,7 +190,13 @@ export function Chords({ p, add }: { p: Song; add: (s: Sound) => void }) {
             ))}
           </select>
         </label>
-        <button aria-pressed={seventh} onClick={() => seven(!seventh)}>
+        <button
+          aria-pressed={seventh}
+          onClick={() => {
+            stop()
+            seven(!seventh)
+          }}
+        >
           Fyrklanger
         </button>
       </div>
@@ -248,7 +254,9 @@ export function Chords({ p, add }: { p: Song; add: (s: Sound) => void }) {
             <small>Takt {i + 1}</small>
             {items[i] ? (
               <>
-                <button onClick={() => hear([items[i]], 'slot' + i)}>{items[i].name}</button>
+                <button aria-pressed={playing === 'slot' + i} onClick={() => hear([items[i]], 'slot' + i)}>
+                  {items[i].name}
+                </button>
                 <div>
                   <Btn
                     label={'Flytta takt ' + (i + 1) + ' åt vänster'}
@@ -280,7 +288,7 @@ export function Chords({ p, add }: { p: Song; add: (s: Sound) => void }) {
         <button disabled={!items.length} onClick={() => update([])}>
           Rensa
         </button>
-        <button disabled={!items.length} onClick={() => hear(items, 'all')}>
+        <button aria-pressed={playing === 'all'} disabled={!items.length} onClick={() => hear(items, 'all')}>
           {playing === 'all' ? <Square /> : <Play />}Lyssna på följden
         </button>
         <button

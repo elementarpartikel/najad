@@ -8,12 +8,14 @@ import { type Summary, overview, save, localSong, removeLocal, archive, download
 
 export function Projects({
   active,
+  song,
   open,
   rename,
   importFile,
   history,
 }: {
   active: string
+  song: Song
   open: (p: Song, id?: string) => Promise<void>
   rename: () => void
   importFile: () => void
@@ -25,6 +27,7 @@ export function Projects({
     [busy, wait] = useState(false)
   const [title, name] = useState(''),
     [editing, edit] = useState('')
+  const read = (id: string) => (id === active ? song : localSong(id))
   const refresh = async () => list(await overview())
   useEffect(() => {
     refresh().catch(() => warn('Kunde inte läsa projekten.'))
@@ -152,7 +155,7 @@ export function Projects({
                   onClick={() =>
                     action(async () => {
                       await save(
-                        { ...(await localSong(s.id)), title: s.title.slice(0, 90) + ' (kopia)' },
+                        { ...(await read(s.id)), title: s.title.slice(0, 90) + ' (kopia)' },
                         uid(),
                         false,
                       )
@@ -165,9 +168,7 @@ export function Projects({
                 <Btn
                   label={'Hämta ' + s.title}
                   disabled={busy}
-                  onClick={() =>
-                    action(async () => download(archive(await localSong(s.id)), s.title, 'najad'))
-                  }
+                  onClick={() => action(async () => download(archive(await read(s.id)), s.title, 'najad'))}
                 >
                   <Download />
                 </Btn>
@@ -183,7 +184,7 @@ export function Projects({
                       )
                     )
                       void action(async () => {
-                        await editClosedProject(s.id, () => removeLocal(s.id))
+                        await editClosedProject(s.id, () => removeLocal(s.id, active))
                         await refresh()
                       })
                   }}

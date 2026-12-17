@@ -256,7 +256,11 @@ export function Teacher({
               onClick={() => {
                 if (pending && !confirm('Fortsätta utan att hämta osparade kommentarer i Elevsvar?')) return
                 const song = prepare()
-                download(archive(song), p.title + ' - återkoppling', 'najad')
+                download(
+                  archive(song),
+                  p.title + (p.lesson?.code ? ' - ' + p.lesson.code : '') + ' - återkoppling',
+                  'najad',
+                )
                 apply(song)
               }}
             >

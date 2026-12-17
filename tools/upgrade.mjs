@@ -3,11 +3,25 @@ import { preview } from 'vite'
 import assert from 'node:assert/strict'
 
 // Place an unpacked 0.1 distribution in checks/old-version before running.
-const previous = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9', '0.10.3'].includes(
-  process.argv[2],
-)
+const previous = [
+  '0.1',
+  '0.2',
+  '0.3',
+  '0.4',
+  '0.5',
+  '0.6',
+  '0.7',
+  '0.8',
+  '0.9',
+  '0.10',
+  '0.10.1',
+  '0.10.2',
+  '0.10.3',
+  '0.11.0',
+].includes(process.argv[2])
   ? process.argv[2]
   : '0.9'
+const startsEmpty = ['0.10', '0.10.1', '0.10.2', '0.10.3', '0.11.0'].includes(previous)
 const port = 4192,
   url = 'http://127.0.0.1:' + port + '/'
 const host = (outDir) =>
@@ -23,7 +37,7 @@ try {
   await page.goto(url)
   await page.getByText('Redo offline').waitFor({ timeout: 30000 })
   assert.equal(await page.locator('.sound').count(), previous === '0.1' ? 101 : 40)
-  if (previous === '0.10.3') {
+  if (startsEmpty) {
     await page.getByRole('button', { name: 'Arkiv', exact: true }).click()
     await page.getByRole('button', { name: 'Öppna exempellåt', exact: true }).click()
     await page.getByRole('button', { name: 'Öppna', exact: true }).click()
@@ -96,11 +110,13 @@ try {
       return keys
     })
   const before = await storageKeys()
-  if (['0.5', '0.6', '0.7', '0.8', '0.9', '0.10.3'].includes(previous)) {
+  if (
+    ['0.5', '0.6', '0.7', '0.8', '0.9', '0.10', '0.10.1', '0.10.2', '0.10.3', '0.11.0'].includes(previous)
+  ) {
     const project = before.find((key) => key.startsWith('project:'))
     assert(project)
     const prefix = 'versions:' + project.slice(8) + ':'
-    if (previous === '0.10.3') assert.equal(before.filter((k) => k.startsWith('project:')).length, 2)
+    if (startsEmpty) assert.equal(before.filter((k) => k.startsWith('project:')).length, 2)
     else
       assert.deepEqual(
         before.filter((k) => !k.startsWith(prefix)),
@@ -118,7 +134,7 @@ try {
   await remove.click()
   await remove.waitFor({ state: 'detached' })
   const after = await storageKeys()
-  if (previous === '0.10.3') {
+  if (startsEmpty) {
     const removed = before.filter((key) => key.startsWith('project:') && !after.includes(key))
     assert.equal(removed.length, 1)
     const id = removed[0].slice(8)
@@ -128,7 +144,7 @@ try {
   await page.getByRole('button', { name: 'Arkiv', exact: true }).click()
   await page.getByRole('button', { name: 'Tillgänglighet', exact: true }).waitFor()
   console.log('Verifierade migrering och radering i testprofilen utan kvarvarande kopia.')
-  console.log(previous + ' → 0.11 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
+  console.log(previous + ' → 0.11.1 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
 } finally {
   await browser.close()
   await server.close()

@@ -494,6 +494,7 @@ export function Academy({
     })
   }
   function go(i: number) {
+    warn('')
     quiet()
     listen('')
     display(undefined)
@@ -618,7 +619,11 @@ export function Academy({
                 </button>
               ))}
             </div>
-            <button disabled={!pattern.length} onClick={() => play(beat(pattern), 'answer')}>
+            <button
+              aria-pressed={playing === 'answer'}
+              disabled={!pattern.length}
+              onClick={() => play(beat(pattern), 'answer')}
+            >
               {playing === 'answer' ? <Square /> : <Play />}Lyssna på din rytm
             </button>
           </>
@@ -637,7 +642,11 @@ export function Academy({
                   {selected === i && <Check aria-hidden="true" />}
                   {s}
                 </button>
-                <button aria-label={'Jämför ' + s} onClick={() => play(task.sounds[i], s)}>
+                <button
+                  aria-pressed={playing === s}
+                  aria-label={'Jämför ' + s}
+                  onClick={() => play(task.sounds[i], s)}
+                >
                   {playing === s ? <Square /> : <Play />}
                 </button>
               </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
-type State = 'ready' | 'loading' | 'error' | 'waiting'
+type State = 'ready' | 'loading' | 'error' | 'waiting' | 'uncontrolled'
 let state: State = 'loading'
 let registration: ServiceWorkerRegistration | undefined
 let generation = 0
@@ -51,8 +51,10 @@ function inspect() {
   }
   if (reg.waiting && !reg.installing && reg.active) return publish('waiting')
   if (candidate.state !== 'activated') return publish('loading')
+  if (navigator.serviceWorker.controller !== candidate) return publish('uncontrolled')
   void check(candidate).then((ok) => {
-    if (token === generation) publish(ok ? 'ready' : 'error')
+    if (token === generation)
+      publish(navigator.serviceWorker.controller !== candidate ? 'uncontrolled' : ok ? 'ready' : 'error')
   })
 }
 async function start(retry = false) {
@@ -99,13 +101,25 @@ export async function offline() {
   const reg = registration
   if (!reg?.active || reg.installing || reg.waiting || state !== 'ready') return false
   const worker = reg.active
+  if (worker !== navigator.serviceWorker.controller) {
+    publish('uncontrolled')
+    return false
+  }
   const ok = await check(worker)
-  if (reg.installing || reg.waiting || worker !== reg.active) return false
+  if (
+    reg.installing ||
+    reg.waiting ||
+    worker !== reg.active ||
+    worker !== navigator.serviceWorker.controller ||
+    state !== 'ready'
+  )
+    return false
   publish(ok ? 'ready' : 'error')
   return ok
 }
 if (import.meta.env.PROD && navigator.serviceWorker) {
   navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.source !== registration?.active || registration?.installing || registration?.waiting) return
     if (e.data === 'repaired') inspect()
     else if (e.data === 'repair-failed') publish('error')
   })
@@ -119,7 +133,8 @@ export function StorageStatus() {
     async function read() {
       const protectedStorage = await navigator.storage.persisted()
       const { usage, quota } = await navigator.storage.estimate()
-      const left = quota !== undefined && usage !== undefined ? (quota - usage) / 1048576 : undefined
+      const left =
+        quota !== undefined && usage !== undefined ? Math.max(0, quota - usage) / 1048576 : undefined
       set(
         (protectedStorage
           ? 'Beständig lagring beviljad.'

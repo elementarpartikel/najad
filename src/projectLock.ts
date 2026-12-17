@@ -16,10 +16,18 @@ async function take(id: string) {
       .catch(reject)
   })
 }
-export async function lockProject(id: string) {
-  const next = await take(id)
-  release?.()
-  release = next
+let held: string | undefined
+let switching = Promise.resolve()
+export function lockProject(id: string) {
+  const result = switching.then(async () => {
+    if (held === id) return
+    const next = await take(id)
+    release?.()
+    held = id
+    release = next
+  })
+  switching = result.catch(() => {})
+  return result
 }
 export async function editClosedProject(id: string, edit: () => Promise<void>) {
   const unlock = await take(id)

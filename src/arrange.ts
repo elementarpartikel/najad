@@ -47,7 +47,7 @@ function mapCurve(points: Point[], spans: Span[]) {
     for (const [x, y] of points) if (x > from && x < to - 0.0001) mapped.push([x + delta, y])
     if (isFinite(to)) mapped.push([to + delta - 0.0001, valueAt(points, to)])
   }
-  return mapped
+  return mapped.sort(([x], [y]) => x - y).filter(([x], i, a) => i === a.length - 1 || x < a[i + 1][0])
 }
 export function arrange(
   p: Song,

@@ -7,3 +7,10 @@ checks/
 .env
 .env.*
 *.najad
+# Created for the development server by tools/assets.mjs
+/public/192.png
+/public/512.png
+/public/mask.png
+/public/licenses.txt
+/public/stretch.js
+/public/timbres/*.wav

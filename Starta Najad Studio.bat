@@ -10,6 +10,14 @@ if errorlevel 1 (
     goto error
 )
 
+rem Reuse the same origin so the browser can find the saved project.
+node -e "fetch('%url%manifest.webmanifest',{signal:AbortSignal.timeout(2000)}).then(r=>r.json()).then(m=>process.exit(m.name==='Najad Studio'?0:1)).catch(()=>process.exit(1))"
+if not errorlevel 1 (
+    echo Najad Studio körs redan på %url%
+    if /i not "%~1"=="--test" start "" "%url%"
+    exit /b 0
+)
+
 node tools/needs-build.mjs
 if errorlevel 1 (
     if not exist "node_modules\vite\bin\vite.js" (
@@ -19,14 +27,6 @@ if errorlevel 1 (
     echo Bygger Najad Studio...
     call npm.cmd run build
     if errorlevel 1 goto error
-)
-
-rem Reuse the same origin so the browser can find the saved project.
-node -e "fetch('%url%manifest.webmanifest',{signal:AbortSignal.timeout(2000)}).then(r=>r.json()).then(m=>process.exit(m.name==='Najad Studio'?0:1)).catch(()=>process.exit(1))"
-if not errorlevel 1 (
-    echo Najad Studio körs redan på %url%
-    if /i not "%~1"=="--test" start "" "%url%"
-    exit /b 0
 )
 
 if not exist "node_modules\vite\bin\vite.js" (

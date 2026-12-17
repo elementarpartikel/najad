@@ -139,7 +139,13 @@ export function Pattern({
     current.current = null
     held.current.clear()
   }
-  useEffect(() => () => cleanup(), [])
+  useEffect(
+    () => () => {
+      cleanup()
+      protect(false)
+    },
+    [],
+  )
   function fail() {
     message('Ljudet kunde inte spelas. Kontrollera offlinestatusen.')
   }
@@ -181,7 +187,7 @@ export function Pattern({
     const { time, power } = hit
     held.current.delete(n)
     const pos = auto ? bound(snap(time, grid), 0, total - grid) : time
-    const raw = Math.max(0.12, session.time() - time)
+    const raw = Math.max(0.12, session.noteTime() - time)
     const len = drum ? 1 : auto ? Math.max(grid, snap(raw, grid)) : raw
     if (notesRef.current.length + recorded.current.length >= 512) {
       message('Klippet är fullt.')
@@ -264,8 +270,8 @@ export function Pattern({
   }
   function enter(n: number, power = drum && accent ? 1.4 : strength) {
     if (recording && current.current) {
-      const x = current.current.time()
-      if (x >= -0.12 && x < total - 0.01) {
+      const x = current.current.noteTime()
+      if (x >= -0.5 && x < total - 0.01) {
         held.current.set(n, { time: Math.max(0, x), power })
         reveal(n)
       }

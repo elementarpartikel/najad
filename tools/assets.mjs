@@ -1,12 +1,12 @@
-import './synthesize.mjs'
+import { target } from './synthesize.mjs'
 import sharp from 'sharp'
 import fs from 'node:fs'
-const svg = fs.readFileSync('dist/icon.svg', 'utf8')
+const svg = fs.readFileSync('public/icon.svg', 'utf8')
 for (const n of [192, 512])
   await sharp(Buffer.from(svg), { density: 400 })
     .resize(n, n)
     .png()
-    .toFile('dist/' + n + '.png')
+    .toFile(target + '/' + n + '.png')
 await sharp(
   Buffer.from(
     svg.replace('rx="33"', 'rx="0"').replace('<path', '<path transform="translate(16 16) scale(.75)"'),
@@ -15,7 +15,7 @@ await sharp(
 )
   .resize(512)
   .png()
-  .toFile('dist/mask.png')
+  .toFile(target + '/mask.png')
 let text =
   'Najad Studio • Tredjepartslicenser\nPhazite Sounds (CC0) – se pack/sources.json och pack/LICENSE.txt.\n'
 text +=
@@ -27,7 +27,6 @@ for (const name of [
   '@fontsource-variable/inter',
   '@fontsource-variable/space-grotesk',
   '@waveform-playlist/core',
-  'tone',
   'lucide-react',
   'midi-file',
   'abcjs',
@@ -37,9 +36,9 @@ for (const name of [
     '\n\n' + name + '\n' + fs.readFileSync(dir + fs.readdirSync(dir).find((f) => /^LICENSE/i.test(f)), 'utf8')
 }
 // Keep the self-registering worklet and its embedded WASM together.
-fs.copyFileSync('node_modules/signalsmith-stretch/SignalsmithStretch.mjs', 'dist/stretch.js')
+fs.copyFileSync('node_modules/signalsmith-stretch/SignalsmithStretch.mjs', target + '/stretch.js')
 const mit = fs.readFileSync('node_modules/abcjs/LICENSE.md', 'utf8')
 text +=
   '\n\nsignalsmith-stretch · MIT License\nCopyright (c) 2022 Geraint Luff / Signalsmith Audio Ltd.\n\n' +
   mit.slice(mit.indexOf('Permission is hereby granted'))
-fs.writeFileSync('dist/licenses.txt', text)
+fs.writeFileSync(target + '/licenses.txt', text)

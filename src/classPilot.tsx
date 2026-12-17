@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { plans, planSong } from './plans'
 import { grades, gradeOf } from './grades'
-import { archive, openArchive, download, testStorage } from './storage'
+import { archive, detachedProject, openArchive, download, testStorage } from './storage'
 import { offline, StorageStatus } from './offline'
 import { tasks } from './composition'
 import type { Assignment } from './music'
@@ -98,7 +98,10 @@ export function Inbox({ active, open, warn }: { active: boolean; warn: (v: boole
     started(false)
   }
   useEffect(() => {
-    if (active) return stop
+    if (active) {
+      wait(false)
+      return stop
+    }
   }, [active])
   async function listen(file: File) {
     stop()
@@ -149,9 +152,11 @@ export function Inbox({ active, open, warn }: { active: boolean; warn: (v: boole
     }
     if (!files.length || !reset()) return
     wait(true)
+    const request = ticket.current
     const next: Answer[] = [],
       skipped: string[] = []
     for (const file of files) {
+      if (request !== ticket.current) return
       try {
         const { lesson } = await openArchive(file)
         if (!lesson) throw Error()
@@ -173,6 +178,7 @@ export function Inbox({ active, open, warn }: { active: boolean; warn: (v: boole
         skipped.push(file.name)
       }
     }
+    if (request !== ticket.current) return
     list(next)
     reject(skipped)
     wait(false)
@@ -184,8 +190,10 @@ export function Inbox({ active, open, warn }: { active: boolean; warn: (v: boole
     stop()
     wait(true)
     tell('')
+    const request = ticket.current
     try {
-      const p = await openArchive(row.file)
+      const p = await (save ? openArchive(row.file) : detachedProject(row.file))
+      if (request !== ticket.current) return
       const song = { ...p, lesson: { ...p.lesson!, feedback: row.feedback } }
       if (save) {
         download(
@@ -196,9 +204,9 @@ export function Inbox({ active, open, warn }: { active: boolean; warn: (v: boole
         update(row, row.feedback, false)
       } else open(song)
     } catch {
-      tell('Kunde inte läsa svaret igen. Kontrollera att filen finns kvar.')
+      if (request === ticket.current) tell('Kunde inte läsa svaret igen. Kontrollera att filen finns kvar.')
     } finally {
-      wait(false)
+      if (request === ticket.current) wait(false)
     }
   }
   function csv() {
@@ -324,8 +332,16 @@ export function Pilot() {
     [busy, wait] = useState(false),
     [heard, check] = useState(false),
     [ok, ready] = useState(false)
-  useEffect(() => () => quiet(), [])
+  const generation = useRef(0)
+  useEffect(
+    () => () => {
+      generation.current++
+      quiet()
+    },
+    [],
+  )
   async function run() {
+    const current = ++generation.current
     wait(true)
     ready(false)
     check(false)
@@ -339,11 +355,9 @@ export function Pilot() {
         () => true,
         () => false,
       ),
-      Promise.race([
-        offline().catch(() => false),
-        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 15000)),
-      ]),
+      offline().catch(() => false),
     ])
+    if (generation.current !== current) return
     ready(sound && storage && cache)
     set(
       [

@@ -85,7 +85,7 @@ export function GroupRow({
   return (
     <div className="row groupRow">
       <div>
-        <Btn label={(folded ? 'Visa ' : 'Fäll ihop ') + g.name} onClick={toggle}>
+        <Btn aria-expanded={!folded} label={(folded ? 'Visa ' : 'Fäll ihop ') + g.name} onClick={toggle}>
           {folded ? <ChevronRight /> : <ChevronDown />}
         </Btn>
         <Btn label={'Markera klipp i ' + g.name} onClick={select} disabled={blocked}>

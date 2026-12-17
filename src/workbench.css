@@ -608,6 +608,31 @@ main.mixing {
   color: #c5badd;
   font-size: 12px;
 }
+@media (max-height: 680px) {
+  .consoleBody {
+    max-height: 34vh;
+    overflow-y: auto;
+  }
+  .consoleBody .strip {
+    gap: 3px;
+    padding-bottom: 4px;
+  }
+  .consoleBody .fader {
+    --travel: clamp(64px, 11vh, 78px);
+  }
+  .consoleBody .channelName {
+    height: 23px;
+  }
+  .consoleBody .strip .insert {
+    height: 21px;
+  }
+  .consoleBody .balance {
+    height: 18px;
+  }
+  .consoleBody .mainReadout {
+    height: 42px;
+  }
+}
 .processor details {
   grid-column: 1/-1;
   color: #c8c8d8;

@@ -53,7 +53,7 @@ function TimeField({ value, label, change }: { value: number; label: string; cha
       value={draft ?? +value.toFixed(3)}
       onChange={(e) => {
         set(e.target.value)
-        if (e.target.value !== '') change(+e.target.value)
+        if (Number.isFinite(e.target.valueAsNumber)) change(e.target.valueAsNumber)
       }}
       onBlur={() => set(undefined)}
       onKeyDown={(e) => {
@@ -77,7 +77,8 @@ export async function region(c: Clip, p: Song) {
   node.loop = !!c.sound.beats
   node.playbackRate.value = ratio
   node.connect(ac.destination)
-  node.start(0, (((c.offset * 60) / p.bpm) * ratio) % buf.duration)
+  const offset = ((c.offset * 60) / p.bpm) * ratio
+  node.start(0, node.loop ? offset % buf.duration : offset)
   return ac.startRendering()
 }
 function factor(s: Edit) {
@@ -90,6 +91,7 @@ async function process(buf: AudioBuffer, s: Edit, mono: boolean) {
   if (count < 1) throw Error('Markera ett kortare avsnitt så att det finns ljud kvar.')
   const speed = factor(s),
     frames = Math.max(1, Math.round(count / speed))
+  if (!Number.isFinite(frames)) throw Error('Kontrollera markeringen och tempot.')
   if (frames > rate * (mono ? 30 : 300) + 1)
     throw Error(mono ? 'Markera högst 30 sekunder för samplern.' : 'Resultatet får vara högst fem minuter.')
   const src = Array.from({ length: Math.min(buf.numberOfChannels, 2) }, (_, i) => buf.getChannelData(i))
@@ -408,7 +410,7 @@ export function Wave({
             <button
               onClick={() => {
                 stop()
-                set(reset)
+                set({ ...reset, b: asSample ? Math.min(1, 30 / seconds) : 1 })
                 scale(1)
                 warn('')
               }}
@@ -532,6 +534,12 @@ export function Wave({
               aria-pressed={asSample}
               onClick={() => {
                 stop()
+                if (!asSample && duration > 30)
+                  set({
+                    ...edit,
+                    action: 'keep',
+                    b: Math.min(edit.b, edit.a + (30 * factor(edit)) / seconds),
+                  })
                 mode(!asSample)
               }}
             >

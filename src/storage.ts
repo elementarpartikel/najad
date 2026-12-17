@@ -2,6 +2,7 @@ import { type Song, library, oneShots, names, end, uid, targets, meters, keyName
 import { exerciseCount } from './grades'
 import { version } from '../package.json'
 export class IncompatibleProject extends Error {}
+import type { Link } from './projectFiles'
 import { voiceByName } from './bank'
 
 const db = new Promise<IDBDatabase>((resolve, reject) => {
@@ -64,14 +65,28 @@ async function write(fn: (store: IDBObjectStore) => void) {
     }
   })
 }
-export function removeLocal(id: string) {
+export function projectLink(id: string) {
+  return get<Link>('link:' + id)
+}
+export function storeLink(id: string, link?: Link) {
+  return write((store) => {
+    if (link) store.put(link, 'link:' + id)
+    else store.delete('link:' + id)
+  })
+}
+export function removeLocal(id: string, active: string) {
+  if (id === active) throw Error('Det aktuella projektet är öppet.')
   return write((store) => {
     const request = store.get('active')
     request.onsuccess = () => {
       if (request.result === id) {
-        store.transaction.abort()
-        return
+        const exists = store.getKey(songKey(active))
+        exists.onsuccess = () => {
+          if (exists.result) store.put(active, 'active')
+          else store.delete('active')
+        }
       }
+      store.delete('link:' + id)
       store.delete('info:' + id)
       store.delete(songKey(id))
       store.delete(versionRange(id))
@@ -81,6 +96,32 @@ export function removeLocal(id: string) {
 function compact(p: Song) {
   const files = new Set(p.tracks.flatMap((t) => t.clips.map((c) => c.sound.file ?? c.sound.sampler?.file)))
   return { ...p, assets: Object.fromEntries(Object.entries(p.assets).filter(([id]) => files.has(id))) }
+}
+const maxAudio = 256 * 1024 * 1024
+function checkAudio(bytes: number) {
+  if (bytes > maxAudio)
+    throw new IncompatibleProject('Egna ljud får tillsammans vara högst 256 MiB per projekt.')
+}
+export function checkLimits(p: Song) {
+  if (p.tracks.length > 128 || p.tracks.some((t) => t.clips.length > 2000))
+    throw new IncompatibleProject('Gränsen är 128 spår med högst 2 000 klipp per spår.')
+  if (end(p) >= 100000) throw new IncompatibleProject('Projektet måste vara kortare än 100 000 slag.')
+  if (Object.keys(p.assets).length)
+    checkAudio(Object.values(compact(p).assets).reduce((sum, b) => sum + b.size, 0))
+}
+// Reading a File slice creates a snapshot independent of the file on disk.
+export async function detachFile(file: Blob) {
+  checkAudio(file.size)
+  const parts: Blob[] = []
+  const size = 1024 * 1024
+  for (let at = 0; at < file.size; at += size)
+    parts.push(new Blob([await file.slice(at, at + size).arrayBuffer()]))
+  return new Blob(parts, { type: file.type })
+}
+export async function detachedProject(file: File) {
+  const song = await openArchive(file)
+  for (const [id, blob] of Object.entries(song.assets)) song.assets[id] = await detachFile(blob)
+  return song
 }
 export function save(p: Song, id: string, activate = true) {
   const span = Math.max(0.001, end(p))
@@ -192,7 +233,7 @@ export function archive(p: Song) {
   const intro = new Uint8Array(8)
   intro.set([78, 65, 74, 49])
   new DataView(intro.buffer).setUint32(4, header.length, true)
-  return new Blob([intro, header, ...Object.values(assets)], { type: 'application/octet-stream' })
+  return new Blob([intro, header, ...Object.values(assets)], { type: 'application/x-najad' })
 }
 export async function openArchive(file: Blob): Promise<Song> {
   const view = new DataView(await file.slice(0, 8).arrayBuffer())
@@ -200,11 +241,13 @@ export async function openArchive(file: Blob): Promise<Song> {
   let at = 8 + view.getUint32(4, true)
   if (at > 8_000_000) throw Error()
   const { song, index, appVersion } = JSON.parse(await file.slice(8, at).text())
+  const newer =
+    typeof appVersion === 'string' &&
+    /^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(appVersion) &&
+    appVersion.localeCompare(version, 'en', { numeric: true }) > 0
   const missingSound = () =>
     new IncompatibleProject(
-      typeof appVersion === 'string' &&
-        /^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(appVersion) &&
-        appVersion.localeCompare(version, 'en', { numeric: true }) > 0
+      newer
         ? 'Filen skapades i en nyare version av Najad Studio (' +
             appVersion +
             '). Uppdatera studion och försök igen.'
@@ -212,6 +255,7 @@ export async function openArchive(file: Blob): Promise<Song> {
     )
   const p: Song = song
   const check = (v: unknown) => {
+    if (!v && newer) throw missingSound()
     if (!v) throw Error('Ogiltigt projekt')
   }
   const range = (x: number, min = 0, max = 100000) => Number.isFinite(x) && x >= min && x <= max
@@ -259,7 +303,12 @@ export async function openArchive(file: Blob): Promise<Song> {
     if (t.automation !== undefined) {
       check(t.automation && typeof t.automation === 'object' && !Array.isArray(t.automation))
       for (const [name, curve] of Object.entries(t.automation)) {
-        check(targets.some((t) => t === name) && Array.isArray(curve.points) && curve.points.length <= 4096)
+        check(
+          targets.some((t) => t === name) &&
+            Array.isArray(curve.points) &&
+            curve.points.length > 0 &&
+            curve.points.length <= 4096,
+        )
         if (curve.disabled !== undefined) check(typeof curve.disabled === 'boolean')
         let last = -1
         for (const point of curve.points) {
@@ -374,6 +423,7 @@ export async function openArchive(file: Blob): Promise<Song> {
               ([x, n, l, v]) =>
                 (v === undefined || range(v, 1 / 127, 1.5)) &&
                 range(x, 0, 128) &&
+                x < s.beats! * 4 &&
                 Number.isInteger(n) &&
                 range(n, 0, s.kind === 0 ? 4 : 127) &&
                 range(l, 0.01, 128),
@@ -456,7 +506,9 @@ export async function openArchive(file: Blob): Promise<Song> {
     }
   }
   check(end(p) < 100000)
-  return p
+  const result = compact(p)
+  checkAudio(Object.values(result.assets).reduce((sum, b) => sum + b.size, 0))
+  return result
 }
 export function download(blob: Blob, title: string, ext: string) {
   const url = URL.createObjectURL(blob),

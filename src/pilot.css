@@ -281,7 +281,7 @@
     dialog label,
     dialog p,
     dialog li,
-    dialog button,
+    dialog button:not(:where(.keyboard button, .pitchKeys button, .editRow button, .cell, .noteBlock)),
     dialog textarea,
     dialog select,
     dialog input:not([type='checkbox'], [type='range']),
@@ -353,6 +353,7 @@
     .goPractice,
     .noteBlock,
     .keyboard button,
+    .pitchKeys button:not(:first-child, :last-child),
     .tintDot,
     .partOverview button,
     .cell
@@ -367,6 +368,20 @@
   background: #7effe2 !important;
   color: #00121c !important;
 }
+.fatalError {
+  max-width: 36rem;
+  margin: 10vh auto;
+  padding: 2rem;
+  color: #fff;
+  background: #132d3b;
+}
+.fatalError button {
+  padding: 0.8rem 1rem;
+  background: #7effe2;
+  color: #00121c;
+  border-radius: 8px;
+}
+.moreContrast .app :is(dialog, .dropdown) button:is([aria-pressed='true'], .primary):enabled :is(small, b),
 .moreContrast .app dialog .keyboard button small {
   color: inherit;
 }
@@ -391,6 +406,10 @@
 }
 .moreContrast .app button:disabled {
   opacity: 0.68;
+}
+.app :is(.clip, .dock button, header button, footer button, .dropdown button):focus-visible {
+  outline: 2px solid var(--foam);
+  outline-offset: -3px;
 }
 .moreContrast .app .clip.selected {
   outline: 3px solid white;

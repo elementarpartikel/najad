@@ -347,14 +347,29 @@ export const clock = (sec: number) =>
     .join(':')
 export const bound = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 export function tempo(p: Song, bpm: number): Song {
+  const ratio = bpm / p.bpm
   return {
     ...p,
     bpm,
-    tracks: p.tracks.map((t) => ({
-      ...t,
-      clips: t.clips.map((c) =>
-        c.sound.beats ? c : { ...c, len: (c.len * bpm) / p.bpm, offset: (c.offset * bpm) / p.bpm },
-      ),
-    })),
+    tracks: p.tracks.map((t) => {
+      // Preserve contiguous cuts of a single recording. Other clips stay on the grid.
+      const anchors = new Map<string, { end: number; offset: number; start: number }>()
+      const clips = new Map<string, Clip>()
+      for (const c of [...t.clips].sort((a, b) => a.start - b.start)) {
+        if (c.sound.beats || !c.sound.file) continue
+        const prev = anchors.get(c.sound.file)
+        const start =
+          prev && Math.abs(prev.end - c.start) < 1e-7 && Math.abs(prev.offset - c.offset) < 1e-7
+            ? prev.start
+            : c.start
+        clips.set(c.id, { ...c, start, len: c.len * ratio, offset: c.offset * ratio })
+        anchors.set(c.sound.file, {
+          end: c.start + c.len,
+          offset: c.offset + c.len,
+          start: start + c.len * ratio,
+        })
+      }
+      return { ...t, clips: t.clips.map((c) => clips.get(c.id) ?? c) }
+    }),
   }
 }

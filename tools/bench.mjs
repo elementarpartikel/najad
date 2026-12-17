@@ -98,7 +98,7 @@ try {
   await page.waitForTimeout(1500)
   assert.notEqual(await page.locator('.timer').textContent(), '00:00:00')
   const result = {
-    version: old ? '0.5' : '0.11.0',
+    version: old ? '0.5' : JSON.parse(fs.readFileSync('package.json')).version,
     production,
     clips: await page.locator('.clip').count(),
     svgNotes: await page.locator('.clip svg rect').count(),
@@ -110,6 +110,7 @@ try {
     assert((await page.locator('.levels i').first().getAttribute('style')).includes('scaleX('))
   }
   console.log(result)
+  fs.mkdirSync('checks', { recursive: true })
   fs.writeFileSync(
     'checks/bench-' + result.version + '-' + size + (production ? '-production' : '') + '.json',
     JSON.stringify(result),

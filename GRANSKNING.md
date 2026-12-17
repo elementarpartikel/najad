@@ -33,3 +33,20 @@ De uppskjutna förslagen har följts upp med filkoppling för installerad PWA, d
 Projekthistoriken och spårändringarna är utbrutna i `projectState.ts`. Filhantering och lås har egna moduler. Enhetstester och GitHub Actions kompletterar webbläsartesterna. [Användning och provning](README.md) beskriver hur filkoppling och reservvägar fungerar.
 
 Webbläsartestet använder riktiga filhandtag i isolerad lagring men simulerar operativsystemets filväljare och startmeddelande. Prova även **Öppna med** i appen Filer på skolans Chromebook, spara i en lokal mapp och öppna filen igen med wifi avstängt. Flikskyddet innebär separata kopior. Det sker ingen samredigering eller synkronisering.
+
+## Granskningarna av 0.11.0 och ändringar i 0.11.1
+
+Båda granskningarna utgick från `07f15d1`. Testerna i [README](README.md) går att köra lokalt. Följande fel har fått särskilda prov.
+
+- **Offline.** En aktiv service worker kan finnas utan att styra den öppna fliken. Statusraden och pilotkontrollen kräver nu att rätt version styr fliken. `offline-test.mjs` provar en sådan flik, misslyckad installation, uppdatering, saknad startsida och både misslyckad och lyckad reparation under `/najad/`. Vid ett fel avslutas återstående skrivningar innan en ofullständig ny cache tas bort.
+- **Sparning.** `workflow.mjs` kontrollerar att en orörd flikkopia lämnar projektlistan oförändrad. Efter redigering kan kopian raderas från originalfliken när den andra fliken stängts. Filkoppling per projekt, spärrad filväljare, ändringar på disk, filkommandon i dialoger och sparning innan en annan fil öppnas ingår. `upgrade.mjs 0.11.0` provar att en sparad låt kan återöppnas, spelas och tas bort offline efter uppdatering.
+- **Redigering.** `regression.mjs` öppnar båda klippen i en flermarkering, framkallar ett renderingsfel under en instrumenttagning och kontrollerar att dialogen går att stänga. Det provar även mixerns nivå, återställning efter tystning och plats på små skärmar. `stage.mjs` jämför färgerna på pianotangenter i noteditorn med hög kontrast.
+- **Ljud.** En simulerad arbetstråd som har fastnat avbryts vid stopp. Mönstret går sedan att spela igen med en riktig arbetstråd. Enhetstester kontrollerar trumsvansar vid taktgränser, normaliserad WAV-svans och samma säkerhetspolicy online och offline.
+
+Andra ändringar omfattar frikopplade ljudfiler vid import, kontroll av arkiv före direkt skrivning, skydd för versionshistorik mellan flikar, jämnare gitarrprovspelning, separat förbikoppling av kompressorn samt korrigeringar i MIDI, automationskurvor och notredigering. Bygget skapar de 41 genererade filerna och utvecklingsservern gör detsamma vid start via `npm run dev`.
+
+### Begränsningar och fortsatta prov
+
+- Gränsen 256 MiB gäller summan av egna ljud som används i ett projekt. Den begränsar hur mycket data som kopieras från disk. Avkodat ljud kan ta betydligt mer minne än filstorleken. Korta tagningar rekommenderas på datorer med lite minne.
+- Fördröjningen beror på vad Chrome rapporterar för ljudingång och ljudutgång. Kontrollera med skolans headset och fysiska MIDI-klaviatur. Belastningsprovet med 144 klipp och två rapporterade processorer simulerar en del av miljön. Det mäter ingen fysisk Chromebook.
+- Förslagen om en extra cache i arbetstråden, en separat syntesväg vid tangenttryck och större omstrukturering av huvudkomponenten kan bedömas separat efter mätning på elevdatorer. Nuvarande arbetstråd håller en beräkning åt gången och stängs efter 30 sekunders vila.

@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, X, SlidersVertical, Volume2, VolumeX } from 'lucide-react'
 import { Btn, Range, tint, icons } from './components'
 import { muted, type Song, type Track } from './music'
 import { channelPeak, peaks } from './audio'
 import { toFader, fromFader, faderMax } from './levels'
 
+const dbLabel = (value: number) =>
+  (value === 0 ? '−∞' : (20 * Math.log10(value)).toFixed(2).replace('.', ',')) + ' dB'
 function Fader({
   label,
   value,
@@ -29,7 +31,7 @@ function Fader({
       const db = 20 * Math.log10(peak)
       el.style.setProperty('--quiet', Math.max(0, Math.min(100, -db * 2)) + '%')
       el.classList.toggle('overload', peak >= 1)
-      el.title = peak < 0.003 ? 'Tyst' : db.toFixed(1) + ' dB'
+      el.title = peak < 0.003 ? 'Tyst' : db.toFixed(1).replace('.', ',') + ' dB'
     }
     tick()
     if (run) timer = window.setInterval(tick, 55)
@@ -55,11 +57,19 @@ function Fader({
         value={toFader(value)}
         aria-label={label}
         aria-orientation="vertical"
-        aria-valuetext={value === 0 ? 'Tyst' : (20 * Math.log10(value)).toFixed(2).replace('.', ',') + ' dB'}
-        title={label + ' · ' + (value === 0 ? 'Tyst' : (20 * Math.log10(value)).toFixed(2) + ' dB')}
+        style={{ '--value': (100 * toFader(value)) / faderMax + '%' } as CSSProperties}
+        aria-valuetext={value ? dbLabel(value) : 'Tyst'}
+        title={label + ' · ' + dbLabel(value) + ' · Dubbelklicka för grundnivå'}
+        onDoubleClick={() => set(id ? 0.76 : 0.8)}
+        onKeyDown={(e) => {
+          if (!e.shiftKey || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
+          e.preventDefault()
+          const delta = ['ArrowUp', 'ArrowRight'].includes(e.key) ? 4 : -4
+          set(fromFader(Math.max(0, Math.min(faderMax, toFader(value) + delta))))
+        }}
         onChange={(e) => set(fromFader(+e.target.value))}
       />
-      <b>{value === 0 ? '−∞' : (20 * Math.log10(value)).toFixed(1)} dB</b>
+      <b>{dbLabel(value)}</b>
     </div>
   )
 }
@@ -67,6 +77,7 @@ export function Mixer({
   p,
   change,
   master,
+  toggleMaster,
   focus,
   active,
   fx,
@@ -76,6 +87,7 @@ export function Mixer({
 }: {
   p: Song
   change: (t: Track, patch: Partial<Track>, key?: string) => void
+  toggleMaster: () => void
   master: (v: number) => void
   focus: (id: string) => void
   active: string
@@ -192,19 +204,10 @@ export function Mixer({
             <Volume2 />
             Master
           </strong>
-          <div className="mainReadout">
-            Huvudvolym
-            <br />
-            {Math.round(p.master * 100)} %
-          </div>
+          <div className="mainReadout">Huvudvolym</div>
           <Fader label="Mastervolym" value={p.master} set={master} run={run} />
           <div className="ms">
-            <Btn
-              label="Tysta master"
-              aria-pressed={!p.master}
-              disabled={blocked}
-              onClick={() => master(p.master ? 0 : 0.8)}
-            >
+            <Btn label="Tysta master" aria-pressed={!p.master} disabled={blocked} onClick={toggleMaster}>
               <VolumeX />
             </Btn>
           </div>

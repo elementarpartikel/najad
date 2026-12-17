@@ -17,9 +17,15 @@ export async function transform(channels: Float32Array[], frames: number, tempo:
     timer = window.setTimeout(() => reject(Error('Ljudmotorn svarade inte. Prova ett kortare klipp.')), 12000)
   })
   let node: Stretch | undefined
+  let closed = false
   try {
     node = await Promise.race<Stretch>([
-      create(ac, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [channels.length] }),
+      create(ac, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [channels.length] }).then(
+        (created: Stretch) => {
+          if (closed) created.port.close()
+          return created
+        },
+      ),
       timeout,
     ])
     if (navigator.hardwareConcurrency <= 4)
@@ -35,11 +41,11 @@ export async function transform(channels: Float32Array[], frames: number, tempo:
       node.start({ output: skip / rate, input: 0, rate: tempo, semitones: pitch }),
       timeout,
     ])
-    window.clearTimeout(timer)
     node.connect(ac.destination)
-    const result = await ac.startRendering()
+    const result = await Promise.race([ac.startRendering(), timeout])
     return channels.map((_, i) => result.getChannelData(i).subarray(skip))
   } finally {
+    closed = true
     window.clearTimeout(timer)
     node?.disconnect()
     node?.port.close()

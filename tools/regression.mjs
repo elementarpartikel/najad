@@ -36,6 +36,23 @@ try {
   await page.getByText('Redo offline', { exact: true }).waitFor({ timeout: 60000 })
   await page.context().setOffline(true)
   page.setDefaultTimeout(6000)
+  // Exercise an error in the editor render while recording protects the dialog.
+  await btn('Spela instrument')
+  await page.evaluate(() => {
+    const stringify = JSON.stringify
+    JSON.stringify = (obj, ...args) => {
+      if (obj?.notes && obj.beats && 'tone' in obj) throw Error('Simulerat fel i pianorullen')
+      return stringify(obj, ...args)
+    }
+    window.restoreStringify = () => {
+      JSON.stringify = stringify
+    }
+  })
+  await page.locator('.take').click()
+  await page.locator('dialog').getByText('Något gick fel').waitFor()
+  await page.evaluate(() => window.restoreStringify())
+  await btn('Stäng')
+  await page.locator('dialog').waitFor({ state: 'detached' })
   await btn('Byt projektnamn')
   const field = page.getByLabel('Värde')
   await field.fill('Testprojekt')
@@ -52,6 +69,23 @@ try {
   await btn('Huvudvolym av eller på')
   await btn('Huvudvolym av eller på')
   assert.equal(await master.inputValue(), '1')
+  await btn('Mixer')
+  const fader = page.getByLabel('Mastervolym', { exact: true })
+  await page.setViewportSize({ width: 1024, height: 600 })
+  assert((await page.locator('.timeline').boundingBox()).height >= 120)
+  await page.setViewportSize({ width: 701, height: 600 })
+  assert(await master.isVisible())
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await fader.press('End')
+  assert.equal(await fader.evaluate((el) => el.style.getPropertyValue('--value')), '100%')
+  await fader.press('Home')
+  await fader.press('ArrowUp')
+  const low = await fader.inputValue()
+  await btn('Tysta master')
+  await btn('Tysta master')
+  assert.equal(await fader.inputValue(), low)
+  await fader.press('End')
+  await btn('Mixer')
   await btn('Lägg till Norrsken · Melodi')
   await btn('Lägg till Boom Bap')
   const original = await save()
@@ -69,6 +103,12 @@ try {
     original.song.tracks[0].clips[0].sound.notes.length - 1,
   )
   assert.deepEqual(song.tracks[1], original.song.tracks[1])
+  await clips.first().click()
+  await clips.nth(1).click({ modifiers: ['Shift'] })
+  assert.equal(await page.locator('.clip.selected').count(), 2)
+  await clips.nth(1).dblclick()
+  await page.getByRole('dialog', { name: 'Redigera ljudklipp' }).waitFor()
+  await btn('Stäng')
   await btn('Till början')
   await btn('Spela')
   await btn('En takt framåt')
@@ -95,6 +135,7 @@ try {
   )
   for (const file of invalid) {
     await page.locator('input[accept=".najad"]').setInputFiles(file)
+    await page.locator('dialog').waitFor()
     await btn('Öppna')
     await page.getByText('Kunde inte öppna filen som ett Najad-projekt.').first().waitFor()
   }

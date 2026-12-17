@@ -3,7 +3,7 @@ export const models = ['Studio Clean', 'British Crunch', 'Arena Rock', 'Varm bas
 export const pedals = ['Av', 'Overdrive', 'Fuzz']
 export const clean: Amp = { model: 0, pedal: 0, gain: 0.32, tone: 0.6, level: 0.58, echo: 0 }
 
-export function ampChain(ac: BaseAudioContext, input: AudioNode, a: Amp) {
+export function ampChain(ac: BaseAudioContext, input: AudioNode, a: Amp, live = false) {
   function filter(type: BiquadFilterType, hz: number, gain = 0) {
     const f = ac.createBiquadFilter()
     f.type = type
@@ -31,14 +31,25 @@ export function ampChain(ac: BaseAudioContext, input: AudioNode, a: Amp) {
   const output = ac.createGain()
   output.gain.value = a.level * (a.pedal ? 0.62 : 1)
   pedal.connect(pre).connect(shape(1.35)).connect(mid).connect(tone).connect(cab).connect(output)
-  if (a.echo) {
+  if (a.echo || live) {
     const delay = ac.createDelay(1),
       wet = ac.createGain()
     delay.delayTime.value = 0.27
     wet.gain.value = 0.55 * a.echo
     cab.connect(delay).connect(wet).connect(output)
+    return {
+      output,
+      update: (next: Amp) => {
+        const set = (param: AudioParam, target: number) =>
+          param.setTargetAtTime(target, ac.currentTime, 0.008)
+        set(pre.gain, (0.5 + 3 * next.gain) * [1, 3, 7, 1.7][next.model])
+        set(tone.gain, (next.tone - 0.5) * 24)
+        set(output.gain, next.level * (next.pedal ? 0.62 : 1))
+        set(wet.gain, 0.55 * next.echo)
+      },
+    }
   }
-  return output
+  return { output }
 }
 
 // First strong autocorrelation peak after the initial zero crossing, with sub-sample interpolation.

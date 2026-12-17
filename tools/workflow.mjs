@@ -47,23 +47,86 @@ try {
   await page.getByText('Redo offline').waitFor({ timeout: 60000 })
   const manifest = await page.evaluate(async () => (await fetch('./manifest.webmanifest')).json())
   assert.deepEqual(manifest.file_handlers[0].accept['application/x-najad'], ['.najad'])
+  assert.equal(manifest.launch_handler.client_mode, 'focus-existing')
+  const stored = () =>
+    page.evaluate(async () => {
+      const read = (req) =>
+        new Promise((resolve, reject) => {
+          req.onsuccess = () => resolve(req.result)
+          req.onerror = () => reject(req.error)
+        })
+      const db = await read(indexedDB.open('najad-studio'))
+      const s = db.transaction('session').objectStore('session')
+      const [active, keys] = await Promise.all([read(s.get('active')), read(s.getAllKeys())])
+      db.close()
+      return { active, count: keys.filter((k) => k.startsWith('info:')).length }
+    })
   await ctx.setOffline(true)
   await page.reload()
   page.setDefaultTimeout(10000)
   await ready(page)
   await btn('Taktart')
+  const offset = page.getByLabel(/Extra inspelningskompensation/)
+  for (const key of ['s', 'o'])
+    assert.equal(
+      await offset.evaluate(
+        (input, key) =>
+          input.dispatchEvent(
+            new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true }),
+          ),
+        key,
+      ),
+      false,
+    )
+  await page.getByText('Stäng rutan innan du använder filkommandon.').waitFor()
   await page.getByLabel(/Extra inspelningskompensation/).fill('25')
   await btn('Spara')
   await page.reload()
   await btn('Taktart')
   assert.equal(await page.getByLabel(/Extra inspelningskompensation/).inputValue(), '25')
   await page.keyboard.press('Escape')
-  const thread = page.waitForEvent('worker', { predicate: (w) => w.url().includes('pattern.worker') })
   await btn('Lägg till Norrsken · Melodi')
+  // Simulate one stalled synthesis, then play the exact same pattern on a real worker.
+  await page.evaluate(() => {
+    const Worker = window.Worker
+    window.Worker = class {
+      constructor(url, options) {
+        if (!String(url).includes('pattern.worker')) return new Worker(url, options)
+        window.Worker = Worker
+      }
+      postMessage() {
+        window.synthesisPending = true
+      }
+      terminate() {
+        window.synthesisStopped = true
+      }
+    }
+  })
+  await btn('Spela')
+  await page.waitForFunction(() => window.synthesisPending)
+  await btn('Stoppa')
+  await page.waitForFunction(() => window.synthesisStopped)
+  const thread = page.waitForEvent('worker', { predicate: (w) => w.url().includes('pattern.worker') })
   await btn('Spela')
   await thread
   await by('Pausa').waitFor()
   await btn('Stoppa')
+  await page.evaluate(() => {
+    const picker = window.showSaveFilePicker
+    window.showSaveFilePicker = async () => {
+      window.showSaveFilePicker = picker
+      throw new DOMException('Skolpolicy', 'NotAllowedError')
+    }
+  })
+  const [backup] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
+  assert.match(backup.suggestedFilename(), /\.najad$/)
+  assert.equal(
+    fs
+      .readFileSync(await backup.path())
+      .subarray(0, 4)
+      .toString(),
+    'NAJ1',
+  )
   await page.keyboard.press('Control+s')
   await page.getByText('Sparat i test.najad', { exact: true }).waitFor()
   assert.equal((await page.evaluate(() => window.disk())).tracks.length, 1)
@@ -88,19 +151,39 @@ try {
   await page.keyboard.press('Control+Shift+s')
   await page.getByText('Sparat i test.najad', { exact: true }).waitFor()
   await ready(page)
+  const original = await stored()
   const other = await ctx.newPage()
   await other.goto(url)
   await other
     .getByText(/\(flikkopia\)/)
     .first()
     .waitFor({ timeout: 7000 })
-  await ready(other)
+  await other.getByText('Tillfällig flikkopia', { exact: true }).waitFor()
+  assert.deepEqual(await stored(), original)
   await by('Lägg till Night Drive', other).click()
   await ready(other)
   assert.equal(await other.locator('.clip').count(), 3)
   assert.equal(await clips.count(), 2)
+  assert.deepEqual(await stored(), { active: original.active, count: original.count + 1 })
   await other.close()
+  await page.reload()
+  await ready(page)
+  assert.equal(await clips.count(), 2)
+  await btn('Arkiv')
+  await page.locator('.linkedFile').waitFor()
+  await page.locator('.dropdown').getByText('Mina projekt', { exact: true }).click()
+  page.once('dialog', (d) => d.accept())
+  const remove = page.getByRole('button', { name: /Radera .*flikkopia/ })
+  await remove.click()
+  await remove.waitFor({ state: 'detached' })
+  assert.deepEqual(await stored(), original)
+  await btn('Stäng')
+  await page.evaluate(() => {
+    window.saveName = 'unexpected.najad'
+  })
   await page.evaluate(() => window.launch())
+  await btn('Spara projektfil')
+  await page.locator('dialog').getByText('Sparat i test.najad', { exact: true }).waitFor()
   await btn('Öppna')
   await page.getByText('Öppnar…', { exact: true }).waitFor({ state: 'hidden' })
   await ready(page)

@@ -4,7 +4,7 @@ async function matches(f, response) {
   const hash = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer())
   return 'sha256-' + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity[f]
 }
-async function retrieve(f, req, previous) {
+async function retrieve(f, req, previous, signal) {
   // Static hosts may inject a toolbar into HTML. Cache the exact build instead.
   if (Object.hasOwn(pages, f)) {
     const response = new Response(pages[f], {
@@ -26,11 +26,12 @@ async function retrieve(f, req, previous) {
   }
   for (let attempt = 0; ; attempt++) {
     try {
-      const response = await fetch(req, { signal: AbortSignal.timeout(30000) })
+      signal.throwIfAborted()
+      const response = await fetch(req, { signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]) })
       if (!response.ok) throw Error(f)
       return response
     } catch (error) {
-      if (attempt >= 2) throw error
+      if (signal.aborted || attempt >= 2) throw error
       await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)))
     }
   }
@@ -40,23 +41,27 @@ async function populate(repair = false) {
   const oldName = (await caches.keys()).find((key) => key.startsWith(prefix) && key !== cacheName)
   const previous = oldName && (await caches.open(oldName))
   const remaining = files.slice()
+  const controller = new AbortController()
+  const jobs = Array.from({ length: 10 }, async () => {
+    while (remaining.length) {
+      const f = remaining.shift()
+      const req = new Request(new URL(f, self.registration.scope), {
+        cache: 'reload',
+        integrity: integrity[f],
+        mode: 'same-origin',
+      })
+      if (repair && (await store.match(req, { ignoreVary: true }))) continue
+      const response = await retrieve(f, req, previous, controller.signal)
+      controller.signal.throwIfAborted()
+      await store.put(req, response)
+    }
+  })
   try {
-    await Promise.all(
-      Array.from({ length: 10 }, async () => {
-        while (remaining.length) {
-          const f = remaining.shift()
-          const req = new Request(new URL(f, self.registration.scope), {
-            cache: 'reload',
-            integrity: integrity[f],
-            mode: 'same-origin',
-          })
-          if (repair && (await store.match(req, { ignoreVary: true }))) continue
-          await store.put(req, await retrieve(f, req, previous))
-        }
-      }),
-    )
+    await Promise.all(jobs)
   } catch (error) {
     remaining.length = 0
+    controller.abort()
+    await Promise.allSettled(jobs)
     if (!repair) await caches.delete(cacheName)
     throw error
   }
@@ -79,19 +84,28 @@ self.addEventListener('fetch', (event) => {
       // Precached files are immutable and identical for all same-origin requests.
       // A module request may send Origin even when the preload did not (Vary: Origin).
       const hit = await store.match(event.request, { ignoreSearch: true, ignoreVary: true })
-      if (!hit && event.request.mode === 'navigate') return store.match('index.html', { ignoreVary: true })
+      if (!hit && event.request.mode === 'navigate')
+        return (await store.match('index.html', { ignoreVary: true })) || fetch(event.request)
       return hit || fetch(event.request)
     })(),
   )
 })
+let repairing
 self.addEventListener('message', (e) => {
-  if (e.data === 'repair')
-    e.waitUntil(
-      populate(true).then(
-        () => e.source?.postMessage('repaired'),
-        () => e.source?.postMessage('repair-failed'),
-      ),
-    )
+  if (e.data === 'repair') {
+    repairing ??= populate(true)
+      .then(
+        () => 'repaired',
+        () => 'repair-failed',
+      )
+      .then(async (result) => {
+        for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage(result)
+      })
+      .finally(() => {
+        repairing = undefined
+      })
+    e.waitUntil(repairing)
+  }
   if (e.data === 'check')
     e.waitUntil(
       caches.open(cacheName).then(async (s) => {

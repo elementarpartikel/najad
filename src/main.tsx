@@ -14,6 +14,8 @@ import { projectReducer, projectState, withTrack } from './projectState'
 import { lockProject, ProjectInUse } from './projectLock'
 import {
   BookOpen,
+  SlidersHorizontal,
+  X,
   FileMusic,
   Backpack,
   Layers3,
@@ -87,7 +89,7 @@ import {
 } from './music'
 import { Btn, Range, Shape, Library, Modal, tint, icons, ErrorBoundary } from './components'
 import * as audio from './audio'
-import { archive, save, restore, download } from './storage'
+import { archive, save, restore, download, checkLimits, detachFile, IncompatibleProject } from './storage'
 import { useProjectFiles, type Link } from './projectFiles'
 import { useOffline, retryOffline, StorageStatus } from './offline'
 import { version } from '../package.json'
@@ -198,7 +200,9 @@ function Studio({
   const [trackId, focus] = useState(''),
     [mode, modal] = useState(''),
     [menu, toggle] = useState(false)
-  const [saved, status] = useState(failed ? 'Kunde inte läsa' : 'Sparar…'),
+  const untouched = useRef(copied || failed)
+  const [loadingAudio, setLoadingAudio] = useState(false)
+  const [saved, status] = useState(copied ? 'Tillfällig flikkopia' : failed ? 'Kunde inte läsa' : 'Sparar…'),
     offlineState = useOffline(),
     ready = offlineState === 'ready'
   const [run, setRun] = useState(false),
@@ -261,14 +265,16 @@ function Studio({
   }, [])
   const files = useProjectFiles(
     p,
-    blocked || !!mode || run || unsaved || taking,
+    localId.current,
+    mode === 'open',
+    blocked || !!mode || run || loadingAudio || unsaved || taking,
     newProject,
     () => dialog('open'),
     close,
     wait,
     notify,
   )
-  const markRestore = useVersions(p, localId.current, failed && p === initial, notify)
+  const markRestore = useVersions(p, localId.current, untouched.current, notify)
   const lastMaster = useRef({ id: localId.current, level: p.master || 0.8 })
   useEffect(() => {
     if (p.master || lastMaster.current.id !== localId.current)
@@ -277,6 +283,9 @@ function Studio({
   function viewVersions(project = { id: localId.current, title: p.title }) {
     setTimelineId(project)
     dialog('versions')
+  }
+  function toggleMaster() {
+    if (!blocked) commit({ ...p, master: p.master ? 0 : lastMaster.current.level }, true)
   }
   function silent() {
     audio.quiet()
@@ -331,6 +340,7 @@ function Studio({
   function halt(reset = false) {
     transport.current++
     preparing.current = false
+    setLoadingAudio(false)
     if (mic.current?.state === 'recording') {
       mic.current.stop()
       wait('Bearbetar inspelning…')
@@ -369,6 +379,7 @@ function Studio({
     draw(at, true)
     const request = ++transport.current
     preparing.current = true
+    setLoadingAudio(true)
     active.current = true
     try {
       const started = await audio.play(p, at, met, undefined, cycling ? range : undefined)
@@ -378,7 +389,10 @@ function Studio({
     } catch {
       if (request === transport.current) error()
     } finally {
-      if (request === transport.current) preparing.current = false
+      if (request === transport.current) {
+        preparing.current = false
+        setLoadingAudio(false)
+      }
     }
   }
   function pause() {
@@ -435,12 +449,13 @@ function Studio({
     draw(cursor.current)
   }, [px, p.bpm, p.sections])
   useEffect(() => {
-    if (failed && p === initial) return
+    if (untouched.current && p === initial) return
+    untouched.current = false
     let valid = true
     status('Sparar…')
     const id = localId.current
     const persist = () =>
-      save(p, id)
+      save(p, id, !copied || id !== initialId)
         .then(() => {
           if (valid) status('Sparat lokalt')
         })
@@ -456,7 +471,7 @@ function Studio({
   }, [p])
   useEffect(() => {
     const guard = (e: BeforeUnloadEvent) => {
-      if (record || taking || unsaved || busy || saved !== 'Sparat lokalt') {
+      if (record || taking || unsaved || busy || (!untouched.current && saved !== 'Sparat lokalt')) {
         e.preventDefault()
         e.returnValue = true
       }
@@ -464,7 +479,17 @@ function Studio({
     window.addEventListener('beforeunload', guard)
     return () => window.removeEventListener('beforeunload', guard)
   }, [record, taking, unsaved, busy, saved])
+  function withinLimits(song: Song) {
+    try {
+      checkLimits(song)
+      return true
+    } catch (e) {
+      notify(e instanceof IncompatibleProject ? e.message : 'Ändringen är för stor.')
+      return false
+    }
+  }
   function commit(next: Song, mix = false, key = '') {
+    if (!mix && !withinLimits(next)) return
     if (!mix) halt()
     else if (!key.startsWith('text:')) audio.mixChange(next)
     dispatch({ type: 'commit', song: next, key, at: Date.now() })
@@ -663,6 +688,7 @@ function Studio({
   ) {
     wait('Läser ljud…')
     try {
+      if (blob instanceof File) blob = await detachFile(blob)
       const buf = await audio.decode(blob)
       const s: Sound = {
         kind: isMic ? 5 : 6,
@@ -673,7 +699,8 @@ function Studio({
       }
       add(s, t, at, blob, guitar, delay)
       if (voice) modal('vocals')
-    } catch {
+    } catch (e) {
+      if (e instanceof IncompatibleProject) return notify(e.message)
       error()
     } finally {
       wait('')
@@ -725,10 +752,13 @@ function Studio({
       mic.current = rec
       if (
         !(await audio.play(p, at, metro, (latency) => {
-          delay = latency + adjustment() / 1000
+          const input = stream!.getAudioTracks()[0]?.getSettings() as
+            (MediaTrackSettings & { latency?: number }) | undefined
+          delay = latency + (input?.latency || 0) + adjustment() / 1000
           rec.start(1000)
         }))
       ) {
+        mic.current = null
         stream.getTracks().forEach((t) => t.stop())
         return
       }
@@ -736,6 +766,7 @@ function Studio({
       setRec(true)
       setRun(true)
     } catch {
+      mic.current = null
       stream?.getTracks().forEach((t) => t.stop())
       halt()
       notify('Mikrofonen kunde inte starta. Kontrollera behörigheten i Chrome.')
@@ -758,9 +789,10 @@ function Studio({
       close()
       return
     }
-    if (saved !== 'Sparat lokalt') {
+    if (!withinLimits(song)) return
+    if (!untouched.current && saved !== 'Sparat lokalt') {
       try {
-        await save(p, localId.current)
+        await save(p, localId.current, !copied || localId.current !== initialId)
       } catch {
         close()
         notify('Kunde inte spara. Hämta projektfilen innan du byter låt.')
@@ -775,7 +807,7 @@ function Studio({
       return
     }
     localId.current = id
-    files.attach(linked)
+    if (linked) files.attach(linked, id)
     openBook(false)
     tell('')
     expand([])
@@ -791,7 +823,7 @@ function Studio({
     dispatch({ type: 'open', song })
     if (!song.tracks.length && !guide) libraryView(innerWidth > 850, false, 'Loopar')
     else if (!guide && !fx) setLibraryStart((prev) => ({ group: 'Alla', request: prev.request + 1 }))
-    if ((mode === 'templates' && song.lesson) || song.lesson?.task) modal('lesson')
+    if ((mode === 'templates' && song.lesson) || song.lesson?.task || song.lesson?.feedback) modal('lesson')
     viewport.current?.scrollTo(0, 0)
   }
   function exportProject() {
@@ -1003,6 +1035,15 @@ function Studio({
       else if (!resize) seek(point)
     }
   }
+  const handleFiles = useEffectEvent((e: KeyboardEvent) => {
+    const key = e.key.toLowerCase()
+    if (e.altKey || !(e.ctrlKey || e.metaKey) || (key !== 's' && key !== 'o')) return
+    e.preventDefault()
+    if (mode || e.repeat) return
+    if (blocked) return notify('Avsluta den pågående åtgärden först.')
+    if (key === 's') void files.saveAs(e.shiftKey)
+    else void files.choose()
+  })
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
     if (
       mode ||
@@ -1025,7 +1066,7 @@ function Studio({
     }
     if (
       e.altKey ||
-      (k === ' ' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible'))
+      (k === ' ' && e.target instanceof HTMLElement && e.target.matches('button:focus-visible,summary,.clip'))
     )
       return
     if (k === ' ' && !e.repeat) {
@@ -1034,9 +1075,8 @@ function Studio({
       return
     }
     if (record) return
-    if (ctrl && ['s', 'z', 'y', 'd', 'o', 'c', 'x', 'v', 'a', 'g'].includes(k)) {
+    if (ctrl && ['z', 'y', 'd', 'c', 'x', 'v', 'a', 'g'].includes(k)) {
       e.preventDefault()
-      if (k === 's' && !e.repeat) void files.saveAs(e.shiftKey)
       if (k === 'z' || k === 'y') history(k === 'z' && !e.shiftKey)
       if (k === 'g') dialog('groups')
       if (k === 'c') editClip('store')
@@ -1044,7 +1084,6 @@ function Studio({
       if (k === 'v') editClip('paste')
       if (k === 'a') editClip('all')
       if (k === 'd') editClip('copy')
-      if (k === 'o' && !e.repeat) void files.choose()
     } else if (k === 'delete' || k === 'backspace') {
       e.preventDefault()
       editClip('delete')
@@ -1058,8 +1097,13 @@ function Studio({
   })
   useEffect(() => {
     const key = (e: KeyboardEvent) => handleKey(e)
+    const shortcuts = (e: KeyboardEvent) => handleFiles(e)
+    window.addEventListener('keydown', shortcuts, true)
     window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('keydown', shortcuts, true)
+      window.removeEventListener('keydown', key)
+    }
   }, [])
   const zone = {
     onDragOver: (e: DragEvent<HTMLDivElement>) => {
@@ -1146,6 +1190,12 @@ function Studio({
                   <Glyph name="history" />
                   Versionshistorik
                 </button>
+                {student && (
+                  <button onClick={() => dialog('settings')}>
+                    <SlidersHorizontal />
+                    Projektinställningar
+                  </button>
+                )}
                 <button onClick={() => dialog('academy')}>
                   <Glyph name="learn" />
                   Öppna musikskolan
@@ -1183,6 +1233,16 @@ function Studio({
                     <button onClick={() => void files.saveAs(true)}>
                       <Copy />
                       Spara som… <kbd>Ctrl ⇧ S</kbd>
+                    </button>
+                    <button
+                      onClick={() => {
+                        files.attach(undefined)
+                        toggle(false)
+                        notify('Filkopplingen har tagits bort. Filen finns kvar på disk.')
+                      }}
+                    >
+                      <X />
+                      Koppla loss fil
                     </button>
                   </>
                 )}
@@ -1276,6 +1336,7 @@ function Studio({
             {
               {
                 ready: 'Redo offline',
+                uncontrolled: 'Ladda om för offline',
                 loading: 'Förbereder offline',
                 error: 'Kontrollera offline',
                 waiting: 'Uppdatering klar',
@@ -1819,6 +1880,7 @@ function Studio({
               run={run}
               blocked={blocked}
               change={change}
+              toggleMaster={toggleMaster}
               master={(v) => {
                 if (!blocked) commit({ ...p, master: v }, true, 'master')
               }}
@@ -1995,11 +2057,7 @@ function Studio({
           </span>
         </div>
         <div className="master">
-          <Btn
-            label="Huvudvolym av eller på"
-            disabled={blocked}
-            onClick={() => commit({ ...p, master: p.master ? 0 : lastMaster.current.level }, true)}
-          >
+          <Btn label="Huvudvolym av eller på" disabled={blocked} onClick={toggleMaster}>
             {p.master ? <Volume2 /> : <VolumeX />}
           </Btn>
           <Range
@@ -2051,7 +2109,7 @@ function Studio({
           e.target.value = ''
         }}
       />
-      {(msg || busy) && (
+      {(msg || busy) && !['new', 'open', 'example'].includes(mode) && (
         <div role="status" className="toast">
           {busy && <LoaderCircle className="spin" />}
           {busy || msg}
@@ -2222,10 +2280,14 @@ function Studio({
         <Modal title="Mina projekt" close={close} large>
           <Projects
             active={localId.current}
+            song={p}
             history={viewVersions}
             open={newProject}
             rename={() => dialog('title')}
-            importFile={() => files.fallback.current?.click()}
+            importFile={() => {
+              close()
+              void files.choose()
+            }}
           />
         </Modal>
       )}
@@ -2439,8 +2501,9 @@ function Studio({
               />
             </label>
             <p>
-              För nya mikrofon- och instrumenttagningar i denna profil. Låter tagningen sen? Prova +20 för att
-              flytta den 20 ms tidigare. Noll ger enbart automatisk kompensation.
+              Gäller bara nya mikrofoninspelningar i denna profil. MIDI och pianorullen kompenseras
+              automatiskt. Låter tagningen sen? Prova +20 för att flytta den 20 ms tidigare. Noll ger enbart
+              automatisk kompensation.
             </p>
             <div className="actions">
               <button className="primary">Spara</button>
@@ -2546,6 +2609,10 @@ function Studio({
               close()
           }}
           preventClose={taking}
+          onError={() => {
+            protect(false)
+            dirty(false)
+          }}
         >
           <Pattern
             p={
@@ -2641,6 +2708,7 @@ function Studio({
               name="value"
               aria-label="Värde"
               type={mode === 'title' ? 'text' : 'number'}
+              step="any"
               min={50}
               max={200}
               maxLength={64}
@@ -2665,15 +2733,19 @@ function Studio({
           close={close}
         >
           <p>
-            Den tidigare låten finns kvar under Mina projekt. Den öppnas igen genom att du väljer den där.
+            {untouched.current
+              ? 'Det här projektet har ännu inte sparats lokalt.'
+              : 'Den tidigare låten finns kvar under Mina projekt. Den öppnas igen genom att du väljer den där.'}
           </p>
+          {(msg || busy) && <p role="status">{busy || msg}</p>}
           <div className="actions">
-            <button onClick={() => download(archive(p), p.title, 'najad')}>
+            <button disabled={!!busy} onClick={() => void files.saveAs(false, true)}>
               <Save />
               Spara projektfil
             </button>
             <button
               className="primary"
+              disabled={!!busy}
               onClick={() => {
                 if (mode === 'open') {
                   close()
@@ -2810,11 +2882,13 @@ function Studio({
           <p>
             {ready
               ? 'Programmet och alla ljud finns nu på den här enheten.'
-              : offlineState === 'waiting'
-                ? 'En ny version har hämtats. Spara arbetet, stäng alla Najad-fönster och flikar och öppna sedan studion igen.'
-                : offlineState === 'error'
-                  ? 'Offlinepaketet kunde inte kontrolleras. Anslut till internet, kontrollera ledigt utrymme och försök igen.'
-                  : 'Håll appen öppen med internetanslutning tills det står Redo offline. Använd en säker adress (HTTPS) eller localhost.'}
+              : offlineState === 'uncontrolled'
+                ? 'Den här fliken saknar offlineanslutning. Spara arbetet och ladda om som vanligt med Ctrl+R. Vänta tills det står Redo offline.'
+                : offlineState === 'waiting'
+                  ? 'En ny version har hämtats. Spara arbetet, stäng alla Najad-fönster och flikar och öppna sedan studion igen.'
+                  : offlineState === 'error'
+                    ? 'Offlinepaketet kunde inte kontrolleras. Anslut till internet, kontrollera ledigt utrymme och försök igen.'
+                    : 'Håll appen öppen med internetanslutning tills det står Redo offline. Använd en säker adress (HTTPS) eller localhost.'}
           </p>
           {offlineState === 'error' && <button onClick={retryOffline}>Försök igen</button>}
           <StorageStatus />

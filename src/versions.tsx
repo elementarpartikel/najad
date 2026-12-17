@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { History, Download, Copy, Clock3 } from 'lucide-react'
+import { editClosedProject, ProjectInUse } from './projectLock'
 import { versions, readVersion, remember, clearVersions, archive, download, type Revision } from './storage'
 import type { Song } from './music'
 
@@ -77,7 +78,7 @@ export function Versions({
       await task()
     } catch (e) {
       warn(
-        e instanceof RangeError
+        e instanceof RangeError || e instanceof ProjectInUse
           ? e.message
           : 'Kunde inte hantera versionen. Kontrollera ledigt utrymme och om versionen finns kvar.',
       )
@@ -175,7 +176,8 @@ export function Versions({
                 )
               )
                 void run(async () => {
-                  await clearVersions(id)
+                  if (current) await clearVersions(id)
+                  else await editClosedProject(id, () => clearVersions(id))
                   await refresh()
                 })
             }}

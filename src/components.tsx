@@ -1,6 +1,7 @@
 import {
   Component,
   useLayoutEffect,
+  useEffectEvent,
   useEffect,
   useRef,
   useState,
@@ -74,15 +75,22 @@ export function Range({ value, set, label }: { value: number; set: (n: number) =
     />
   )
 }
-export class ErrorBoundary extends Component<{ children: ReactNode; dialog?: boolean }> {
+export class ErrorBoundary extends Component<{
+  children: ReactNode
+  dialog?: boolean
+  onError?: () => void
+}> {
   state = { broken: false }
+  componentDidCatch() {
+    this.props.onError?.()
+  }
   static getDerivedStateFromError() {
     return { broken: true }
   }
   render() {
     if (!this.state.broken) return this.props.children
     return (
-      <section role="alert">
+      <div role="alert" className={this.props.dialog ? undefined : 'fatalError'}>
         <h2>Något gick fel</h2>
         {this.props.dialog ? (
           <p>Stäng rutan och försök igen. Osparade ändringar i rutan kan ha gått förlorade.</p>
@@ -92,7 +100,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; dialog?: boo
             <button onClick={() => location.reload()}>Ladda om</button>
           </>
         )}
-      </section>
+      </div>
     )
   }
 }
@@ -102,13 +110,16 @@ export function Modal({
   close,
   large = false,
   preventClose = false,
+  onError,
 }: {
   title: string
   children: ReactNode
   close: () => void
   large?: boolean
   preventClose?: boolean
+  onError?: () => void
 }) {
+  const [hint, showHint] = useState(false)
   const ref = useRef<HTMLDialogElement>(null)
   const backdrop = useRef<number | null>(null)
   useLayoutEffect(() => {
@@ -128,6 +139,15 @@ export function Modal({
       ref={ref}
       aria-label={title}
       className={large ? 'large' : ''}
+      onKeyDownCapture={(e) =>
+        showHint((e.metaKey || e.ctrlKey) && !e.altKey && ['s', 'o'].includes(e.key.toLowerCase()))
+      }
+      onClose={(e) => {
+        if (e.currentTarget.isConnected && !e.currentTarget.open) {
+          e.currentTarget.showModal()
+          if (!preventClose) close()
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault()
         if (!preventClose) close()
@@ -154,7 +174,8 @@ export function Modal({
             <X />
           </Btn>
         </div>
-        <ErrorBoundary dialog key={title}>
+        {hint && <p role="status">Stäng rutan innan du använder filkommandon.</p>}
+        <ErrorBoundary dialog key={title} onError={onError}>
           {children}
         </ErrorBoundary>
       </section>
@@ -226,7 +247,11 @@ export const Shape = memo(
             )}
           </pattern>
         </defs>
-        <rect width="100%" height="100%" fill={'url(#' + id + ')'} />
+        <rect
+          width={s.beats ? '100%' : Math.max(0, Math.min(width, px - (c.offset * width) / c.len))}
+          height="100%"
+          fill={'url(#' + id + ')'}
+        />
       </svg>
     )
   },
@@ -622,35 +647,38 @@ export function Keyboard({
     for (const n of held.current.keys()) stop(n)
   }
   const pitch = (i: number) => (drum ? 4 - i : base + i)
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key.length !== 1) return
-      const i = bindings.indexOf(e.key.toUpperCase())
-      if (i >= 0 && e.type === 'keyup') {
-        stop(pitch(i))
-        return
-      }
-      if (
-        i < 0 ||
-        e.ctrlKey ||
-        e.altKey ||
-        e.metaKey ||
-        e.target instanceof HTMLSelectElement ||
-        (e.target instanceof HTMLInputElement && e.target.type !== 'range')
-      )
-        return
-      e.preventDefault()
-      if (!e.repeat) start(pitch(i))
+  const handleKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key.length !== 1) return
+    const i = bindings.indexOf(e.key.toUpperCase())
+    if (i >= 0 && e.type === 'keyup') {
+      stop(pitch(i))
+      return
     }
+    if (
+      i < 0 ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
+      e.target instanceof HTMLSelectElement ||
+      (e.target instanceof HTMLInputElement && e.target.type !== 'range')
+    )
+      return
+    e.preventDefault()
+    if (!e.repeat) start(pitch(i))
+  })
+  const blur = useEffectEvent(release)
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => handleKey(e)
+    const releaseAll = () => blur()
     window.addEventListener('keydown', key)
     window.addEventListener('keyup', key)
-    window.addEventListener('blur', release)
+    window.addEventListener('blur', releaseAll)
     return () => {
       window.removeEventListener('keydown', key)
       window.removeEventListener('keyup', key)
-      window.removeEventListener('blur', release)
+      window.removeEventListener('blur', releaseAll)
     }
-  })
+  }, [])
   useEffect(() => () => release(), [base, sound.voice])
   let white = 0
   return (
@@ -676,7 +704,10 @@ export function Keyboard({
             onClick={(e) => {
               if (e.detail === 0) {
                 start(n)
-                stop(n)
+                const note = held.current.get(n)
+                window.setTimeout(() => {
+                  if (held.current.get(n) === note) stop(n)
+                }, 220)
               }
             }}
           >

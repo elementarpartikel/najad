@@ -14,7 +14,9 @@ const presets = [
 ]
 async function finish(data: Float32Array, index: number) {
   const spec = presets[index],
-    ac = new OfflineAudioContext(1, data.length, 44100)
+    delay = index === 1 ? 0.085 : 0.235,
+    tail = spec.echo ? delay * Math.ceil(Math.log(0.0001) / Math.log(spec.echo)) : 0,
+    ac = new OfflineAudioContext(1, data.length + Math.ceil(44100 * tail), 44100)
   const buffer = ac.createBuffer(1, data.length, 44100)
   buffer.getChannelData(0).set(data)
   const src = ac.createBufferSource()
@@ -41,7 +43,7 @@ async function finish(data: Float32Array, index: number) {
     if (spec.echo) {
       const echo = ac.createDelay(),
         returnGain = ac.createGain()
-      echo.delayTime.value = index === 1 ? 0.085 : 0.235
+      echo.delayTime.value = delay
       returnGain.gain.value = spec.echo
       node.connect(echo).connect(returnGain).connect(echo)
       returnGain.connect(ac.destination)
@@ -205,6 +207,7 @@ export function Vocals({
           gate,
           speed,
           harmony,
+          split,
           blend: split ? 1 : blend,
         },
         [data.buffer],

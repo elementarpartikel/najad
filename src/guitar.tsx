@@ -93,31 +93,41 @@ export function Guitar({
   }, [live])
   // Keep the source running when the amp is adjusted.
   const testInput = useRef<GainNode | null>(null)
+  const chain = useRef<ReturnType<typeof ampChain> | undefined>(undefined)
+  const active = test || !!(live && monitor)
   useEffect(() => {
-    if (!test && !(live && monitor)) return
+    if (!active) return
     const input = audio.unlock().createGain()
     testInput.current = input
-    const stream = live && monitor ? audio.unlock().createMediaStreamSource(live) : undefined
-    stream?.connect(input)
     return () => {
-      stream?.disconnect()
       input.disconnect()
       testInput.current = null
     }
-  }, [live, monitor, test])
+  }, [active])
   useEffect(() => {
-    if (!test && !(live && monitor)) return
+    if (!live || !monitor) return
+    const stream = audio.unlock().createMediaStreamSource(live)
+    stream.connect(testInput.current!)
+    return () => stream.disconnect()
+  }, [live, monitor])
+  useEffect(() => {
+    if (!active) return
     const ac = audio.unlock(),
       input = testInput.current!,
       out = ac.createGain()
     out.gain.value = 0.28 * p.master
-    const pre = settings ? ampChain(ac, input, settings) : input
+    chain.current = settings ? ampChain(ac, input, settings, true) : undefined
+    const pre = chain.current?.output ?? input
     pre.connect(out).connect(ac.destination)
     return () => {
       input.disconnect()
       out.disconnect()
+      chain.current = undefined
     }
-  }, [live, monitor, test, settings, p.master])
+  }, [active, settings?.model, settings?.pedal, p.master])
+  useEffect(() => {
+    if (settings) chain.current?.update?.(settings)
+  }, [settings])
   useEffect(() => {
     if (!test) return
     const input = testInput.current!
@@ -146,7 +156,7 @@ export function Guitar({
       if (started) loop.stop()
       loop.disconnect()
     }
-  }, [live, monitor, test, sample, p])
+  }, [test, sample, p])
   function reference(n: number) {
     const ac = audio.unlock(),
       osc = ac.createOscillator(),
@@ -246,7 +256,7 @@ export function Guitar({
       </div>
       <div className="stageRow">
         <b>Stämapparat · A = 440 Hz</b>
-        {strings.map((n) => (
+        {(amp.model === 3 ? [28, 33, 38, 43] : strings).map((n) => (
           <button
             key={n}
             title="Lyssna på strängen"

@@ -606,9 +606,6 @@ footer {
   .master button:first-child {
     display: flex;
   }
-  .master input {
-    display: none;
-  }
   .cards {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -616,11 +613,7 @@ footer {
     width: 62px;
   }
 }
-@media (max-width: 700px) {
-  :root {
-    --lib: min(330px, 100vw - var(--dock));
-    --dock: 38px;
-  }
+@media (max-width: 770px) {
   .app {
     grid-template-rows: 51px minmax(0, 1fr) 92px;
   }
@@ -631,8 +624,11 @@ footer {
     bottom: 4px;
     left: 50%;
   }
-  .master input {
-    display: block;
+}
+@media (max-width: 700px) {
+  :root {
+    --lib: min(330px, 100vw - var(--dock));
+    --dock: 38px;
   }
   .division,
   .zoom {

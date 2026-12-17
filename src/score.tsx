@@ -189,7 +189,15 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
   }
   const here = ([x]: Note) => Math.round(x) === cursor
   function enter(n?: number) {
-    const kept = notes.filter((a) => !here(a) || (n !== undefined && chord && a[1] !== n))
+    const kept: Note[] =
+      n === undefined
+        ? notes.flatMap<Note>((note) => {
+            const [x, pitch, len, v] = note
+            if (x >= cursor && x < cursor + duration) return []
+            if (x < cursor && x + len > cursor) return [[x, pitch, Math.max(0.01, cursor - x), v]]
+            return [note]
+          })
+        : notes.filter((a) => !here(a) || (chord && a[1] !== n))
     if (n !== undefined) {
       kept.push([cursor, n, Math.min(duration, steps - cursor)])
       const release = audio.press(sound, p, n, () => info('Tonen kunde inte spelas.'))
@@ -348,7 +356,7 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
             </button>
           </div>
           <div className="stageRow pitchKeys">
-            <button disabled={oct <= 1} onClick={() => octave(oct - 1)}>
+            <button aria-label="En oktav ned" disabled={oct <= 1} onClick={() => octave(oct - 1)}>
               −8
             </button>
             {Array.from({ length: 12 }, (_, i) => {
@@ -365,7 +373,7 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
                 </button>
               )
             })}
-            <button disabled={oct >= 7} onClick={() => octave(oct + 1)}>
+            <button aria-label="En oktav upp" disabled={oct >= 7} onClick={() => octave(oct + 1)}>
               +8
             </button>
           </div>

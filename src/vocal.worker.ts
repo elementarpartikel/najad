@@ -8,6 +8,7 @@ type Input = {
   gate: number
   speed: number
   harmony: number
+  split: boolean
   blend: number
 }
 function detect(x: Float32Array, at: number, rate: number, diff: Float32Array) {
@@ -65,7 +66,7 @@ function targetTone(midi: number, scale: number[], strength: number, harmony: nu
           : -((12 - difference) % 12)
   return midi + delta * strength + step
 }
-function processVoice({ data, rate, scale, strength, gate, speed, harmony, blend }: Input) {
+function processVoice({ data, rate, scale, strength, gate, speed, harmony, blend, split }: Input) {
   const dec = 6,
     sr = rate / dec,
     hop = Math.round(rate * 0.015)
@@ -87,7 +88,7 @@ function processVoice({ data, rate, scale, strength, gate, speed, harmony, blend
   const out = new Float32Array(data.length)
   // For each consecutive voiced run, advance source marks by the measured
   // period and output marks by the corrected period. Crossfade at boundaries.
-  out.set(data)
+  if (!split || !harmony) out.set(data)
   const midiAt = (hz: number) => 69 + 12 * Math.log2(hz / 440)
   const trace: number[][] = []
   const stride = Math.max(1, Math.ceil(frames.length / 400))

@@ -76,6 +76,12 @@ try {
   assert(power(dry, 22050) > 100)
   await btn('Automatisering Testton.wav')
   const lane = page.locator('.automationLane')
+  await lane.press('Enter')
+  const added = page.getByRole('button', { name: 'Volym punkt 1' })
+  await added.press('ArrowDown')
+  assert.match(await added.getAttribute('title'), /98 %/)
+  await added.press('Delete')
+  await added.waitFor({ state: 'detached' })
   const px = (await page.locator('.numbers>span').first().boundingBox()).width / 4
   const point = (x, y) => lane.click({ position: { x: Math.max(1, x * px), y } })
   await point(0, 88)

@@ -152,9 +152,19 @@ function midi(p: Song, tracks: Track[]) {
       const channel = drums ? 9 : index++
       const ch = !drums && channel >= 9 ? channel + 1 : channel
       const events: MidiEvent[] = []
-      for (const [x, n, len, v] of notes) {
+      // Retriggering the same pitch ends its previous note on this channel.
+      const last = new Map<number, { start: number; off: MidiEvent }>()
+      for (const [x, n, len, v] of notes.sort(([a], [b]) => a - b)) {
         const start = Math.round(x * 120),
           stop = Math.max(start + 1, Math.round((x + len) * 120))
+        const prev = last.get(n)
+        if (prev?.start === start) {
+          prev.off.deltaTime = Math.max(stop, prev.off.deltaTime)
+          continue
+        }
+        if (prev) prev.off.deltaTime = Math.min(prev.off.deltaTime, start)
+        const off: MidiEvent = { type: 'noteOff', channel: ch, noteNumber: n, velocity: 0, deltaTime: stop }
+        last.set(n, { start, off })
         events.push(
           {
             type: 'noteOn',
@@ -163,7 +173,7 @@ function midi(p: Song, tracks: Track[]) {
             velocity: bound(Math.round((v ?? 1) * 127), 1, 127),
             deltaTime: start,
           },
-          { type: 'noteOff', channel: ch, noteNumber: n, velocity: 0, deltaTime: stop },
+          off,
         )
       }
       events.sort(

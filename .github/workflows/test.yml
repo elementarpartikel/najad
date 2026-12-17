@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   pull_request:
+concurrency:
+  group: najad-test-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -21,3 +24,5 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: node tools/cold-start.mjs
+      - run: node tools/stage.mjs
+      - run: node tools/stretch.mjs

@@ -56,6 +56,16 @@ try {
   await retry()
   await status('Redo offline')
   console.log('SRI, tre försök och återhämtning efter trasig första installation OK')
+  const cdp = await ctx.newCDPSession(page)
+  await Promise.all([page.waitForEvent('load'), cdp.send('Page.reload', { ignoreCache: true })])
+  if (await page.evaluate(() => !navigator.serviceWorker.controller)) await status('Ladda om för offline')
+  else {
+    await page.evaluate(() => Object.defineProperty(navigator.serviceWorker, 'controller', { value: null }))
+    await retry()
+    await status('Ladda om för offline')
+  }
+  await page.reload()
+  await status('Redo offline')
   const update = () =>
     page.evaluate(async () => {
       await (await navigator.serviceWorker.ready).update()
@@ -83,10 +93,24 @@ try {
   await page.evaluate(async () => {
     const cache = await caches.open((await caches.keys())[0])
     await cache.delete('./pilot.html')
+    await cache.delete('./licenses.txt')
   })
   await page.reload()
   await status('Kontrollera offline')
   await ctx.setOffline(false)
+  await page.evaluate(async () => {
+    const cache = await caches.open((await caches.keys())[0])
+    await cache.delete('./index.html')
+  })
+  const response = await page.reload()
+  assert.equal(response.status(), 200)
+  await status('Kontrollera offline')
+  wrong = true
+  attempts = 0
+  await retry()
+  await status('Kontrollera offline')
+  assert.equal(attempts, 3)
+  wrong = false
   await retry()
   await status('Redo offline')
   await ctx.setOffline(true)

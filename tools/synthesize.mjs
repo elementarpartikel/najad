@@ -1,6 +1,7 @@
 // Original Najad oscillator patches. Render at build time, then decode only
 // the requested register on the device. Nothing is fetched from a sample service.
 import fs from 'node:fs'
+export const target = process.argv.includes('--dev') ? 'public' : 'dist'
 const rate = 24000,
   tau = 2 * Math.PI
 const { sin, cos, exp, tanh } = Math
@@ -20,7 +21,7 @@ const patches = [
 ]
 const attack = [0.004, 0.18, 0.002, 0.006, 0.003, 0.035, 0.002, 0.11, 0.015, 0.001, 0.04, 0.003]
 const decay = [1.6, 0.42, 1.4, 0.85, 1.6, 0.68, 3.8, 0.4, 0.58, 4.2, 0.56, 2.1]
-fs.mkdirSync('dist/timbres', { recursive: true })
+fs.mkdirSync(target + '/timbres', { recursive: true })
 for (const [i, patch] of patches.entries())
   for (const note of [48, 60, 72]) {
     const root = i === 3 || i === 4 ? note - 12 : note
@@ -51,5 +52,5 @@ for (const [i, patch] of patches.entries())
       peak = Math.max(peak, Math.abs(value))
     }
     samples.forEach((v, j) => bytes.writeInt16LE(Math.round((22000 * v) / peak), 44 + 2 * j))
-    fs.writeFileSync('dist/timbres/' + i + '-' + root + '.wav', bytes)
+    fs.writeFileSync(target + '/timbres/' + i + '-' + root + '.wav', bytes)
   }

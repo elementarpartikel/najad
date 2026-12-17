@@ -59,6 +59,7 @@ export function rack(ac: BaseAudioContext, input: GainNode, output: AudioNode, b
       // controlled on the processor itself, avoiding an unaligned parallel path.
       const serial = type === 'EQ' || type === 'Kompressor'
       const controls: [AudioParam, (v: number) => number][] = []
+      if (type === 'Kompressor') last.connect(dry).connect(sum)
       if (!serial) {
         if (type === 'Distortion') {
           const match = keep(ac.createWaveShaper())
@@ -152,6 +153,11 @@ export function rack(ac: BaseAudioContext, input: GainNode, output: AudioNode, b
         for (const [param, map] of controls) automate(param, curves[type], part, map)
       })
       params.push((effect) => {
+        if (type === 'Kompressor') {
+          // Switch routes without clearing delay or reverb elsewhere in the rack.
+          dry.gain.setValueAtTime(effect.bypass ? 1 : 0, ac.currentTime)
+          wet.gain.setValueAtTime(effect.bypass ? 0 : 1, ac.currentTime)
+        }
         const v = effect.bypass ? 0 : effect.amount
         const defaults = settings[effect.type]
         controls.length = 0

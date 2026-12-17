@@ -34,7 +34,7 @@ export function Automation({
   const line = points.length ? points : [[0, baseline]]
   const y = (v: number) => 8 + 80 * (1 - v)
   const path = 'M0 ' + y(line[0][1]) + line.map(([x, v]) => 'L' + x * px + ' ' + y(v)).join('') + 'H' + width
-  function commit(list: Point[], disabled = false) {
+  function commit(list: Point[], disabled = curve?.disabled ?? false) {
     if (blocked) return
     const automation = { ...track.automation }
     if (list.length) automation[target] = { points: list, disabled }
@@ -124,7 +124,29 @@ export function Automation({
       </div>
       <div
         className="automationLane"
-        aria-label={'Kurva för ' + target}
+        role="group"
+        tabIndex={blocked ? -1 : 0}
+        aria-label={
+          'Kurva för ' + target + '. Tryck Enter för en ny punkt och flytta den med piltangenterna.'
+        }
+        onKeyDown={(e) => {
+          if (blocked || e.target !== e.currentTarget || e.key !== 'Enter' || points.length >= 4096) return
+          e.preventDefault()
+          const lane = e.currentTarget
+          const step = grid || 0.25
+          let x = 0
+          for (const [time] of points) {
+            if (time > x + 0.0001) break
+            if (Math.abs(time - x) <= 0.0001) x += step
+          }
+          if (x > Math.min(width / px, 100000)) return
+          const point: Point = [x, baseline]
+          const next = [...points, point].sort(([a], [b]) => a - b)
+          const index = next.indexOf(point)
+          select(index)
+          commit(next)
+          requestAnimationFrame(() => lane.querySelectorAll('button')[index]?.focus())
+        }}
         onPointerDown={drag}
         title="Klicka för att skapa en punkt. Dra för att ändra. Högerklicka för att ta bort."
       >
@@ -136,6 +158,7 @@ export function Automation({
           <button
             key={i}
             data-point={i}
+            onFocus={() => select(i)}
             className={selected === i ? 'picked' : ''}
             aria-label={target + ' punkt ' + (i + 1)}
             title={'Slag ' + x.toFixed(2) + ' · ' + Math.round(v * 100) + ' %'}
@@ -154,11 +177,9 @@ export function Automation({
               e.preventDefault()
               const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
               const val = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0
-              const at = bound(
-                x + delta * (grid || 0.25),
-                i ? points[i - 1][0] + 0.001 : 0,
-                i + 1 < points.length ? points[i + 1][0] - 0.001 : width / px,
-              )
+              const min = i ? points[i - 1][0] + 0.001 : 0
+              const max = i + 1 < points.length ? points[i + 1][0] - 0.001 : Math.min(width / px, 100000)
+              const at = !delta || min > max ? x : bound(x + delta * (grid || 0.25), min, max)
               commit(points.map((p, j) => (j === i ? [at, bound(v + val * 0.025, 0, 1)] : p)))
             }}
           />

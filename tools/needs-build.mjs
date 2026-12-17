@@ -4,7 +4,10 @@ if (!built || !fs.existsSync('dist/index.html')) process.exit(1)
 for (const name of [
   'src',
   'public',
-  'tools',
+  'tools/assets.mjs',
+  'tools/synthesize.mjs',
+  'tools/worker.js',
+  'tools/offline.mjs',
   'index.html',
   'package.json',
   'package-lock.json',

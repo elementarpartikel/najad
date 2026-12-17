@@ -1,13 +1,26 @@
 const prefix = self.registration.scope + 'najad-'
 const cacheName = self.registration.scope + version
+async function matches(f, response) {
+  const hash = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer())
+  return 'sha256-' + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity[f]
+}
 async function retrieve(f, req, previous) {
+  // Static hosts may inject a toolbar into HTML. Cache the exact build instead.
+  if (Object.hasOwn(pages, f)) {
+    const response = new Response(pages[f], {
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'X-Content-Type-Options': 'nosniff',
+        'Permissions-Policy': 'microphone=(self), midi=(self), camera=()',
+      },
+    })
+    if (!(await matches(f, response))) throw Error(f)
+    return response
+  }
   // Reuse only bytes that match the new release, even from a legacy cache.
   if (previous && /\.(ogg|flac|wav)$/.test(f)) {
     const old = await previous.match(req, { ignoreVary: true })
-    if (old) {
-      const hash = await crypto.subtle.digest('SHA-256', await old.clone().arrayBuffer())
-      if ('sha256-' + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity[f]) return old
-    }
+    if (old && (await matches(f, old))) return old
   }
   for (let attempt = 0; ; attempt++) {
     try {

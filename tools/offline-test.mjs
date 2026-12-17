@@ -25,7 +25,8 @@ const server = createServer((req, res) => {
   }[key.split('.').pop()]
   if (type) res.setHeader('Content-Type', type)
   if (key === 'sw.js') return res.end(worker.replace('najad-', 'najad-' + release + '-'))
-  if (key === 'pilot.html' && wrong) {
+  if (key.endsWith('.html')) return res.end(fs.readFileSync('dist/' + key, 'utf8') + '<!-- toolbar -->')
+  if (key === 'licenses.txt' && wrong) {
     attempts++
     return res.end('<html>Login</html>')
   }
@@ -89,7 +90,10 @@ try {
   await retry()
   await status('Redo offline')
   await ctx.setOffline(true)
-  assert((await page.evaluate(async () => (await fetch('./pilot.html')).text())).includes('Klassrumspilot'))
+  for (const file of ['index.html', 'pilot.html']) {
+    const html = await page.evaluate(async (name) => (await fetch(name)).text(), file)
+    assert.equal(html, fs.readFileSync('dist/' + file, 'utf8'))
+  }
   await page.getByRole('button', { name: 'Lägg till Boom Bap', exact: true }).click()
   await page.locator('.clip').waitFor()
   console.log(

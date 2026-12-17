@@ -17,9 +17,11 @@ for (const { id, sha256 } of items) {
 const sw = fs.readFileSync('tools/worker.js', 'utf8')
 const hash = createHash('sha256').update(sw)
 const integrity = {}
+const pages = {}
 for (const name of files.sort()) {
   const bytes = fs.readFileSync('dist/' + name)
   hash.update(name).update(bytes)
+  if (name.endsWith('.html')) pages[name] = bytes.toString('utf8')
   integrity[name] = 'sha256-' + createHash('sha256').update(bytes).digest('base64')
 }
 fs.writeFileSync(
@@ -30,6 +32,8 @@ fs.writeFileSync(
     JSON.stringify(files) +
     ', integrity=' +
     JSON.stringify(integrity) +
+    ';\nconst pages=' +
+    JSON.stringify(pages) +
     ';\n' +
     sw,
 )

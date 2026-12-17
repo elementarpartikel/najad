@@ -232,6 +232,15 @@ header {
   height: 37px;
   padding: 0 12px;
 }
+.dropdown .linkedFile {
+  display: block;
+  padding: 0 12px 4px 40px;
+  max-width: 225px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--foam);
+}
 .dropdown svg {
   width: 16px;
 }
@@ -1036,6 +1045,21 @@ a {
   width: 23px;
   height: 23px;
   margin-bottom: 3px;
+}
+.includeTail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.45;
+  margin: 4px 0 16px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.includeTail input {
+  accent-color: var(--foam);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 .choices {
   display: grid;

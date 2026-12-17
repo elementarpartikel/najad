@@ -1,0 +1,74 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { projectReducer, projectState, withTrack } from '../src/projectState.ts'
+import { fromFader, toFader, tailSeconds, tailFrames } from '../src/levels.ts'
+import { renderPattern } from '../src/pattern.ts'
+
+test('Täta reglageändringar delar ett historiksteg, ångra och gör om behåller låten', () => {
+  const first = { tracks: [], master: 0.8 }
+  const commit = (state, master, at) =>
+    projectReducer(state, { type: 'commit', key: 'master', at, song: { ...first, master } })
+  const state = commit(commit(projectState(first), 0.7, 100), 0.6, 200)
+  assert.equal(state.past.length, 1)
+  const restored = projectReducer(state, { type: 'undo' })
+  assert.equal(restored.song, first)
+  assert.equal(projectReducer(restored, { type: 'redo' }).song.master, 0.6)
+  assert.equal(commit(restored, 0.2, 300).future.length, 0)
+  let history = state
+  for (let i = 1; i <= 50; i++) history = commit(history, i / 50, i * 1000)
+  assert.equal(history.past.length, 40)
+  assert.deepEqual(projectReducer(history, { type: 'open', song: first }), projectState(first))
+})
+test('Borttagning rensar grupper och effektkurvor utan att ändra originalet', () => {
+  const song = {
+    tracks: [{ id: 'a', effects: [{ type: 'EQ' }], automation: { EQ: {}, Volym: {} } }, { id: 'b' }],
+    groups: [{ tracks: ['a', 'b'] }],
+  }
+  const after = withTrack(song, 'a', { effects: [] })
+  assert.deepEqual(after.tracks[0].automation, { Volym: {} })
+  assert.ok(song.tracks[0].automation.EQ)
+  const result = projectReducer(projectState(song), {
+    type: 'commit',
+    song: { ...after, tracks: after.tracks.slice(0, 1) },
+    key: '',
+    at: 10,
+  })
+  assert.deepEqual(result.song.groups, [])
+  assert.equal(result.past[0], song)
+})
+test('Fadern tar jämna dB-steg och når både tystnad och 0 dB', () => {
+  assert.equal(fromFader(0), 0)
+  assert.equal(fromFader(193), 1)
+  for (let i = 1; i <= 193; i++) {
+    assert.equal(toFader(fromFader(i)), i)
+    assert(Math.abs(20 * Math.log10(fromFader(i)) - (i - 193) / 4) < 1e-8)
+  }
+})
+test('Effektsvansen bevarar arrangemanget och avslutas efter sista hörbara kanal', () => {
+  const delay = { type: 'Delay', amount: 0.5, a: 0.5, b: 0 }
+  assert.equal(tailSeconds({ effects: [delay] }, 100), 0.45)
+  assert.equal(tailSeconds({ effects: [{ ...delay, bypass: true }] }, 100), 0)
+  assert.equal(tailSeconds({ effects: [{ ...delay, amount: 0 }] }, 100), 0)
+  const left = new Float32Array(400),
+    right = left.slice()
+  assert.equal(tailFrames([left, right], 100, 1000), 100)
+  right[260] = 0.1
+  assert.equal(tailFrames([left, right], 100, 1000), 301)
+})
+test('Syntes ger samma ljud vid omrendering och bevarar samplerdata', () => {
+  const sound = { kind: 2, notes: [[0, 69, 2]], beats: 1 }
+  const job = { sound, bpm: 120, signals: [] }
+  const samples = renderPattern(job)
+  assert.equal(samples.length, 22050)
+  assert(samples.some((v) => Math.abs(v) > 0.05))
+  assert.deepEqual(samples, renderPattern(job))
+  const signal = Float32Array.from([0.3, -0.5, 0.4])
+  const before = signal.slice()
+  const data = renderPattern({
+    ...job,
+    sound: { ...sound, sampler: { root: 69, loop: true } },
+    signals: [signal],
+  })
+  assert(data.every(Number.isFinite))
+  assert.deepEqual(signal, before)
+})

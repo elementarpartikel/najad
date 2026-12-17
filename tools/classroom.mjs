@@ -40,6 +40,8 @@ const fresh = async () => {
   await btn('Arkiv')
   await btn('Nytt projekt')
   await btn('Skapa nytt')
+  await page.locator('.track').first().waitFor({ state: 'detached' })
+  await page.locator('dialog').waitFor({ state: 'detached' })
 }
 function wave() {
   const b = Buffer.alloc(44 + 44100 * 4)

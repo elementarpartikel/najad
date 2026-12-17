@@ -3,7 +3,9 @@ import { preview } from 'vite'
 import assert from 'node:assert/strict'
 
 // Place an unpacked 0.1 distribution in checks/old-version before running.
-const previous = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9'].includes(process.argv[2])
+const previous = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9', '0.10.3'].includes(
+  process.argv[2],
+)
   ? process.argv[2]
   : '0.9'
 const port = 4192,
@@ -11,7 +13,7 @@ const port = 4192,
 const host = (outDir) =>
   preview({ build: { outDir }, preview: { host: '127.0.0.1', port, strictPort: true } })
 let server = await host(
-  previous === '0.1' ? 'checks/old-version' : 'checks/version-' + previous.replace('.', ''),
+  previous === '0.1' ? 'checks/old-version' : 'checks/version-' + previous.replaceAll('.', ''),
 )
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
@@ -21,6 +23,12 @@ try {
   await page.goto(url)
   await page.getByText('Redo offline').waitFor({ timeout: 30000 })
   assert.equal(await page.locator('.sound').count(), previous === '0.1' ? 101 : 40)
+  if (previous === '0.10.3') {
+    await page.getByRole('button', { name: 'Arkiv', exact: true }).click()
+    await page.getByRole('button', { name: 'Öppna exempellåt', exact: true }).click()
+    await page.getByRole('button', { name: 'Öppna', exact: true }).click()
+    await page.getByText('Midnattsljus', { exact: true }).first().waitFor()
+  }
   await page.getByRole('button', { name: 'Byt projektnamn' }).click()
   await page.getByLabel('Värde').fill('Min gamla låt')
   await page.getByRole('button', { name: 'Spara', exact: true }).click()
@@ -88,14 +96,16 @@ try {
       return keys
     })
   const before = await storageKeys()
-  if (['0.5', '0.6', '0.7', '0.8', '0.9'].includes(previous)) {
+  if (['0.5', '0.6', '0.7', '0.8', '0.9', '0.10.3'].includes(previous)) {
     const project = before.find((key) => key.startsWith('project:'))
     assert(project)
     const prefix = 'versions:' + project.slice(8) + ':'
-    assert.deepEqual(
-      before.filter((k) => !k.startsWith(prefix)),
-      ['active', 'info:' + project.slice(8), project],
-    )
+    if (previous === '0.10.3') assert.equal(before.filter((k) => k.startsWith('project:')).length, 2)
+    else
+      assert.deepEqual(
+        before.filter((k) => !k.startsWith(prefix)),
+        ['active', 'info:' + project.slice(8), project],
+      )
     if (previous === '0.9') assert(before.includes(prefix + 'list'))
     assert(before.some((key) => key.startsWith('project:') && before.includes('info:' + key.slice(8))))
   } else assert.deepEqual(before, ['active', 'info:legacy', 'song'])
@@ -108,12 +118,17 @@ try {
   await remove.click()
   await remove.waitFor({ state: 'detached' })
   const after = await storageKeys()
-  assert(!before.some((key) => key !== 'active' && after.includes(key)))
+  if (previous === '0.10.3') {
+    const removed = before.filter((key) => key.startsWith('project:') && !after.includes(key))
+    assert.equal(removed.length, 1)
+    const id = removed[0].slice(8)
+    assert(!after.some((key) => key === 'info:' + id || key.startsWith('versions:' + id + ':')))
+  } else assert(!before.some((key) => key !== 'active' && after.includes(key)))
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Arkiv', exact: true }).click()
   await page.getByRole('button', { name: 'Tillgänglighet', exact: true }).waitFor()
   console.log('Verifierade migrering och radering i testprofilen utan kvarvarande kopia.')
-  console.log(previous + ' → 0.10 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
+  console.log(previous + ' → 0.11 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
 } finally {
   await browser.close()
   await server.close()

@@ -1,5 +1,8 @@
 import { masterBus, peakGain } from './master'
-import { mtof } from 'tone/build/esm/core/type/Conversions'
+import { adjustment } from './latency'
+import { tailFrames, tailSeconds } from './levels'
+import { drumGain, type PatternJob } from './pattern'
+import { renderQueued } from './patternQueue'
 import { generatePeaks } from '@waveform-playlist/core'
 import { type Song, type Sound, groupFor, muted, drumKit, end, bound } from './music'
 import { ampChain } from './amp'
@@ -119,15 +122,6 @@ export function source(s: Sound, p: Song): Promise<AudioBuffer> {
       p.bpm,
       s.sampler ? await decode(p.assets[s.sampler.file]) : undefined,
     )
-    const data = buf.getChannelData(0)
-    const cutoff = 200 * 100 ** (s.tone ?? 1),
-      a = 1 - Math.exp((-2 * Math.PI * cutoff) / buf.sampleRate)
-    let y = 0
-    if (s.tone !== undefined || s.level !== undefined)
-      for (let j = 0; j < data.length; j++) {
-        y += (data[j] - y) * (s.kind === 0 || s.tone === undefined || s.tone === 1 ? 1 : a)
-        data[j] = y * (s.level ?? 1)
-      }
     return buf
   })
 }
@@ -155,109 +149,29 @@ async function drumBuffer(s: Sound, n: number) {
     return buf
   })
 }
-const drumGain = (s: Sound, n: number, v = 1) => (s.drumLevels?.[n] ?? 1) * v
-// Each pattern is rendered once per tempo. Playback and WAV export share the same samples.
-// Interpolate one shared sine table. The tonal loops otherwise evaluate
-// multiple transcendental functions for each sample of each note.
-const cycleSize = 8192
-const wavetable = Float32Array.from({ length: cycleSize + 1 }, (_, i) =>
-  Math.sin((i * 2 * Math.PI) / cycleSize),
-)
-function sine(phase: number) {
-  const base = Math.floor(phase),
-    i = base & (cycleSize - 1)
-  return wavetable[i] + (wavetable[i + 1] - wavetable[i]) * (phase - base)
-}
-async function sequence(s: Sound, bpm: number, user?: AudioBuffer) {
-  const rate = 44100,
-    step = (rate * 15) / bpm
-  const buf = decoder.createBuffer(1, Math.ceil(step * s.beats! * 4), rate)
-  const out = buf.getChannelData(0)
-  if (s.sampler && user) {
-    const data = user.getChannelData(0),
-      { root, loop } = s.sampler
-    for (const [x, pitch, len, v = 1] of s.notes!) {
-      const start = Math.round(x * step),
-        speed = 2 ** ((pitch - root) / 12)
-      const count = Math.floor(
-        Math.min(out.length - start, len * step + rate * 0.04, loop ? Infinity : data.length / speed),
-      )
-      for (let j = 0; j < count; j++) {
-        const at = (j * speed) % data.length,
-          i = Math.floor(at),
-          f = at - i
-        const env = Math.min(1, j / 64, (count - j) / (rate * 0.04))
-        out[start + j] += (data[i] * (1 - f) + data[(i + 1) % data.length] * f) * env * v * 0.8
-      }
-    }
-    return buf
-  }
-  if (s.kind === 0) {
-    const hits = await Promise.all([0, 1, 2, 3, 4].map((n) => drumBuffer(s, n)))
-    for (const [x, n, , v] of s.notes!) {
-      const data = hits[n].getChannelData(0)
-      const pos = Math.round(struckAt(x, s) * step)
-      const level = drumGain(s, n, v) * (!s.voice && !s.drums?.[n] && x % 4 !== 0 ? 0.8 : 1)
-      for (let j = 0; j < data.length; j++) out[(pos + j) % out.length] += data[j] * level
-    }
-    return buf
-  }
-  const voice = s.voice ? voiceByName.get(s.voice) : undefined
-  if (voice) {
-    const zones = s.notes!.map(([, n]) =>
-      voice.zones.reduce((a, b) => (Math.abs(a.root - n) <= Math.abs(b.root - n) ? a : b)),
-    )
-    const audio = await Promise.all(zones.map((z) => sample(z.file)))
-    s.notes!.forEach(([x, n, len, v = 1], i) => {
-      const { gain, offset, root } = zones[i]
-      const data = audio[i].getChannelData(0)
-      const speed = 2 ** ((n - root) / 12)
-      const from = Math.round(offset * rate)
-      const release = rate * 0.14
-      const count = Math.floor(Math.min((data.length - from - 1) / speed, step * len + release))
-      const level = gain * (s.kind === 1 ? 1.12 : 0.72) * v
-      const at = Math.round(x * step)
-      for (let j = 0; j < count; j++) {
-        const index = from + j * speed,
-          lo = Math.floor(index),
-          frac = index - lo
-        const env = Math.min(1, j / 65, (count - j) / release)
-        const value = (data[lo] * (1 - frac) + data[lo + 1] * frac) * level * env
-        if (at + j >= out.length) break
-        out[at + j] += value * Math.min(1, (out.length - at - j) / 128)
-      }
-    })
-    return buf
-  }
-  for (const [x, pitch, len, v = 1] of s.notes!) {
-    const pos = Math.round(x * step)
-    const freq = mtof(pitch as Parameters<typeof mtof>[0]),
-      d = (len * step) / rate,
-      bass = s.kind === 1,
-      piano = s.kind === 2
-    const release = bass ? 0.065 : piano ? 0.45 : 0.24
-    const size = Math.min(out.length - pos, Math.ceil((d + release) * rate))
-    const speed = (freq * cycleSize) / rate
-    const decay = Math.exp(-(piano ? 2.45 : bass ? 0.65 : 2.1) / rate)
-    const fade = Math.exp(-7 / (rate * release))
-    const end = Math.floor(d * rate)
-    const transition = Math.exp((-(end + 1 - d * rate) * 7) / (rate * release))
-    const fmDecay = Math.exp(-5 / rate)
-    let amplitude = 1,
-      modulation = (1.6 * cycleSize) / (Math.PI * 2)
-    for (let j = 0; j < size; j++) {
-      const a = speed * j
-      const env = Math.min(1, j / (rate * 0.008)) * amplitude
-      const note = bass
-        ? 0.56 * sine(a) + 0.21 * sine(a * 2) + 0.08 * sine(a * 3)
-        : piano
-          ? 0.17 * sine(a + modulation * sine(a * 2)) + 0.05 * sine(1.002 * a)
-          : 0.22 * sine(a) + 0.13 * sine(a * 1.005) + 0.065 * sine(2 * a)
-      amplitude *= decay * (j < end ? 1 : j === end ? transition : fade)
-      modulation *= fmDecay
-      out[pos + j] += note * env * v * Math.min(1, (out.length - pos - j) / 128)
+async function sequence(sound: Sound, bpm: number, user?: AudioBuffer) {
+  const job: PatternJob = { sound, bpm, signals: [] }
+  if (user) job.signals.push(user.getChannelData(0))
+  else if (sound.kind === 0) {
+    const buffers = await Promise.all([0, 1, 2, 3, 4].map((n) => drumBuffer(sound, n)))
+    job.signals = buffers.map((buf) => buf.getChannelData(0))
+  } else {
+    const voice = sound.voice ? voiceByName.get(sound.voice) : undefined
+    if (voice) {
+      const files: string[] = []
+      job.zones = sound.notes!.map(([, n]) => {
+        const zone = voice.zones.reduce((a, b) => (Math.abs(a.root - n) <= Math.abs(b.root - n) ? a : b))
+        let index = files.indexOf(zone.file)
+        if (index === -1) index = files.push(zone.file) - 1
+        return { ...zone, index }
+      })
+      const buffers = await Promise.all(files.map(sample))
+      job.signals = buffers.map((buf) => buf.getChannelData(0))
     }
   }
+  const data = await renderQueued(job)
+  const buf = decoder.createBuffer(1, data.length, 44100)
+  buf.copyToChannel(data, 0)
   return buf
 }
 const shapes = new WeakMap<AudioBuffer, Map<number, number[]>>()
@@ -754,21 +668,44 @@ export function editorTransport(
       fail()
     }
   })
-  return { time: recording ? () => time() - (ac.outputLatency || 0) / unit : time, stop, total }
+  const offset = ((ac.outputLatency || 0) + adjustment() / 1000) / unit
+  return { time: recording ? () => time() - offset : time, stop, total }
 }
-export async function wav(p: Song) {
+export function extraSeconds(p: Song) {
+  const last = end(p)
+  let seconds = 0
+  for (const track of p.tracks) {
+    if (muted(track, p) || !track.clips.length) continue
+    const stop = track.clips.reduce((max, c) => Math.max(max, c.start + c.len), 0)
+    seconds = Math.max(seconds, tailSeconds(track, p.bpm) - ((last - stop) * 60) / p.bpm)
+  }
+  return Math.min(10, seconds)
+}
+export async function wav(p: Song, includeTail = true) {
   const seconds = (end(p) * 60) / p.bpm
   if (!seconds || seconds > 600) throw Error('WAV-export stöder låtar upp till 10 minuter.')
   const rate = 44100,
-    ac = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate)
+    minimum = Math.ceil(seconds * rate),
+    extra = includeTail ? extraSeconds(p) : 0,
+    ac = new OfflineAudioContext(2, minimum + Math.ceil(extra * rate), rate)
   schedule(ac, mixer(ac, p), p, await prepare(p), 0, 0)
   const buffer = await ac.startRendering()
-  return encodeWav(buffer, p.mastering?.normalize ? peakGain(buffer) : 1)
+  const frames = extra
+    ? tailFrames([buffer.getChannelData(0), buffer.getChannelData(1)], minimum, rate)
+    : minimum
+  if (extra && frames === buffer.length) {
+    for (let channel = 0; channel < 2; channel++) {
+      const data = buffer.getChannelData(channel)
+      const fade = Math.min(frames - minimum, Math.ceil(rate * 0.02))
+      for (let j = 0; j < fade; j++) data[frames - 1 - j] *= j / fade
+    }
+  }
+  return encodeWav(buffer, p.mastering?.normalize ? peakGain(buffer) : 1, frames)
 }
-export function encodeWav(rendered: AudioBuffer, gain = 1) {
+export function encodeWav(rendered: AudioBuffer, gain = 1, frames = rendered.length) {
   const rate = rendered.sampleRate,
     channels = rendered.numberOfChannels
-  const size = rendered.length * 2 * channels
+  const size = frames * 2 * channels
   const data = new ArrayBuffer(size + 44),
     view = new DataView(data)
   const str = (at: number, s: string) => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)))
@@ -788,7 +725,7 @@ export function encodeWav(rendered: AudioBuffer, gain = 1) {
   u32(40, size)
   for (let ch = 0; ch < channels; ch++) {
     const samples = rendered.getChannelData(ch)
-    for (let i = 0; i < samples.length; i++)
+    for (let i = 0; i < frames; i++)
       view.setInt16(44 + 2 * channels * i + 2 * ch, Math.round(bound(samples[i] * gain, -1, 1) * 32767), true)
   }
   return new Blob([data], { type: 'audio/wav' })

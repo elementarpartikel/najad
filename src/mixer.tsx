@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, X, SlidersVertical, Volume2, VolumeX } from 
 import { Btn, Range, tint, icons } from './components'
 import { muted, type Song, type Track } from './music'
 import { channelPeak, peaks } from './audio'
+import { toFader, fromFader, faderMax } from './levels'
 
 function Fader({
   label,
@@ -46,7 +47,18 @@ function Fader({
       <div className="channelMeter" ref={meter}>
         <i />
       </div>
-      <Range label={label} value={value} set={set} />
+      <input
+        type="range"
+        min={0}
+        max={faderMax}
+        step={1}
+        value={toFader(value)}
+        aria-label={label}
+        aria-orientation="vertical"
+        aria-valuetext={value === 0 ? 'Tyst' : (20 * Math.log10(value)).toFixed(2).replace('.', ',') + ' dB'}
+        title={label + ' · ' + (value === 0 ? 'Tyst' : (20 * Math.log10(value)).toFixed(2) + ' dB')}
+        onChange={(e) => set(fromFader(+e.target.value))}
+      />
       <b>{value === 0 ? '−∞' : (20 * Math.log10(value)).toFixed(1)} dB</b>
     </div>
   )

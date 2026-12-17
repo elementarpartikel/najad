@@ -1,0 +1,121 @@
+import type { Sound } from './music'
+export type PatternJob = {
+  sound: Sound
+  bpm: number
+  signals: Float32Array[]
+  zones?: { gain: number; offset: number; root: number; index: number }[]
+}
+export const struckAt = (step: number, s: Sound) =>
+  step + (s.kind === 0 && Math.floor(step) % 2 === 1 ? (s.swing ?? 0) * 0.5 : 0)
+export const drumGain = (s: Sound, n: number, v = 1) => (s.drumLevels?.[n] ?? 1) * v
+// Each pattern is rendered once per tempo. Playback and WAV export share the same samples.
+// Interpolate one shared sine table. The tonal loops otherwise evaluate
+// multiple transcendental functions for each sample of each note.
+const cycleSize = 8192
+const wavetable = Float32Array.from({ length: cycleSize + 1 }, (_, i) =>
+  Math.sin((i * 2 * Math.PI) / cycleSize),
+)
+function sine(phase: number) {
+  const base = Math.floor(phase),
+    i = base & (cycleSize - 1)
+  return wavetable[i] + (wavetable[i + 1] - wavetable[i]) * (phase - base)
+}
+function sequence({ sound: s, bpm, signals, zones }: PatternJob) {
+  const rate = 44100,
+    step = (rate * 15) / bpm
+  const out = new Float32Array(Math.ceil(step * s.beats! * 4))
+  if (s.sampler) {
+    const data = signals[0],
+      { root, loop } = s.sampler
+    for (const [x, pitch, len, v = 1] of s.notes!) {
+      const start = Math.round(x * step),
+        speed = 2 ** ((pitch - root) / 12)
+      const count = Math.floor(
+        Math.min(out.length - start, len * step + rate * 0.04, loop ? Infinity : data.length / speed),
+      )
+      for (let j = 0; j < count; j++) {
+        const at = (j * speed) % data.length,
+          i = Math.floor(at),
+          f = at - i
+        const env = Math.min(1, j / 64, (count - j) / (rate * 0.04))
+        out[start + j] += (data[i] * (1 - f) + data[(i + 1) % data.length] * f) * env * v * 0.8
+      }
+    }
+    return out
+  }
+  if (s.kind === 0) {
+    for (const [x, n, , v] of s.notes!) {
+      const data = signals[n]
+      const pos = Math.round(struckAt(x, s) * step)
+      const level = drumGain(s, n, v) * (!s.voice && !s.drums?.[n] && x % 4 !== 0 ? 0.8 : 1)
+      for (let j = 0; j < data.length; j++) out[(pos + j) % out.length] += data[j] * level
+    }
+    return out
+  }
+  if (zones) {
+    s.notes!.forEach(([x, n, len, v = 1], i) => {
+      const { gain, offset, root } = zones[i]
+      const data = signals[zones[i].index]
+      const speed = 2 ** ((n - root) / 12)
+      const from = Math.round(offset * rate)
+      const release = rate * 0.14
+      const count = Math.floor(Math.min((data.length - from - 1) / speed, step * len + release))
+      const level = gain * (s.kind === 1 ? 1.12 : 0.72) * v
+      const at = Math.round(x * step)
+      for (let j = 0; j < count; j++) {
+        const index = from + j * speed,
+          lo = Math.floor(index),
+          frac = index - lo
+        const env = Math.min(1, j / 65, (count - j) / release)
+        const value = (data[lo] * (1 - frac) + data[lo + 1] * frac) * level * env
+        if (at + j >= out.length) break
+        out[at + j] += value * Math.min(1, (out.length - at - j) / 128)
+      }
+    })
+    return out
+  }
+  for (const [x, pitch, len, v = 1] of s.notes!) {
+    const pos = Math.round(x * step)
+    const freq = 440 * 2 ** ((pitch - 69) / 12),
+      d = (len * step) / rate,
+      bass = s.kind === 1,
+      piano = s.kind === 2
+    const release = bass ? 0.065 : piano ? 0.45 : 0.24
+    const size = Math.min(out.length - pos, Math.ceil((d + release) * rate))
+    const speed = (freq * cycleSize) / rate
+    const decay = Math.exp(-(piano ? 2.45 : bass ? 0.65 : 2.1) / rate)
+    const fade = Math.exp(-7 / (rate * release))
+    const end = Math.floor(d * rate)
+    const transition = Math.exp((-(end + 1 - d * rate) * 7) / (rate * release))
+    const fmDecay = Math.exp(-5 / rate)
+    let amplitude = 1,
+      modulation = (1.6 * cycleSize) / (Math.PI * 2)
+    for (let j = 0; j < size; j++) {
+      const a = speed * j
+      const env = Math.min(1, j / (rate * 0.008)) * amplitude
+      const note = bass
+        ? 0.56 * sine(a) + 0.21 * sine(a * 2) + 0.08 * sine(a * 3)
+        : piano
+          ? 0.17 * sine(a + modulation * sine(a * 2)) + 0.05 * sine(1.002 * a)
+          : 0.22 * sine(a) + 0.13 * sine(a * 1.005) + 0.065 * sine(2 * a)
+      amplitude *= decay * (j < end ? 1 : j === end ? transition : fade)
+      modulation *= fmDecay
+      out[pos + j] += note * env * v * Math.min(1, (out.length - pos - j) / 128)
+    }
+  }
+  return out
+}
+export function renderPattern(job: PatternJob) {
+  const s = job.sound
+  const data = sequence(job)
+  const cutoff = 200 * 100 ** (s.tone ?? 1),
+    a = 1 - Math.exp((-2 * Math.PI * cutoff) / 44100)
+  let y = 0
+  if (s.tone !== undefined || s.level !== undefined)
+    for (let j = 0; j < data.length; j++) {
+      y += (data[j] - y) * (s.kind === 0 || s.tone === undefined || s.tone === 1 ? 1 : a)
+      data[j] = y * (s.level ?? 1)
+    }
+
+  return data
+}

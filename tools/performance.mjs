@@ -68,7 +68,8 @@ try {
   await btn('Stäng mixer')
   const song = decode(await save())
   const t = song.tracks[0]
-  assert.equal(t.volume, 0.75)
+  // 0.76 gain rounds to -2.5 dB. One step down is -2.75 dB.
+  assert(Math.abs(20 * Math.log10(t.volume) + 2.75) < 1e-6)
   assert.equal(t.solo, true)
   assert(Math.abs(t.pan - 0.02) < 0.0001)
   assert.equal(t.effects[0].type, 'EQ')

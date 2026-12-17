@@ -287,8 +287,7 @@ export const library = [
     ),
 ]
 export const oneShots = library.filter((s) => s.file && !s.file.startsWith('@') && s.category === 'Trumljud')
-export const struckAt = (step: number, s: Sound) =>
-  step + (s.kind === 0 && Math.floor(step) % 2 === 1 ? (s.swing ?? 0) * 0.5 : 0)
+export { struckAt } from './pattern'
 export const lengthOf = (s: Sound, bpm: number) => s.beats ?? (s.seconds! * bpm) / 60
 export const clip = (sound: Sound, start: number, bpm: number, len = lengthOf(sound, bpm)): Clip => ({
   sound,

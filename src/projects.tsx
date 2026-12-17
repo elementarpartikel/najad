@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Plus, Copy, Trash2, FolderOpen, Search, Download, Pencil, HardDrive } from 'lucide-react'
 import { Glyph } from './harbour'
+import { editClosedProject, ProjectInUse } from './projectLock'
 import { Btn } from './components'
 import { type Song, colors, clock, uid, fresh } from './music'
 import { type Summary, overview, save, localSong, removeLocal, archive, download } from './storage'
@@ -34,8 +35,12 @@ export function Projects({
     warn('')
     try {
       await fn()
-    } catch {
-      warn('Kunde inte hantera projektet. Kontrollera ledigt utrymme och att projektet finns kvar.')
+    } catch (e) {
+      warn(
+        e instanceof ProjectInUse
+          ? e.message
+          : 'Kunde inte hantera projektet. Kontrollera ledigt utrymme och att projektet finns kvar.',
+      )
     } finally {
       wait(false)
     }
@@ -104,7 +109,9 @@ export function Projects({
                   e.preventDefault()
                   if (title.trim())
                     void action(async () => {
-                      await save({ ...(await localSong(s.id)), title: title.trim() }, s.id, false)
+                      await editClosedProject(s.id, async () =>
+                        save({ ...(await localSong(s.id)), title: title.trim() }, s.id, false),
+                      )
                       edit('')
                       await refresh()
                     })
@@ -176,7 +183,7 @@ export function Projects({
                       )
                     )
                       void action(async () => {
-                        await removeLocal(s.id)
+                        await editClosedProject(s.id, () => removeLocal(s.id))
                         await refresh()
                       })
                   }}

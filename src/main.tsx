@@ -1,6 +1,7 @@
 import {
   Fragment,
   useEffectEvent,
+  useReducer,
   useEffect,
   useRef,
   useState,
@@ -9,6 +10,8 @@ import {
   type PointerEvent,
 } from 'react'
 import { createRoot } from 'react-dom/client'
+import { projectReducer, projectState, withTrack } from './projectState'
+import { lockProject, ProjectInUse } from './projectLock'
 import {
   BookOpen,
   FileMusic,
@@ -84,9 +87,11 @@ import {
 } from './music'
 import { Btn, Range, Shape, Library, Modal, tint, icons, ErrorBoundary } from './components'
 import * as audio from './audio'
-import { archive, save, restore, openArchive, download, IncompatibleProject } from './storage'
+import { archive, save, restore, download } from './storage'
+import { useProjectFiles, type Link } from './projectFiles'
 import { useOffline, retryOffline, StorageStatus } from './offline'
 import { version } from '../package.json'
+import { adjustment, setAdjustment } from './latency'
 import { Effects, Region } from './panels'
 import { presets } from './bank'
 import './style.css'
@@ -131,14 +136,25 @@ window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault()
   installer = e
 })
-function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean; initialId: string }) {
+function Studio({
+  initial,
+  failed,
+  initialId,
+  copied,
+}: {
+  initial: Song
+  failed: boolean
+  initialId: string
+  copied: boolean
+}) {
   const [student, simplify] = useState(() => studentSetting())
   const [guide, teach] = useState(student)
   const localId = useRef(initialId)
   const [timelineId, setTimelineId] = useState<{ id: string; title: string }>()
   const [lanes, expand] = useState<string[]>([])
-  const [p, put] = useState(initial),
-    [selection, markClips] = useState<string[]>([]),
+  const [project, dispatch] = useReducer(projectReducer, initial, projectState)
+  const p = project.song
+  const [selection, markClips] = useState<string[]>([]),
     [panel, show] = useState(student || innerWidth > 850)
   const [clipboard, copyToBoard] = useState<Taken[]>([]),
     [folded, fold] = useState<string[]>([])
@@ -188,6 +204,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
   const [run, setRun] = useState(false),
     [record, setRec] = useState(false),
     [busy, wait] = useState('')
+  const [includeTail, setTail] = useState(true)
   const [loop, repeat] = useState(false),
     [metro, click] = useState(false),
     [snap, grid] = useState(true),
@@ -209,19 +226,14 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     line = useRef<HTMLDivElement>(null),
     time = useRef<HTMLSpanElement>(null)
   const input = useRef<HTMLInputElement>(null),
-    file = useRef<HTMLInputElement>(null),
     cursor = useRef(0),
     msgTimer = useRef(0)
-  const undo = useRef<Song[]>([]),
-    redo = useRef<Song[]>([]),
-    lastChange = useRef({ key: '', at: 0 })
   const mic = useRef<MediaRecorder | null>(null),
     startRec = useRef(0)
   const transport = useRef(0),
     preparing = useRef(false)
   const active = useRef(false),
     [cut, cutter] = useState(false)
-  const pendingFile = useRef<File | null>(null)
   const [ghost, move] = useState<Clip | null>(null)
   const songEnd = end(p),
     bar = (width * zoom) / 8.5,
@@ -244,6 +256,18 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     clearTimeout(msgTimer.current)
     msgTimer.current = window.setTimeout(() => tell(''), 3600)
   }
+  useEffect(() => {
+    if (copied) notify('Projektet är redan öppet. Här arbetar du i en separat flikkopia.')
+  }, [])
+  const files = useProjectFiles(
+    p,
+    blocked || !!mode || run || unsaved || taking,
+    newProject,
+    () => dialog('open'),
+    close,
+    wait,
+    notify,
+  )
   const markRestore = useVersions(p, localId.current, failed && p === initial, notify)
   const lastMaster = useRef({ id: localId.current, level: p.master || 0.8 })
   useEffect(() => {
@@ -423,7 +447,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
         .catch(() => {
           if (valid) status('Ej sparat')
         })
-    const timer = lastChange.current.key.startsWith('text:') ? window.setTimeout(persist, 200) : undefined
+    const timer = project.key.startsWith('text:') ? window.setTimeout(persist, 200) : undefined
     if (timer === undefined) void persist()
     return () => {
       clearTimeout(timer)
@@ -441,23 +465,9 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     return () => window.removeEventListener('beforeunload', guard)
   }, [record, taking, unsaved, busy, saved])
   function commit(next: Song, mix = false, key = '') {
-    if (next.groups?.length && next.tracks.length < p.tracks.length) {
-      const ids = new Set(next.tracks.map((t) => t.id))
-      next = {
-        ...next,
-        groups: next.groups
-          .map((g) => ({ ...g, tracks: g.tracks.filter((id) => ids.has(id)) }))
-          .filter((g) => g.tracks.length > 1),
-      }
-    }
     if (!mix) halt()
     else if (!key.startsWith('text:')) audio.mixChange(next)
-    if (!key || lastChange.current.key !== key || Date.now() - lastChange.current.at > 500) {
-      undo.current = [...undo.current.slice(-39), p]
-    }
-    lastChange.current = { key, at: Date.now() }
-    redo.current = []
-    put(next)
+    dispatch({ type: 'commit', song: next, key, at: Date.now() })
   }
   function visitPart(start: number, to?: number) {
     if (blocked) return
@@ -474,24 +484,14 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     draw(start, true)
   }
   function history(back = true) {
-    const from = back ? undo : redo,
-      to = back ? redo : undo
-    if (blocked || !from.current.length) return
+    if (blocked || !(back ? project.past : project.future).length) return
     halt()
-    to.current.push(p)
-    put(from.current.pop()!)
+    dispatch({ type: back ? 'undo' : 'redo' })
     select('')
-    lastChange.current.key = ''
   }
   function change(t: Track, patch: Partial<Track>, key = '') {
     if (blocked) return
-    if (patch.effects && t.automation) {
-      const automation = { ...t.automation }
-      for (const effect of t.effects ?? [])
-        if (!patch.effects.some((e) => e.type === effect.type)) delete automation[effect.type]
-      patch = { ...patch, automation }
-    }
-    commit({ ...p, tracks: p.tracks.map((a) => (a.id === t.id ? { ...a, ...patch } : a)) }, !patch.clips, key)
+    commit(withTrack(p, t.id, patch), !patch.clips, key)
   }
   function replace(t: Track, c: Clip, replacements: Clip[]) {
     change(t, { clips: t.clips.flatMap((a) => (a.id === c.id ? replacements : [a])) })
@@ -624,6 +624,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     silent()
     const c = clip(sound, at, p.bpm)
     const trim = (delay * p.bpm) / 60
+    if (trim < 0) c.start -= trim
     if (trim > 0 && c.len > trim + 0.01) {
       c.offset = trim
       c.len -= trim
@@ -724,7 +725,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
       mic.current = rec
       if (
         !(await audio.play(p, at, metro, (latency) => {
-          delay = latency
+          delay = latency + adjustment() / 1000
           rec.start(1000)
         }))
       ) {
@@ -742,7 +743,17 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
       wait('')
     }
   }
-  async function newProject(song: Song, id = uid()) {
+  const switching = useRef(false)
+  async function newProject(song: Song, id = uid(), linked?: Link) {
+    if (switching.current) return
+    switching.current = true
+    try {
+      await switchProject(song, id, linked)
+    } finally {
+      switching.current = false
+    }
+  }
+  async function switchProject(song: Song, id: string, linked?: Link) {
     if (id === localId.current) {
       close()
       return
@@ -756,15 +767,20 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
         return
       }
     }
+    try {
+      await lockProject(id)
+    } catch (e) {
+      close()
+      notify(e instanceof ProjectInUse ? e.message : 'Kunde inte låsa projektet för redigering.')
+      return
+    }
     localId.current = id
+    files.attach(linked)
     openBook(false)
     tell('')
     expand([])
     fold([])
     copyToBoard([])
-    undo.current = []
-    redo.current = []
-    lastChange.current.key = ''
     close()
     silent()
     halt(true)
@@ -772,21 +788,11 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     focus('')
     repeat(false)
     mixView(false)
-    put(song)
+    dispatch({ type: 'open', song })
     if (!song.tracks.length && !guide) libraryView(innerWidth > 850, false, 'Loopar')
     else if (!guide && !fx) setLibraryStart((prev) => ({ group: 'Alla', request: prev.request + 1 }))
     if ((mode === 'templates' && song.lesson) || song.lesson?.task) modal('lesson')
     viewport.current?.scrollTo(0, 0)
-  }
-  async function loadProject(blob: File) {
-    wait('Öppnar…')
-    try {
-      await newProject(await openArchive(blob))
-    } catch (e) {
-      notify(e instanceof IncompatibleProject ? e.message : 'Kunde inte öppna filen som ett Najad-projekt.')
-    } finally {
-      wait('')
-    }
   }
   function exportProject() {
     close()
@@ -797,7 +803,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     halt()
     wait('Mixar WAV…')
     try {
-      download(await audio.wav(p), p.title, 'wav')
+      download(await audio.wav(p, includeTail), p.title, 'wav')
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Exporten misslyckades.')
     } finally {
@@ -1030,7 +1036,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
     if (record) return
     if (ctrl && ['s', 'z', 'y', 'd', 'o', 'c', 'x', 'v', 'a', 'g'].includes(k)) {
       e.preventDefault()
-      if (k === 's') exportProject()
+      if (k === 's' && !e.repeat) void files.saveAs(e.shiftKey)
       if (k === 'z' || k === 'y') history(k === 'z' && !e.shiftKey)
       if (k === 'g') dialog('groups')
       if (k === 'c') editClip('store')
@@ -1038,7 +1044,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
       if (k === 'v') editClip('paste')
       if (k === 'a') editClip('all')
       if (k === 'd') editClip('copy')
-      if (k === 'o') file.current?.click()
+      if (k === 'o' && !e.repeat) void files.choose()
     } else if (k === 'delete' || k === 'backspace') {
       e.preventDefault()
       editClip('delete')
@@ -1070,7 +1076,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
   const redoBtn = (back: boolean) => (
     <Btn
       label={back ? 'Ångra (Ctrl+Z)' : 'Gör om (Ctrl+Y)'}
-      disabled={blocked || !(back ? undo : redo).current.length}
+      disabled={blocked || !(back ? project.past : project.future).length}
       onClick={() => history(back)}
     >
       {back ? <Undo2 /> : <Redo2 />}
@@ -1159,16 +1165,27 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
                 <button
                   onClick={() => {
                     toggle(false)
-                    file.current?.click()
+                    void files.choose()
                   }}
                 >
                   <FolderOpen />
                   Öppna projekt <kbd>Ctrl O</kbd>
                 </button>
-                <button onClick={exportProject}>
+                <button onClick={() => void files.saveAs()} title={files.linked?.handle.name}>
                   <Save />
                   Spara projektfil <kbd>Ctrl S</kbd>
                 </button>
+                {files.canSaveAs && files.linked && (
+                  <>
+                    <small className="linkedFile" title={files.linked.handle.name}>
+                      {files.linked.handle.name}
+                    </small>
+                    <button onClick={() => void files.saveAs(true)}>
+                      <Copy />
+                      Spara som… <kbd>Ctrl ⇧ S</kbd>
+                    </button>
+                  </>
+                )}
                 <hr />
                 <button
                   onClick={() => {
@@ -2025,17 +2042,12 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
       />
       <input
         hidden
-        ref={file}
+        ref={files.fallback}
         type="file"
         accept=".najad"
         onChange={(e) => {
           const f = e.target.files?.[0]
-          if (f) {
-            if (p.tracks.length) {
-              pendingFile.current = f
-              dialog('open')
-            } else void loadProject(f)
-          }
+          if (f) files.offer(f)
           e.target.value = ''
         }}
       />
@@ -2213,7 +2225,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
             history={viewVersions}
             open={newProject}
             rename={() => dialog('title')}
-            importFile={() => file.current?.click()}
+            importFile={() => files.fallback.current?.click()}
           />
         </Modal>
       )}
@@ -2297,7 +2309,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
               Spårgrupper <kbd>Ctrl G</kbd>
             </button>
             <button
-              disabled={!undo.current.length}
+              disabled={!project.past.length}
               onClick={() => {
                 history()
                 close()
@@ -2307,7 +2319,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
               Ångra <kbd>Ctrl Z</kbd>
             </button>
             <button
-              disabled={!redo.current.length}
+              disabled={!project.future.length}
               onClick={() => {
                 history(false)
                 close()
@@ -2382,7 +2394,11 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
               e.preventDefault()
               const fields = new FormData(e.currentTarget)
               const meter = meters.find((m) => m === fields.get('meter'))!
-              commit({ ...p, meter, tonality: String(fields.get('key')) })
+              const offset = Number(fields.get('offset'))
+              if (offset !== adjustment() && !setAdjustment(offset))
+                notify('Kunde inte spara inspelningsförskjutningen i webbläsaren.')
+              if (meter !== (p.meter ?? '4/4') || fields.get('key') !== (p.tonality ?? keyNames[0]))
+                commit({ ...p, meter, tonality: String(fields.get('key')) })
               close()
             }}
           >
@@ -2409,6 +2425,22 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
             <p>
               Ändrar tidslinjen, metronomen och längden på nya notklipp. Befintliga klipp behåller sin längd.
               Tempot räknas i fjärdedelar per minut.
+            </p>
+            <label>
+              Extra inspelningskompensation (ms)
+              <input
+                name="offset"
+                type="number"
+                min="-250"
+                max="250"
+                step="1"
+                defaultValue={adjustment()}
+                required
+              />
+            </label>
+            <p>
+              För nya mikrofon- och instrumenttagningar i denna profil. Låter tagningen sen? Prova +20 för att
+              flytta den 20 ms tidigare. Noll ger enbart automatisk kompensation.
             </p>
             <div className="actions">
               <button className="primary">Spara</button>
@@ -2645,7 +2677,7 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
               onClick={() => {
                 if (mode === 'open') {
                   close()
-                  void loadProject(pendingFile.current!)
+                  files.confirm()
                 } else newProject(fresh(mode === 'example'))
               }}
             >
@@ -2723,6 +2755,12 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
       )}
       {mode === 'export' && (
         <Modal title="Exportera" close={close}>
+          {audio.extraSeconds(p) > 0 && (
+            <label className="includeTail">
+              <input type="checkbox" checked={includeTail} onChange={(e) => setTail(e.target.checked)} />
+              Ta med efterklang och eko efter sista klippet (högst 10 s)
+            </label>
+          )}
           <div className="choices">
             <button disabled={!songEnd} onClick={exportAudio}>
               <FileAudio />
@@ -2887,6 +2925,8 @@ function Studio({ initial, failed, initialId }: { initial: Song; failed: boolean
             Ctrl + Z · ångra
             <br />
             Ctrl + S · spara projektfil
+            <br />
+            Ctrl + Skift + S · spara som
           </p>
           <p>
             Mina projekt visar dina lokalt sparade låtar. Dubbelklicka på ett ljudklipp för att trimma, tona,
@@ -2923,9 +2963,20 @@ async function boot() {
   } catch {
     failed = true
   }
+  let id = song?.id ?? uid(),
+    copied = false
+  let initial = song?.song ?? fresh()
+  try {
+    await lockProject(id)
+  } catch {
+    copied = true
+    id = uid()
+    initial = { ...initial, title: initial.title.slice(0, 84) + ' (flikkopia)' }
+    await lockProject(id).catch(() => {})
+  }
   createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
-      <Studio initial={song?.song ?? fresh()} initialId={song?.id ?? uid()} failed={failed} />
+      <Studio initial={initial} initialId={id} failed={failed} copied={copied} />
     </ErrorBoundary>,
   )
 }

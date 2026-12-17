@@ -1,3 +1,4 @@
+import { newProject } from './newProject.mjs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import fs from 'node:fs'
@@ -34,9 +35,7 @@ const power = (b, at) => {
   return sum / 2000
 }
 const fresh = async () => {
-  await btn('Arkiv')
-  await btn('Nytt projekt')
-  await btn('Skapa nytt')
+  await newProject(page)
 }
 const rename = async (name) => {
   await btn('Byt projektnamn')
@@ -183,8 +182,7 @@ try {
   assert((await mix()).equals(sampled))
   await fresh()
   await page
-    .locator('input[type=file]')
-    .last()
+    .locator('input[accept=".najad"]')
     .setInputFiles({ name: 'studio.najad', mimeType: 'application/octet-stream', buffer: song })
   await clip.waitFor()
   assert.deepEqual(decode(await save()), head)

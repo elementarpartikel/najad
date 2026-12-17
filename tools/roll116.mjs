@@ -1,3 +1,4 @@
+import { newProject } from './newProject.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -209,9 +210,7 @@ try {
     assert.match(r.overflow, /512/)
     assert.equal(fullClip.sound.notes.length, 511)
     assert.match(r.returned, /steg 4\.00/)
-    await btn('Arkiv').click()
-    await btn('Nytt projekt').click()
-    await btn('Skapa nytt').click()
+    await newProject(page)
     await load(archive)
     await clips.first().dblclick()
     assert.equal(await page.locator('[data-note="55"] .noteBlock').count(), 1)

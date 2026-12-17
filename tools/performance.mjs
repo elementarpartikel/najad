@@ -1,3 +1,4 @@
+import { newProject } from './newProject.mjs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import fs from 'node:fs'
@@ -135,12 +136,9 @@ try {
   assert(drums.drums[2])
   assert.equal(drums.swing, 0.01)
   assert(drums.notes.filter((n) => n[3] === 1.4).length >= 4)
-  await btn('Arkiv')
-  await btn('Nytt projekt')
-  await btn('Skapa nytt')
+  await newProject(page)
   await page
-    .locator('input[type=file]')
-    .last()
+    .locator('input[accept=".najad"]')
     .setInputFiles({ name: 'mix.najad', mimeType: 'application/octet-stream', buffer: project })
   await page.locator('.clip').first().waitFor()
   assert.deepEqual(decode(await save()), decode(project))

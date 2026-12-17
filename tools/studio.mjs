@@ -1,3 +1,4 @@
+import { newProject } from './newProject.mjs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
@@ -25,9 +26,7 @@ try {
     return fs.readFileSync(await f.path())
   }
   const fresh = async () => {
-    await btn('Arkiv')
-    await btn('Nytt projekt')
-    await btn('Skapa nytt')
+    await newProject(page)
   }
   const fx = ['Reverb', 'Delay', 'EQ', 'Distortion', 'Kompressor', 'Chorus']
   await page.goto('http://127.0.0.1:4191/')
@@ -83,8 +82,7 @@ try {
     assert(!wet.equals(dry) && wet.subarray(44).some((b) => b))
     await fresh()
     await page
-      .locator('input[type=file]')
-      .last()
+      .locator('input[accept=".najad"]')
       .setInputFiles({ name: 'studio.najad', mimeType: 'application/octet-stream', buffer: project })
     await page.locator('.clip').waitFor()
     // A blank project now opens the loop library even if the previous song showed effects.

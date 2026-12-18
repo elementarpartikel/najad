@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b1017" />
+    <title>Najad Studio – skapa musik på Chromebook och dator</title>
+    <meta
+      name="description"
+      content="Gör beats, spela in sång och mixa din låt i en gratis musikstudio på svenska. Inget konto krävs. Arbeta offline på Chromebook och dator."
+    />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="demo.js"></script>
+  </head>
+  <body id="top">
+    <a class="skip" href="#innehall">Hoppa till innehållet</a>
+    <header class="wrap">
+      <a class="brand" href="#top"><img alt="" width="40" height="40" src="icon.svg" />Najad Studio</a>
+      <nav aria-label="Huvudmeny">
+        <a href="#funktioner">Funktioner</a><a href="#integritet">Integritet</a
+        ><a href="#kom-igang">Kom igång</a>
+      </nav>
+      <a class="btn outline" href="https://najad-studio.netlify.app/"
+        >Öppna studion <span aria-hidden="true">↗</span></a
+      >
+    </header>
+    <main id="innehall">
+      <section class="wrap hero">
+        <div>
+          <p class="eyebrow">Musikstudio på svenska</p>
+          <h1>
+            Skapa musik.<br /><em>Direkt i din <br />webbläsare.</em>
+          </h1>
+          <p class="lead">
+            Börja med ett beat, spela in din röst och mixa din egen låt. På Chromebook eller dator, även utan
+            nät.
+          </p>
+          <div class="actions">
+            <a class="btn" href="https://najad-studio.netlify.app/"
+              >Öppna studion <span aria-hidden="true">↗</span></a
+            ><a href="#funktioner">Utforska verktygen <span aria-hidden="true">↓</span></a>
+          </div>
+          <ul class="checks">
+            <li>Helt gratis</li>
+            <li>Inget konto</li>
+            <li>Ingen reklam</li>
+          </ul>
+        </div>
+        <figure hidden>
+          <div class="studio">
+            <div class="bar">
+              <img src="icon.svg" width="32" height="32" alt="" /><b>Midnatt</b><span>100 BPM</span
+              ><span>4/4</span>
+            </div>
+            <div class="ruler" aria-hidden="true">
+              <span>1</span><span>2</span><span>3</span><span>4</span>
+            </div>
+            <div id="tracks" role="group" aria-label="Välj vilka spår som hörs"></div>
+            <div class="transport">
+              <button type="button" id="play" disabled>Spela exempel</button><time id="clock">00:00</time
+              ><span id="meter" aria-hidden="true"></span>
+            </div>
+          </div>
+          <figcaption id="hint" aria-live="polite">Ett musikexempel med fyra spår.</figcaption>
+        </figure>
+      </section>
+      <ul class="wrap benefits">
+        <li>
+          <svg viewBox="0 0 24 24">
+            <rect x="4" y="10" width="16" height="12" rx="3" />
+            <path d="M7 10V7a5 5 0 1 1 10 0v3M12 15v2" />
+          </svg>
+          <div><b>Din musik stannar hos dig</b>Du väljer själv när du vill dela en låt.</div>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4" /></svg>
+          <div><b>Hitta ditt sound</b>Välj bland 328 loopar och 70 instrument.</div>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4" /></svg>
+          <div><b>Fortsätt utan wifi</b>Installera studion med hela biblioteket.</div>
+        </li>
+      </ul>
+      <section class="wrap block" id="funktioner">
+        <p class="eyebrow">Funktioner</p>
+        <h2>Från första slaget till färdig låt.</h2>
+        <div class="cards">
+          <article>
+            <div class="art rhythm" aria-hidden="true"></div>
+            <h3>Bygg ditt beat</h3>
+            <p>
+              Rita in slag i Beatmaker, variera en takt och välj ett eget ljud för bastrumman. Spara rytmen
+              till nästa låt.
+            </p>
+          </article>
+          <article>
+            <div class="art keys" aria-hidden="true"></div>
+            <h3>Spela och sjung</h3>
+            <p>
+              Spela ackord med tangentbordet eller anslut ett MIDI-klaviatur. Lägg på sång och justera tonerna
+              i pianorullen.
+            </p>
+          </article>
+          <article>
+            <div class="art mix" aria-hidden="true"></div>
+            <h3>Mixa och dela</h3>
+            <p>
+              Justera volym och panorering och lägg till effekter. Spara låten som projekt eller exportera en
+              WAV-fil att lyssna på.
+            </p>
+          </article>
+        </div>
+      </section>
+      <section class="band" id="integritet">
+        <div class="wrap block duo">
+          <div>
+            <p class="eyebrow">Integritet</p>
+            <h2>Din musik.<br /><em>Din dator.</em></h2>
+          </div>
+          <div>
+            <h3>Skapa utan konto</h3>
+            <p>
+              Najad bearbetar ljudet i webbläsaren. Studion skickar inte dina låtar eller inspelningar till
+              någon server. Mikrofonen används med ditt tillstånd.
+            </p>
+            <h3>Spara en egen kopia</h3>
+            <p>
+              Låtar sparas automatiskt i din webbläsarprofil. Exportera också en
+              <strong>.najad-fil</strong> innan du byter dator, rensar webbplatsdata eller loggar ut på en
+              delad skoldator. Väljer du en molnmapp hanteras filen av den tjänsten.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section class="wrap block duo" id="kom-igang">
+        <div>
+          <p class="eyebrow">Kom igång</p>
+          <h2>Redo att spela?</h2>
+          <p>
+            Öppna Najad Studio i Chrome. Välj en loop i biblioteket och tryck på mellanslag för att lyssna.
+          </p>
+          <a class="btn" href="https://najad-studio.netlify.app/"
+            >Öppna studion <span aria-hidden="true">↗</span></a
+          >
+        </div>
+        <div>
+          <details>
+            <summary>Hur installerar jag på Chromebook?</summary>
+            <p>
+              Öppna studion med wifi på. Välj installationsikonen i Chromes adressfält om du vill ha en
+              appikon. Om skolan har spärrat installation kan du använda ett bokmärke till studion.
+            </p>
+          </details>
+          <details>
+            <summary>Hur vet jag att allt fungerar offline?</summary>
+            <p>
+              Vänta tills studion visar <strong>Redo offline</strong>. Första gången hämtas ungefär 48 MB.
+              Stäng studion, stäng av wifi och öppna den igen via appikonen eller bokmärket direkt till
+              studion. Prova att lägga till en loop och spela upp den.
+            </p>
+          </details>
+          <details>
+            <summary>Hur fortsätter jag på en annan dator?</summary>
+            <p>
+              Välj <strong>Exportera → Najad-projekt</strong>. Flytta .najad-filen till den andra datorn och
+              öppna den i studion. En WAV-fil innehåller bara den färdiga mixen.
+            </p>
+          </details>
+          <details>
+            <summary>Hur använder vi Najad i skolan?</summary>
+            <p>
+              Prova musikskolans övningar eller börja med en projektmall. I lärarläget kan du skapa uppgifter
+              och ge återkoppling med lokala filer.
+            </p>
+            <a href="https://najad-studio.netlify.app/pilot.html">Öppna pilotguiden för lärare ↗</a>
+          </details>
+          <details>
+            <summary>Hur uppdaterar jag studion?</summary>
+            <p>
+              Öppna studion med nätanslutning. När du ser <strong>Uppdatering klar</strong>, spara arbetet,
+              stäng alla studiofönster och öppna studion igen. Vänta på <strong>Redo offline</strong>.
+            </p>
+          </details>
+        </div>
+      </section>
+      <div class="wrap address">
+        <b>Direkt till studion</b
+        ><a id="url" href="https://najad-studio.netlify.app/">https://najad-studio.netlify.app/</a
+        ><button type="button" id="copy" hidden>Kopiera appadressen</button
+        ><span role="status" id="status"></span>
+      </div>
+    </main>
+    <footer class="wrap">
+      <a class="brand" href="#top"><img width="34" height="34" src="icon.svg" alt="" />Najad Studio</a
+      ><a href="#funktioner">Funktioner</a><a href="#integritet">Integritet</a
+      ><a href="https://najad-studio.netlify.app/pilot.html">För lärare</a
+      ><a href="https://github.com/elementarpartikel/najad">GitHub ↗</a>
+    </footer>
+  </body>
+</html>

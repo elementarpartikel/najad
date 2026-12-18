@@ -1,14 +1,20 @@
-import type { Song, Track, Cycle } from './music'
+import type { Song, Sound, Track, Cycle } from './music'
+
+// A kit can hold a recording even after the source track has been deleted.
+export function soundFiles(sound: Sound) {
+  const files: string[] = []
+  if (sound.file) files.push(sound.file)
+  if (sound.sampler) files.push(sound.sampler.file)
+  for (const id of sound.drums ?? []) if (id.startsWith('user-')) files.push(id)
+  return files
+}
 
 // Keep only the assets referenced by this snapshot. Older snapshots own their own references.
 export function compact(p: Song): Song {
   if (!p.assets || !Object.keys(p.assets).length) return p
   const files = new Set<string>()
   for (const track of p.tracks)
-    for (const { sound } of track.clips) {
-      if (sound.file) files.add(sound.file)
-      if (sound.sampler) files.add(sound.sampler.file)
-    }
+    for (const { sound } of track.clips) for (const id of soundFiles(sound)) files.add(id)
   const entries = Object.entries(p.assets)
   if (entries.every(([id]) => files.has(id))) return p
   return { ...p, assets: Object.fromEntries(entries.filter(([id]) => files.has(id))) }

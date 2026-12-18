@@ -10,7 +10,7 @@ const runs = Number(process.argv.find((arg) => arg.startsWith('--runs='))?.slice
 assert(Number.isSafeInteger(runs) && runs > 0, 'Ange antal försök med --runs=3')
 const size = process.argv.includes('--large') ? 12 : 8
 const server = await preview({
-  build: { outDir: old ? 'checks/version-05' : baseline ? 'checks/version-0118' : 'dist' },
+  build: { outDir: old ? 'checks/version-05' : baseline ? 'checks/version-0119' : 'dist' },
   preview: { host: '127.0.0.1', port, strictPort: true },
 })
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -183,7 +183,7 @@ async function run() {
   }
   const first = await play()
   const result = {
-    version: old ? '0.5' : baseline ? '0.11.8' : JSON.parse(fs.readFileSync('package.json')).version,
+    version: old ? '0.5' : baseline ? '0.11.9' : JSON.parse(fs.readFileSync('package.json')).version,
     production,
     clips: await page.locator('.clip').count(),
     svgNotes: await page.locator('.clip svg rect').count(),

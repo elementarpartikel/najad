@@ -12,7 +12,7 @@ import {
   type PointerEvent,
 } from 'react'
 import { createRoot } from 'react-dom/client'
-import { projectReducer, projectState, withTrack, fitCycle } from './projectState'
+import { projectReducer, projectState, withTrack, fitCycle, soundFiles } from './projectState'
 import { useDragReset } from './drag'
 import { needsRecovery, checkCurveLimits } from './projectLimits'
 import { lockProject, ProjectInUse } from './projectLock'
@@ -146,7 +146,7 @@ import { Academy, exerciseTitles } from './academy'
 import { Versions, useVersions } from './versions'
 import './harbour.css'
 import './pilot.css'
-type Taken = { track: string; c: Clip; bpm: number; asset?: Blob }
+type Taken = { track: string; c: Clip; bpm: number; files: [string, Blob][] }
 const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const lean =
   navigator.hardwareConcurrency <= 4 ||
@@ -642,7 +642,9 @@ function Studio({
           track: t.id,
           c,
           bpm: p.bpm,
-          asset: p.assets[c.sound.file ?? c.sound.sampler?.file ?? ''],
+          files: soundFiles(c.sound)
+            .filter((id) => Object.hasOwn(p.assets, id))
+            .map((id) => [id, p.assets[id]] as [string, Blob]),
         })),
     )
   }
@@ -668,9 +670,8 @@ function Studio({
     const tracks = p.tracks.map((t) => {
       const copies = items
         .filter((i) => i.track === t.id)
-        .map(({ c, asset, bpm }) => {
-          const file = c.sound.file ?? c.sound.sampler?.file
-          if (file && asset) assets[file] = asset
+        .map(({ c, files, bpm }) => {
+          for (const [file, blob] of files) assets[file] = blob
           const scale = c.sound.beats ? 1 : p.bpm / bpm
           const id = uid()
           ids.push(id)
@@ -3199,6 +3200,12 @@ function Studio({
             du dra över flera steg, byta ljud per rad och markera starka slag med Accent.
           </p>
           <p>
+            Öppna Rytmverktyg i Beatmaker för att skapa eller variera en hel takt. Mina beats sparar rytm
+            och slagstyrka i den här webbläsaren. I Trummix ställer du volym och panorering för varje rad.
+            Importera ett ljud på högst 1,25 sekunder till låten för att välja det i radens ljudmeny.
+            Välj Alla och sök efter Sonic Pi i biblioteket för att hitta tabla, glitch och vinyl.
+          </p>
+          <p>
             Klicka på Mixer i vänsterkanten. Dra spårens volymreglar och justera panoreringen. Dubbelklicka på
             panoreringen för att återställa den till mitten. Fx öppnar spårets effekter.
           </p>
@@ -3237,6 +3244,10 @@ function Studio({
           <br />
           <a href="./pack/README.txt" target="_blank">
             Phazite Sounds · 85 CC0-ljud
+          </a>{' '}
+          ·{' '}
+          <a href="./sonic/sources.json" target="_blank">
+            Sonic Pi · 39 CC0-ljud
           </a>{' '}
           ·{' '}
           <a href="./licenses.txt" target="_blank">

@@ -153,3 +153,50 @@ test('Borttaget ljud finns kvar endast i ångrahistoriken, även samplerljud bev
   for (let n = 0; n < 41; n++) next = change(next, { ...next.song, title: String(n) })
   assert(next.past.every((p) => !p.assets.b && p.assets.a === sample))
 })
+
+test('Sonic Pi, 39 unika filer, två instrument och åtta redigerbara komp', async () => {
+  const sonic = library.filter((s) => s.pack === 'Sonic Pi')
+  assert.equal(sonic.length, 49)
+  assert.equal(new Set(sonic.filter((s) => s.file).map((s) => s.file)).size, 39)
+  assert.equal(sonic.filter((s) => s.preset).length, 2)
+  assert.equal(sonic.filter((s) => s.notes && !s.preset).length, 8)
+  const loop = sonic.find((s) => s.file === 'sonic:loop_tabla')
+  assert.equal(loop.beats, 16)
+  assert.equal(loop.bpm, 90)
+  for (const s of sonic) assert.equal(library.filter((sound) => sound.name === s.name).length, 1)
+  const restored = await roundtrip({ ...fresh(), tracks: sonic.map((s) => track(s.kind, [clip(s, 0, 100)])) })
+  assert.deepEqual(
+    restored.tracks.map((t) => t.clips[0].sound.name),
+    sonic.map((s) => s.name),
+  )
+})
+test('Eget ljud i flera trumrader följer urval och historik, felaktig mix och saknat ljud nekas', async () => {
+  const id = 'user-' + crypto.randomUUID()
+  const original = track(6, [
+    clip({ kind: 6, name: 'Klick', category: 'Eget ljud', seconds: 0.2, file: id }, 0, 100),
+  ])
+  const sound = {
+    ...library.find((s) => s.name === 'Kit Tabla'),
+    drums: [id, '', '', '', id],
+    drumPan: [-1, 0, 0.2, 0, 1],
+  }
+  const song = (s) => ({
+    ...fresh(),
+    assets: { [id]: new Blob(['klick']) },
+    tracks: [original, track(0, [clip(s, 0, 100)])],
+  })
+  const all = song(sound)
+  const part = selectedTracks(all, new Set([all.tracks[1].id]), new Map())
+  assert.equal(await (await roundtrip(part)).assets[id].text(), 'klick')
+  const empty = projectReducer(projectState(part), { type: 'commit', song: { ...part, tracks: [] }, at: 100 })
+  assert.deepEqual(empty.song.assets, {})
+  assert.equal(projectReducer(empty, { type: 'undo' }).song.assets[id], all.assets[id])
+  for (const drumPan of [
+    [0, 0, 0, 0, 1.1],
+    [0, 0, 0, 0],
+    [0, '0', 0, 0, 0],
+  ]) {
+    await assert.rejects(roundtrip(song({ ...sound, drumPan })))
+  }
+  await assert.rejects(roundtrip({ ...part, assets: {} }))
+})

@@ -1,0 +1,86 @@
+.drumChannels {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.drumChannels > div {
+  padding: 6px 12px 10px;
+  min-width: 0;
+  background: #101e28;
+  border: 1px solid #324751;
+  border-radius: 10px;
+}
+.drumChannels button,
+.drumMixFoot button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: #e7f9fa;
+  padding: 6px 0;
+  white-space: normal;
+  height: auto;
+}
+.drumChannels button svg {
+  color: #6de8cc;
+  flex-shrink: 0;
+}
+.editor .drumChannels label {
+  display: block;
+  margin-top: 5px;
+  color: #b7cfd9;
+  font-size: 11px;
+}
+.drumChannels label span,
+.drumMixFoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+}
+.drumChannels label b {
+  font-variant-numeric: tabular-nums;
+  color: #f3fbff;
+}
+.editor .drumChannels input[type='range'] {
+  width: 100%;
+  margin: 4px 0;
+  --hue: #73e5ce;
+}
+.editor .drumChannels label:last-child input {
+  --hue: #fdc689;
+}
+.drumMixFoot {
+  flex-wrap: wrap;
+  margin-top: 6px;
+  color: #b7cfd9;
+}
+.drumMixFoot button {
+  padding: 6px 10px;
+  background: #29404a;
+}
+@media (max-width: 780px) {
+  .drumChannels {
+    grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  }
+}
+@media (max-height: 720px) and (min-width: 781px) {
+  .drumChannels > div {
+    padding: 0 8px 4px;
+  }
+  .editor .drumChannels label {
+    margin-top: 0;
+    line-height: 1.15;
+  }
+  .editor .drumChannels input[type='range'] {
+    margin: 0;
+    display: block;
+  }
+  .drumMixFoot {
+    font-size: 12px;
+    margin-top: 3px;
+  }
+  .drumMixFoot button {
+    padding: 4px 8px;
+  }
+}

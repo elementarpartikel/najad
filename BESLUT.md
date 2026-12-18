@@ -52,3 +52,15 @@
 - Komplettera fasta exempel med reproducerbara kombinationer på två nivåer. Den snabba modellen täcker många ordningsföljder. Webbläsarprovet kontrollerar faktiska användarhandlingar, vy och lokal lagring. Båda ingår i `npm test` och tillför inga driftberoenden.
 - Gör små ändringar där det finns en reproduktion. Behåll valideringen av projekt, ljudklockan och befintliga mixnivåer. Undvik en samtidig omskrivning av projektsessionen och studions huvudkomponent inför piloten. Utvärdera större förändringar när verkliga pilotresultat finns.
 - Behåll en tyst plats i den aktiva effektkedjan när enbart Reverb tas bort på ett monospår. Den tillfälliga kostnaden är motiverad av att övriga effekters fördröjning och tillstånd bevaras. En större omordning bygger fortfarande om kedjan.
+
+## 0.12.0 · 18 december 2026
+
+- Vi tar in 39 oförändrade [ljud från Sonic Pi](public/sonic/sources.json) vid en bestämd källversion. [Licensen för ljuden](https://github.com/sonic-pi-net/sonic-pi/blob/f4ea2710e19212138a50f590373894f1341fe656/LICENSE.md#samples) är CC0 1.0. Ursprungslänkar som åldrats markeras i källförteckningen. Filerna sammanlagt är 3 268 162 byte. Vi behåller originalfilerna för verifiering och dämpar likspänning och tvära kanter vid avkodning.
+- Najads fem MIDI-rader och befintliga projektmodell behålls. De åtta nya kompen kan redigeras och två nya kit använder de ordinarie spelknapparna. Ett eget trumljud väljs bland korta källor som redan finns i låten. Gränsen 1,25 sekunder motsvarar längden som motorn förbereder per trumslag.
+- Elever kan låna en takt mellan låtar utan att kopiera filer eller ersätta trumsetet. Banken gäller den lokala profilen. Ett namn kan därför vara synligt även i nästa låt på delad dator. Klassrummet bör använda egna profiler och neutrala namn. Om webbläsardata rensas försvinner banken.
+- Volym och panorering hör till klippet, slagstyrka till tonen. Efter uppmätta nivåhopp vid växling från mono till stereo kompenseras panoreringen på de spår där det behövs. Behåll monobuffertar i normalläget och använd ordinarie begränsning i byte för stereobuffertar.
+- Versionen byggs lokalt. Uppdatera lärarens och elevernas appar till samma version före utbyte av låtar som använder nya ljud eller trummix.
+
+### Publicering av 0.12.0
+
+Huvudsidan i `landing/` har ett eget Netlify-projekt med basmapp `landing`, kommando `node verify.mjs` och publiceringsmapp `site`. Appen ligger kvar på https://najad-studio.netlify.app/ med rotens bygginställningar. Hemsidan behöver varken mikrofon, PWA eller ljudbibliotek. Vid domänbyte måste appadressen i huvudsidan och dess verifiering uppdateras. Behåll åtkomst till den ursprungliga appadressen så att användarna kan exportera lokala projekt innan de flyttar till den nya.

@@ -15,6 +15,8 @@ Följ [FYND.md](FYND.md). Låt en annan granskare pröva en alternativ förklari
 - `node tools/sequence119.mjs --seed=119 --steps=100` kör i Chrome med nätet avstängt. Kontrollera att det öppna projektet, klippen, sparade data och vyn stämmer efter varje steg.
 - `node tools/record119.mjs` kontrollerar inspelning under belastning och fördröjda händelser. `node tools/reverb119.mjs` mäter ändringar i ljudet när effekten växlas. Samtliga ingår i `npm test`.
 
+- `node --test tools/beat120.test.mjs`, `node tools/class120.mjs` och `node tools/ownDrums120.mjs` ingår i `npm test`. Kontrollera sena slag, delad takt, taktartsbyte, sparade beats, hörbar kanal och återläsning efter att originalklippet raderats. Kör även `node tools/class120.mjs --slow` för liten skärm och CPU-broms. `tools/reverb119.mjs` jämför mono före och efter panorerade trummor med olika spårpanorering, effekter och automation.
+
 ## Vid ett nytt webbpaket
 
 Utgå från projektroten med Node 24 eller senare, installerade beroenden och lokal Chrome. Kör mot det färdiga bygget. Använd separata testprofiler. Stäng en testserver före ett nytt prov på samma port.
@@ -23,8 +25,8 @@ Utgå från projektroten med Node 24 eller senare, installerade beroenden och lo
 | --- | --- |
 | `npm run build` och `npm test` | Typkontroll och byggsteg passerar. Enhetsprov, ljud och projekt, redigering, fel vid installation, fliklås och sparning fungerar. Testa även samtidig reparation, återanvändning av filkoppling, delade notklipp och vågformer. Vid 32 olika inspelningar får högst två avkodningsanrop överlappa vid ritning av vågformer. Kontrollera att alla laddas. |
 | `node tools/cold-start.mjs` | När Chrome och servern stängts kan Chrome starta med nätet avstängt, öppna en gammal låt, lägga till ljud och spela. |
-| `node tools/upgrade.mjs 0.11.8` | Ett befintligt projekt bevaras efter byte från 0.11.8. Packa först upp den versionen i `checks/version-0118`. Anpassa version och katalog vid nästa uppgradering. |
-| `node tools/stability.mjs --slow` och `node tools/bench.mjs --large --production` | Två rapporterade kärnor, fyrdubblad CPU-bromsning. Spelklocka, mätare och filhantering fungerar. Använd `--runs=3` för upprepade prov. Jämför första startanropet, första uppmätta signalen och knappens namnbyte separat för både första spelning och omspelning. Avläsningarna väntar på webbläsarens bildruta och kan missa korta attacker. Ljudlatensen i hörlurarna kräver en egen mätning. Använd `--baseline` tillsammans med `--large --production` för den sparade 0.11.8 i `checks/version-0118`. |
+| `node tools/upgrade.mjs 0.11.9` | Ett befintligt projekt bevaras efter byte från 0.11.9. Packa först upp den versionen i `checks/version-0119`. Anpassa version och katalog vid nästa uppgradering. |
+| `node tools/stability.mjs --slow` och `node tools/bench.mjs --large --production` | Två rapporterade kärnor, fyrdubblad CPU-bromsning. Spelklocka, mätare och filhantering fungerar. Använd `--runs=3` för upprepade prov. Jämför första startanropet, första uppmätta signalen och knappens namnbyte separat för både första spelning och omspelning. Avläsningarna väntar på webbläsarens bildruta och kan missa korta attacker. Ljudlatensen i hörlurarna kräver en egen mätning. Använd `--baseline` tillsammans med `--large --production` för den sparade 0.11.9 i `checks/version-0119`. |
 | `node tools/pilot.mjs`, `node tools/classroom.mjs`, `node tools/school.mjs` | Mallar, uppgifter, elevsvar, återkoppling och tillgänglighet fungerar offline. |
 | `node tools/stage.mjs`, `node tools/stretch.mjs`, `node tools/studio.mjs`, `node tools/performance.mjs`, `node tools/production.mjs`, `node tools/harbour.mjs` | MIDI, noter, inspelning, ljudbearbetning, automation och lokala projekt klarar respektive kontroll. |
 

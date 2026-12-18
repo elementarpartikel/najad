@@ -1,6 +1,6 @@
 import { masterBus, peakGain } from './master'
 import { tailFrames, tailSeconds } from './levels'
-import { drumGain, toneCoefficient, type PatternJob } from './pattern'
+import { drumGain, stereoKit, toneCoefficient, type PatternJob } from './pattern'
 import { renderQueued, stretchQueued } from './patternQueue'
 import { generatePeaks } from '@waveform-playlist/core'
 import { type Song, type Sound, type Track, groupFor, muted, drumKit, end, bound } from './music'
@@ -84,17 +84,45 @@ export function decode(blob: Blob) {
     return data
   })
 }
+// Preserve the original CC0 files on disk. A few have non-zero DC and
+// abrupt boundaries. Filter once on decode, with one shared gain for stereo.
+function conditionHit(buf: AudioBuffer) {
+  const rate = buf.sampleRate
+  const a = Math.exp((-2 * Math.PI * 12) / rate)
+  let peak = 0
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const data = buf.getChannelData(ch)
+    let prev = 0,
+      y = 0
+    for (let i = 0; i < data.length; i++) {
+      y = data[i] - prev + a * y
+      prev = data[i]
+      data[i] = y * Math.min(1, i / 22, (data.length - 1 - i) / 44)
+      peak = Math.max(peak, Math.abs(data[i]))
+    }
+  }
+  if (peak > 0.9)
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const data = buf.getChannelData(ch)
+      for (let i = 0; i < data.length; i++) data[i] *= 0.9 / peak
+    }
+  return buf
+}
 function sample(name: string) {
   return cached(name, async () => {
-    const url = /^~\d+-\d+$/.test(name)
-      ? './timbres/' + name.slice(1) + '.wav'
-      : /^@[a-f0-9]{12}$/.test(name)
-        ? './sounds/' + name.slice(1) + '.ogg'
-        : './pack/' + encodeURIComponent(name) + '.flac'
+    const sonic = /^sonic:[a-z0-9_]+$/.test(name)
+    const url = sonic
+      ? './sonic/' + name.slice(6) + '.flac'
+      : /^~\d+-\d+$/.test(name)
+        ? './timbres/' + name.slice(1) + '.wav'
+        : /^@[a-f0-9]{12}$/.test(name)
+          ? './sounds/' + name.slice(1) + '.ogg'
+          : './pack/' + encodeURIComponent(name) + '.flac'
     try {
       const r = await fetch(url)
       if (!r.ok) throw Error('Ljudfil saknas')
-      return await decoder.decodeAudioData(await r.arrayBuffer())
+      const buf = await decoder.decodeAudioData(await r.arrayBuffer())
+      return sonic ? conditionHit(buf) : buf
     } catch (error) {
       // A decode failure can also mean low memory. Let the worker check the bytes first.
       navigator.serviceWorker?.controller?.postMessage({ verifySound: new URL(url, document.baseURI).href })
@@ -115,6 +143,7 @@ function patternKey(s: Sound) {
       s.level,
       s.drums,
       s.drumLevels,
+      s.drumPan,
       s.swing,
       s.sampler,
     ])
@@ -139,6 +168,12 @@ export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBu
   }
   if (s.sampler && !p.assets[s.sampler.file]) return Promise.reject(Error('Sampling saknas'))
   const shift = s.kind === 0 ? 0 : transpose(p)
+  let kitAssets = ''
+  for (const id of s.drums ?? []) {
+    if (!id.startsWith('user-')) continue
+    if (!p.assets[id]) return Promise.reject(Error('Eget trumljud saknas'))
+    kitAssets += assetKey(p.assets[id]) + '|'
+  }
   const key =
     'sequence:' +
     p.bpm +
@@ -146,6 +181,7 @@ export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBu
     shift +
     ':' +
     (s.sampler ? assetKey(p.assets[s.sampler.file]) : '') +
+    kitAssets +
     patternKey(s)
   return cached(
     key,
@@ -153,6 +189,7 @@ export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBu
       const buf = await sequence(
         shift ? { ...s, notes: s.notes!.map(([x, n, l, v]) => [x, n + shift, l, v]) } : s,
         p.bpm,
+        p.assets,
         s.sampler ? await decode(p.assets[s.sampler.file]) : undefined,
         signal,
       )
@@ -167,30 +204,49 @@ function drumSample(s: Sound, n: number) {
   const custom = s.drums?.[n]
   if (custom || !zone)
     return { file: custom || drumKit[n], offset: 0, gain: custom ? 0.72 : [0.28, 0.25, 0.5, 0.65, 0.95][n] }
-  return { file: zone.file, offset: zone.offset, gain: zone.gain * [0.43, 0.34, 0.82, 0.9, 1.42][n] }
+  return {
+    file: zone.file,
+    offset: zone.offset,
+    gain: zone.file.startsWith('sonic:') ? zone.gain : zone.gain * [0.43, 0.34, 0.82, 0.9, 1.42][n],
+  }
 }
-async function drumBuffer(s: Sound, n: number) {
+async function drumBuffer(s: Sound, n: number, assets: Song['assets']) {
   const { file, gain, offset } = drumSample(s, n)
-  return cached('hit:' + file + ':' + offset + ':' + gain + ':' + (s.tone ?? 1), async () => {
-    const src = (await sample(file)).getChannelData(0)
-    const start = Math.round(offset * 44100)
-    const buf = decoder.createBuffer(1, Math.min(src.length - start, 55125), 44100)
-    const data = buf.getChannelData(0)
-    const a = toneCoefficient(s.tone)
-    let y = 0
-    for (let i = 0; i < data.length; i++) {
-      y += (src[start + i] - y) * a
-      data[i] = y * gain * Math.min(1, i / 12, (data.length - i) / 265)
-    }
-    return buf
-  })
+  const own = file.startsWith('user-') ? assets[file] : undefined
+  if (!own && file.startsWith('user-')) throw Error('Eget trumljud saknas')
+  return cached(
+    'hit:' + (own ? assetKey(own) : file) + ':' + offset + ':' + gain + ':' + (s.tone ?? 1),
+    async () => {
+      const buffer = own ? await decode(own) : await sample(file)
+      const src = buffer.getChannelData(0)
+      const right =
+        (own || file.startsWith('sonic:')) && buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : null
+      const start = Math.round(offset * 44100)
+      const buf = decoder.createBuffer(1, Math.min(src.length - start, 55125), 44100)
+      const data = buf.getChannelData(0)
+      const a = toneCoefficient(s.tone)
+      let y = 0
+      for (let i = 0; i < data.length; i++) {
+        const value = right ? (src[start + i] + right[start + i]) / 2 : src[start + i]
+        y += (value - y) * a
+        data[i] = y * gain * Math.min(1, i / 12, (data.length - i) / 265)
+      }
+      return buf
+    },
+  )
 }
-async function sequence(sound: Sound, bpm: number, user?: AudioBuffer, signal?: AbortSignal) {
+async function sequence(
+  sound: Sound,
+  bpm: number,
+  assets: Song['assets'],
+  user?: AudioBuffer,
+  signal?: AbortSignal,
+) {
   signal?.throwIfAborted()
   const job: PatternJob = { sound, bpm, signals: [] }
   if (user) job.signals.push(user.getChannelData(0))
   else if (sound.kind === 0) {
-    const buffers = await Promise.all([0, 1, 2, 3, 4].map((n) => drumBuffer(sound, n)))
+    const buffers = await Promise.all([0, 1, 2, 3, 4].map((n) => drumBuffer(sound, n, assets)))
     job.signals = buffers.map((buf) => buf.getChannelData(0))
   } else {
     const voice = sound.voice ? voiceByName.get(sound.voice) : undefined
@@ -207,8 +263,10 @@ async function sequence(sound: Sound, bpm: number, user?: AudioBuffer, signal?: 
     }
   }
   const data = await renderQueued(job, signal)
-  const buf = decoder.createBuffer(1, data.length, 44100)
-  buf.copyToChannel(data, 0)
+  const channels = stereoKit(sound) ? 2 : 1
+  const frames = data.length / channels
+  const buf = decoder.createBuffer(channels, frames, 44100)
+  for (let ch = 0; ch < channels; ch++) buf.copyToChannel(data.subarray(ch * frames, (ch + 1) * frames), ch)
   return buf
 }
 const shapes = new WeakMap<AudioBuffer, Map<number, number[]>>()
@@ -231,6 +289,18 @@ export function waveform(buf: AudioBuffer, n: number) {
 function timbreFilter(ac: BaseAudioContext, tone = 1) {
   const a = toneCoefficient(tone, ac.sampleRate)
   return a === 1 ? ac.createGain() : ac.createIIRFilter([a], [1, a - 1])
+}
+// The preview bus sends a centred mono hit at unity to both speakers.
+// Compensate for the equal-power centre of a StereoPanner on that bus.
+function panHit(ac: AudioContext, source: AudioNode, gain: GainNode, pan = 0) {
+  if (!pan) {
+    source.connect(gain)
+    return 1
+  }
+  const panner = ac.createStereoPanner()
+  panner.pan.value = pan
+  source.connect(panner).connect(gain)
+  return Math.SQRT2
 }
 // Independent note sources allow chords and simultaneous touchscreen input.
 let keySession = 0
@@ -256,7 +326,7 @@ export function press(sound: Sound, p: Song, n: number, fail: () => void, veloci
   const buffer = sound.sampler
     ? decode(p.assets[sound.sampler.file])
     : drums
-      ? drumBuffer(sound, n)
+      ? drumBuffer(sound, n, p.assets)
       : zone
         ? sample(zone.file)
         : source(key, p)
@@ -266,7 +336,7 @@ export function press(sound: Sound, p: Song, n: number, fail: () => void, veloci
       node.buffer = buf
       let level = 0.5 * p.master * velocity
       if (drums) {
-        node.connect(gain)
+        level *= panHit(ac, node, gain, sound.drumPan?.[n])
         level *= drumGain(sound, n) * (sound.level ?? 1)
       } else if (zone || sound.sampler) {
         node.connect(timbreFilter(ac, sound.tone)).connect(gain)
@@ -291,9 +361,48 @@ export function press(sound: Sound, p: Song, n: number, fail: () => void, veloci
     stop()
   }
 }
-function trackPan(ac: BaseAudioContext, input: GainNode, liveMono: boolean) {
+// A stereo panner sends a centred pair to one side with a different
+// gain than a mono panner. Correct the gain, not the stereo image, when
+// the kit's row pans are the only reason that this track became stereo.
+const kitCurve = Float32Array.from(
+  { length: 1025 },
+  (_, i) => 0.5 / Math.cos(((1 - Math.abs(i / 512 - 1)) * Math.PI) / 4),
+)
+function trackPan(ac: BaseAudioContext, input: GainNode, liveMono: boolean, splitKit: boolean) {
   const pan = ac.createStereoPanner()
   input.connect(pan)
+  if (splitKit) {
+    // Keep the correction valid after the last stereo clip has ended.
+    pan.channelCountMode = 'explicit'
+    const position = ac.createConstantSource(),
+      curve = ac.createWaveShaper()
+    const dry = ac.createGain(),
+      stereo = ac.createGain(),
+      output = ac.createGain()
+    const normalized = ac.createGain()
+    normalized.gain.value = 0
+    curve.curve = kitCurve
+    position.offset.value = 0
+    position.connect(pan.pan)
+    position.connect(curve).connect(normalized.gain)
+    position.start()
+    pan.connect(normalized).connect(dry).connect(output)
+    pan.connect(stereo).connect(output)
+    let active: boolean | undefined
+    function update(_room: boolean, next: boolean, now: number) {
+      if (next === active) return
+      // Stereo effects already upmix mono. Keep the existing level there.
+      if (active === undefined) {
+        dry.gain.value = next ? 0 : 1
+        stereo.gain.value = next ? 1 : 0
+      } else {
+        dry.gain.setTargetAtTime(next ? 0 : 1, now, 0.008)
+        stereo.gain.setTargetAtTime(next ? 1 : 0, now, 0.008)
+      }
+      active = next
+    }
+    return { output, params: [position.offset], update, clear: () => position.stop() }
+  }
   const params = [pan.pan]
   if (!liveMono) return { output: pan, params }
   const output = ac.createGain()
@@ -328,6 +437,10 @@ function trackPan(ac: BaseAudioContext, input: GainNode, liveMono: boolean) {
   }
   return { output, params, update }
 }
+function clearChannel(ch: Channel) {
+  ch.fx.clear()
+  ch.pan.clear?.()
+}
 type Channel = {
   previous?: Track
   envelope: GainNode
@@ -359,7 +472,11 @@ function connectMix(ac: BaseAudioContext, channels: Map<string, Channel>, master
   }
   for (const bus of buses) bus.connect(master)
 }
-function mixer(ac: BaseAudioContext, p: Song, stereoTracks?: Set<string>) {
+function mixer(ac: BaseAudioContext, p: Song, data: Awaited<ReturnType<typeof prepare>>) {
+  const stereoTracks = new Set<string>(),
+    pannedKits = new Set<string>()
+  for (const { id, c, buf } of data)
+    if (buf.numberOfChannels > 1) (stereoKit(c.sound) ? pannedKits : stereoTracks).add(id)
   const master = ac.createGain()
   const bus = p.mastering ? masterBus(ac, master) : undefined
   const output = bus?.output ?? master
@@ -377,11 +494,12 @@ function mixer(ac: BaseAudioContext, p: Song, stereoTracks?: Set<string>) {
   }
   const channels = new Map<string, Channel>()
   for (const t of p.tracks) {
-    const liveMono = !!stereoTracks && !stereoTracks.has(t.id)
+    const splitKit = pannedKits.has(t.id) && !stereoTracks.has(t.id)
+    const liveMono = ac instanceof AudioContext && !stereoTracks.has(t.id) && !splitKit
     const gain = ac.createGain(),
       envelope = ac.createGain()
     gain.connect(envelope)
-    const pan = trackPan(ac, envelope, liveMono)
+    const pan = trackPan(ac, envelope, liveMono, splitKit)
     const input = ac.createGain()
     const pre = t.amp ? ampChain(ac, input, t.amp).output : input
     channels.set(t.id, { envelope, input, fx: rack(ac, pre, gain, p.bpm, liveMono), gain, pan })
@@ -392,8 +510,7 @@ function mixer(ac: BaseAudioContext, p: Song, stereoTracks?: Set<string>) {
   function plan(t: Track, ch: Channel, part: Segment) {
     if (!t.automation) return
     automate(ch.envelope.gain, t.automation.Volym, part)
-    for (const param of ch.pan.params)
-      automate(param, t.automation.Panorering, part, (v) => 2 * v - 1)
+    for (const param of ch.pan.params) automate(param, t.automation.Panorering, part, (v) => 2 * v - 1)
     ch.fx.automate(t.effects, t.automation, part)
   }
   function scheduleCurves(part: Segment) {
@@ -428,8 +545,7 @@ function mixer(ac: BaseAudioContext, p: Song, stereoTracks?: Set<string>) {
       ch.pan.update?.(!!t.effects?.some((e) => e.type === 'Reverb'), stereo, now)
       for (const param of ch.pan.params) {
         param.cancelAndHoldAtTime(now)
-        if (!curves?.Panorering?.points.length || curves.Panorering.disabled)
-          param.setValueAtTime(t.pan, now)
+        if (!curves?.Panorering?.points.length || curves.Panorering.disabled) param.setValueAtTime(t.pan, now)
       }
       ch.envelope.gain.cancelScheduledValues(now)
       if (!curves?.Volym?.points.length || curves.Volym.disabled) ch.envelope.gain.setValueAtTime(1, now)
@@ -505,11 +621,13 @@ function schedule(
     node.loop = !!c.sound.beats
     node.playbackRate.value = ratio
     node.connect(gain).connect(mix.channels.get(id)!.input)
+    // At centre a mono source enters the FX rack at unity on both channels.
+    const level = buf.numberOfChannels === 2 && c.sound.kind === 0 && c.sound.notes ? Math.SQRT2 : 1
     const fade = Math.min(0.003, duration / 3)
     gain.gain
       .setValueAtTime(0, t)
-      .linearRampToValueAtTime(1, t + fade)
-      .setValueAtTime(1, t + duration - fade)
+      .linearRampToValueAtTime(level, t + fade)
+      .setValueAtTime(level, t + duration - fade)
       .linearRampToValueAtTime(0, t + duration)
     const offset = (c.offset + skip) * beat * ratio
     node.start(t, node.loop ? offset % buf.duration : offset)
@@ -580,7 +698,7 @@ export function halt() {
   clickBus = undefined
   for (const node of playing) node.stop()
   playing = []
-  live?.channels.forEach((ch) => ch.fx.clear())
+  live?.channels.forEach(clearChannel)
   live?.output.disconnect()
   live?.master.disconnect()
   live = undefined
@@ -613,8 +731,7 @@ export async function play(
   }
   if (token !== serial) return false
   p = request.song
-  const stereoTracks = new Set(data.filter(({ buf }) => buf.numberOfChannels > 1).map(({ id }) => id))
-  live = mixer(ac, p, stereoTracks)
+  live = mixer(ac, p, data)
   if (click) {
     clickBus = ac.createGain()
     clickBus.gain.value = p.master * 0.6
@@ -800,16 +917,20 @@ export function editorTransport(
     bus.disconnect()
     backing?.output.disconnect()
     backing?.master.disconnect()
-    backing?.channels.forEach((c) => c.fx.clear())
+    backing?.channels.forEach(clearChannel)
     for (const node of sources) node.stop()
     sources.clear()
   }
   const time = () => (ac.currentTime - origin) / unit
-  const bank = new Map<string, AudioBuffer>()
+  // Keep only the current kit in the transport. Older hits remain subject
+  // to the normal bounded cache, even when auditioning many own sounds.
+  const bank = new Map<number, { id: string; buffer: AudioBuffer }>()
   const key = (s: Sound, n: number) => [s.voice, s.drums?.[n], n].join(':')
   async function load(s: Sound, n: number) {
     const id = key(s, n)
-    if (!bank.has(id)) bank.set(id, await drumBuffer({ ...s, tone: undefined }, n))
+    if (bank.get(n)?.id === id) return
+    const buffer = await drumBuffer({ ...s, tone: undefined }, n, p.assets)
+    if (!stopped) bank.set(n, { id, buffer })
   }
   async function start() {
     if (ac.state !== 'running') await ac.resume()
@@ -823,7 +944,7 @@ export function editorTransport(
       drums ? Promise.all([0, 1, 2, 3, 4].map((n) => load(sound, n))) : null,
     ])
     if (stopped) return
-    if (recording) backing = mixer(ac, p)
+    if (recording) backing = mixer(ac, p, data)
     const bar = barLength(p) * 4
     const lead = recording && countIn ? bar : 0
     // A sub-sample start interpolates adjacent samples and dulls treble at 44.1 kHz.
@@ -909,8 +1030,9 @@ export function editorTransport(
               const node = ac.createBufferSource(),
                 gain = ac.createGain()
               node.buffer = buffer
-              node.connect(gain).connect(instrument)
-              const level = drumGain(s, n, v) * (!s.voice && !s.drums?.[n] && x % 4 !== 0 ? 0.8 : 1)
+              const balance = panHit(ac, node, gain, s.drumPan?.[n])
+              gain.connect(instrument)
+              const level = balance * drumGain(s, n, v) * (!s.voice && !s.drums?.[n] && x % 4 !== 0 ? 0.8 : 1)
               const fade = Math.min(0.003, duration / 3)
               gain.gain.value = level
               if (skip) gain.gain.setValueAtTime(0, t).linearRampToValueAtTime(level, t + fade)
@@ -919,10 +1041,10 @@ export function editorTransport(
               node.start(t, skip, duration)
               hold(node)
             }
-            const buffer = bank.get(key(s, n))
-            if (buffer) hit(buffer)
+            const entry = bank.get(n)
+            if (entry?.id === key(s, n)) hit(entry.buffer)
             else
-              void drumBuffer({ ...s, tone: undefined }, n)
+              void drumBuffer({ ...s, tone: undefined }, n, p.assets)
                 .then(hit)
                 .catch(failed)
           }
@@ -966,7 +1088,8 @@ export async function wav(p: Song, includeTail = true) {
   // Render the full timeline but don't decode files on muted or non-solo tracks.
   // Live playback still prepares every track so mute/solo can change during playback.
   const audible = { ...p, tracks: p.tracks.filter((t) => !muted(t, p)) }
-  schedule(ac, mixer(ac, audible), audible, await prepare(audible), 0, 0)
+  const data = await prepare(audible)
+  schedule(ac, mixer(ac, audible, data), audible, data, 0, 0)
   const buffer = await ac.startRendering()
   const gain = p.mastering?.normalize ? peakGain(buffer) : 1
   const frames = extra

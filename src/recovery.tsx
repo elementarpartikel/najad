@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Modal } from './components'
 import type { Song } from './music'
+import { soundFiles } from './projectState'
 import { audioBytes, detachSong, download, maxAudio, selectedTracks } from './storage'
 
 export function RecoverProject({
@@ -22,8 +23,7 @@ export function RecoverProject({
   const fileNames = new Map<string, string>()
   for (const t of copy.tracks)
     for (const { sound } of t.clips) {
-      const id = sound.file ?? sound.sampler?.file
-      if (id && !fileNames.has(id)) fileNames.set(id, sound.name)
+      for (const id of soundFiles(sound)) if (!fileNames.has(id)) fileNames.set(id, sound.name)
     }
   async function load() {
     wait(true)

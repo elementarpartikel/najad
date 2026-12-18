@@ -1,6 +1,15 @@
-# Najad Studio 0.11.9
+# Najad Studio 0.12.0
 
 En svenskspråkig musikstudio för Chrome. Inga elevkonton, externa typsnitt, analysverktyg eller molntjänster behövs. Inspelat och importerat ljud stannar på enheten när du arbetar i studion.
+
+## Nytt i 0.12.0
+
+- Välj **Alla** i ljudbiblioteket och sök på **Sonic Pi**. Prova **Tabla · Gryning** eller **Glitch · Kretskort**. Dubbelklicka på klippet för att ändra slagen. De åtta nya kompen är redigerbara. **Tabla · Fyra takter** är en inspelad loop.
+- I **Beatmaker → Rytmverktyg** arbetar du med en hel takt. **Nytt komp** ersätter takten. **Variera** lägger till upp till sex slag. **Gör ett fill** lägger till en avslutning och **Levande anslag** varierar styrkan. Resultatet är vanliga slag som går att redigera och ångra.
+- Spara upp till 32 takter under **Mina beats**. Använd dem med ett annat trumset i en låt med samma taktart. Listan hör till den lokala webbläsarprofilen och försvinner om webbplatsdata rensas. Slag i låten följer däremot med i projektfilen. Undvik elevnamn i listan på delade enheter.
+- I **Trummix** kan du provlyssna och justera volym och panorering för varje rad i klippet. Importera ett eget kort ljud till låten och välj det i radens meny. Gränsen 1,25 sekunder gäller hela ljudfilen. Enbart klippning på tidslinjen förkortar inte källfilen.
+- Använd samma eller nyare version när du delar låtar med nya ljud eller trummix. Spara som Najad-projekt för att behålla ljuden och mixen, eller välj WAV för att lyssna på resultatet.
+- De 39 nya ljudfilerna ingår i offlineinstallationen. Se [källor och kontrollsummor](public/sonic/sources.json) och [Sonic Pis CC0-villkor för ljuden](https://github.com/sonic-pi-net/sonic-pi/blob/f4ea2710e19212138a50f590373894f1341fe656/LICENSE.md#samples).
 
 ## Nytt i 0.11.9
 
@@ -98,18 +107,18 @@ Den lokala adressen fungerar bara på datorn som kör servern. Använd samma adr
 1. Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome med nätverket på. Vid egen drift kan du i stället lägga innehållet i `dist` på en statisk HTTPS-webbserver som enheten når. Använd en stabil adress som slutar med snedstreck och behåll mappstrukturen.
 2. Kontrollera att servern levererar `sw.js` som JavaScript och `manifest.webmanifest` som `application/manifest+json`. Låt webbläsaren kontrollera om `sw.js` och `index.html` har ändrats. En inloggningssida eller omdirigering som ersätter en ljudfil eller ett skript kan förstöra offlinefunktionen. Zip-filen och dubbelklick på index.html kan inte installera en PWA.
 3. Öppna adressen i Chrome i elevens vanliga profil med nätverk. Välj **Arkiv → Installera appen** eller installationsknappen i Chrome. Skolans IT-administratör kan även lägga till webbappen via dess URL i Google Admin.
-4. Starta appen en gång med uppkoppling i varje elevprofil och vänta på **Redo offline**. Programmet och biblioteket är tillsammans cirka 45 MB. En genväg i startmenyn innebär inte i sig att alla ljud hunnit laddas ned.
+4. Starta appen en gång med uppkoppling i varje elevprofil och vänta på **Redo offline**. Programmet och biblioteket är tillsammans cirka 48 MB. En genväg i startmenyn innebär inte i sig att alla ljud hunnit laddas ned.
 5. Om eleverna ska spela in, tillåt mikrofonen och gör en kort provtagning med hörlurar. Pilotlektionerna fungerar utan mikrofon. Kontrollera att kommunens policy tillåter mikrofon, fillagring, hämtning av projektfiler och användning av webbappen offline.
 
 Sedan 0.10.3 kontrolleras varje fils innehåll vid installationen. Vid fel väljer du **Kontrollera offline → Försök igen** när du har nät. När **Uppdatering klar** visas, spara arbetet och stäng alla Najad-fönster och flikar. Vid nästa start tar den nya versionen över. Äldre versioner visar ännu inte det beskedet. Installationsrutan och lärarens pilotkontroll visar också om Chrome har beviljat beständig lagring. Skolans profilhantering kan fortfarande radera lokala data.
 
 ### Uppdatera från tidigare versioner
 
-Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.11.9** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
+Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.12.0** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
 
 ## Klassrumspilot
 
-Packa upp **Najad-Studio-0.11.9-klassrum.zip** separat. Öppna **Pilotguide.html** i Chrome eller skriv ut på A4. Guiden innehåller förberedelser, tre tidssatta förslag, ett elevblad och ett protokoll för gruppen. Samma guide finns i appen under **Arkiv → Lärarverktyg → Pilot**. Här går det också att prova offlinepaket, lokal skrivning och läsning samt ljud. Bekräfta själv att ljudet hörs. Kör detta med wifi avstängt efter omstart i varje elevprofil.
+Packa upp **Najad-Studio-0.12.0-klassrum.zip** separat. Öppna **Pilotguide.html** i Chrome eller skriv ut på A4. Guiden innehåller förberedelser, tre tidssatta förslag, ett elevblad och ett protokoll för gruppen. Samma guide finns i appen under **Arkiv → Lärarverktyg → Pilot**. Här går det också att prova offlinepaket, lokal skrivning och läsning samt ljud. Bekräfta själv att ljudet hörs. Kör detta med wifi avstängt efter omstart i varje elevprofil.
 
 ### Sex lektionsfiler
 
@@ -346,11 +355,11 @@ Välj **Fx** på en kanal och öppna **Inställningar** under effekten. Alla sex
 
 ## Ljudbiblioteket
 
-Biblioteket innehåller 835 val och 36 fyrspårspaket. Samma ljudfil kan ingå i flera instrument eller mönster. De 783 lokala ljudfilerna består av 85 tidigare ljud, 522 ljud från Audio Tools, 140 inspelningar för Versilians instrument och 36 egna syntetiserade toner för Najads nya instrument.
+Biblioteket innehåller 884 val och 36 fyrspårspaket. Samma ljudfil kan ingå i flera instrument eller mönster. De 822 lokala ljudfilerna består av 85 tidigare ljud, 39 ljud från Sonic Pi, 522 ljud från Audio Tools, 140 inspelningar för Versilians instrument och 36 egna syntetiserade toner för Najads nya instrument.
 
-- **Loopar** innehåller 319 val. Där ingår bland annat 75 ljudloopar och 73 effektvarianter från Audio Tools samt 144 redigerbara stämmor. Angivet BPM på en inspelad loop är originaltempot. Tonarter visas där uppgift finns. Låten byter inte automatiskt tonart för att passa en loop.
-- **Instrument** innehåller 62 melodiska instrument och sex trumset. Klicka på ett namn för att rita toner eller slag. Välj **Exempel** för att börja med en fras. Dra namnet direkt till tidslinjen för att sätta in exempelfrasen. Dubbelklicka på ett notklipp för att byta instrument.
-- **Enstaka** innehåller 448 enskilda ljud. Sök på exempelvis *virvel*, *klocka* eller *snare*. Under **Alla kategorier** finns filter för instrumentfamilj. Hjärtat sparar en favorit i webbläsarprofilen.
+- **Loopar** innehåller 328 val. Där ingår bland annat 75 ljudloopar och 73 effektvarianter från Audio Tools samt 144 redigerbara stämmor. Angivet BPM på en inspelad loop är originaltempot. Tonarter visas där uppgift finns. Låten byter inte automatiskt tonart för att passa en loop.
+- **Instrument** innehåller 62 melodiska instrument och åtta trumset. Klicka på ett namn för att rita toner eller slag. Välj **Exempel** för att börja med en fras. Dra namnet direkt till tidslinjen för att sätta in exempelfrasen. Dubbelklicka på ett notklipp för att byta instrument.
+- **Enstaka** innehåller 486 enskilda ljud. Sök på exempelvis *virvel*, *klocka* eller *snare*. Under **Alla kategorier** finns filter för instrumentfamilj. Hjärtat sparar en favorit i webbläsarprofilen.
 
 ### Bygg ett komp
 
@@ -420,7 +429,7 @@ Testet i `pilot.mjs` använder två rapporterade processorer och ett fönster p�
 
 Skoltestet kontrollerar simulerad MIDI, låtdelar, text, mastering, elevsvar och återkoppling. Det skapar även uppgiften i `checks/Sista-bussen.najad`. Med `--production` provar belastningstestet dessutom aktiverad mastering, låtdelar och följande text med två rapporterade logiska processorer.
 
-Klassrumstestet kontrollerar sångbearbetning med en testton, mikrofon, ackord, alla sex mallar, flermarkering, gruppmix, sparande och återöppning offline. Belastningstestet använder upprepade mönster i en importerad låt med 64 eller 144 klipp i Chrome med fyrdubblad CPU-bromsning. Kör ett test i taget. Använd `node tools/bench.mjs --large --production --runs=3` för att mäta första uppspelningen och omspelning från början i tre separata profiler. Lägg till `--baseline` för att jämföra med 0.11.7 i `checks/version-0117`. För en äldre jämförelse med 0.5 i `checks/version-05` finns `--old`.
+Klassrumstestet kontrollerar sångbearbetning med en testton, mikrofon, ackord, alla sex mallar, flermarkering, gruppmix, sparande och återöppning offline. Belastningstestet använder upprepade mönster i en importerad låt med 64 eller 144 klipp i Chrome med fyrdubblad CPU-bromsning. Kör ett test i taget. Använd `node tools/bench.mjs --large --production --runs=3` för att mäta första uppspelningen och omspelning från början i tre separata profiler. Lägg till `--baseline` för att jämföra med 0.11.9 i `checks/version-0119`. För en äldre jämförelse med 0.5 i `checks/version-05` finns `--old`.
 
 `clickToStartMs` mäter från klick till att ljudmotorn ber den första ljudkällan starta. `clickToSignalMs` mäter till den första avläsningen med signal i studions stereomätare. `clickToPauseMs` mäter till att knappen byter namn. `playMs` inkluderar även testverktygets väntan. Ingen av tiderna mäter ljudfördröjningen fram till hörlurarna. Prova biblioteket separat med `node tools/library117.mjs --measure` och lägg till `--old` för samma prov på 0.11.6. För att jämföra vågformer och klippredigering med 0.11.7 kör du `node tools/memory118.mjs` med och utan `--old`.
 

@@ -328,6 +328,9 @@ const aliases: Record<string, string> = {
   Flute: 'flöjt',
   Sax: 'saxofon',
   Lead: 'melodi',
+  Tabla: 'indien indisk slagverk tabla',
+  Glitch: 'elektronisk glitch',
+  Vinyl: 'skivspelare dj vinyl',
 }
 const entries = library.map((s) => ({
   s,

@@ -8,6 +8,7 @@ for (const name of [
   'tools/synthesize.mjs',
   'tools/worker.js',
   'tools/offline.mjs',
+  'tools/sonic120.mjs',
   'index.html',
   'package.json',
   'package-lock.json',

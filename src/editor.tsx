@@ -16,7 +16,9 @@ import {
 } from './music'
 import { voices, voiceByName } from './bank'
 import { press, editorTransport, quiet } from './audio'
-import { drumCell } from './pattern'
+import { BeatButtons, BeatTools, type BeatPanel } from './beatPanel'
+import { barHits, drumColumn, replaceBar, wholeBar } from './beats'
+import { DrumMix, PersonalDrums } from './drumMix'
 
 import { useMidi } from './midi'
 type Session = ReturnType<typeof editorTransport>
@@ -82,8 +84,16 @@ export function Pattern({
   const [level, volume] = useState(initial?.level ?? 1),
     [tone, filter] = useState(initial?.tone ?? 1)
   const [swing, groove] = useState(initial?.swing ?? 0)
-  const [drums, kit] = useState<string[]>(initial?.drums ?? Array(5).fill(''))
-  const [levels, gains] = useState<number[]>(initial?.drumLevels ?? Array(5).fill(1))
+  const [drums, kit] = useState<string[]>(initial?.drums ?? preset?.drums ?? Array(5).fill(''))
+  const [levels, gains] = useState<number[]>(initial?.drumLevels ?? preset?.drumLevels ?? Array(5).fill(1))
+  const [pan, setPan] = useState<number[]>(initial?.drumPan ?? preset?.drumPan ?? Array(5).fill(0))
+  const [beatPanel, openPanel] = useState<BeatPanel>()
+  const lastHeard = useRef(Array<number>(5).fill(1))
+  useEffect(() => {
+    levels.forEach((v, i) => {
+      if (v > 0) lastHeard.current[i] = v
+    })
+  }, [levels])
   const [octaveChoice, oct] = useState(0),
     [writing, write] = useState(false),
     [duration, size] = useState(2)
@@ -160,11 +170,12 @@ export function Pattern({
     level,
     tone,
     ...(drum ? { swing, drums, drumLevels: levels } : {}),
+    ...(drum && pan.some((v) => v !== 0) ? { drumPan: pan } : {}),
   }
   const original = useRef(JSON.stringify(sound))
   useEffect(() => {
     dirty(JSON.stringify(sound) !== original.current)
-  }, [notes, voice, beats, name, level, tone, drums, swing, levels, sampler])
+  }, [notes, voice, beats, name, level, tone, drums, swing, levels, pan, sampler])
   const latest = useRef(sound)
   latest.current = sound
   const rows = drum
@@ -175,7 +186,7 @@ export function Pattern({
     region.length < total
       ? 'De nedtonade stegen ligger utanför klippet. Du redigerar hela mönstret.'
       : drum
-        ? 'Klicka eller dra över rutorna. Skiftklick ger ett starkare slag.'
+        ? 'Dra över rutorna. Skiftklick ger accent. Välj egna ljud upp till 1,25 s i radmenyn.'
         : 'Dra en ton för att flytta den eller dra högerkanten för att ändra längd.'
   function reveal(n: number) {
     const el = matrix.current
@@ -555,6 +566,10 @@ export function Pattern({
   function copyBar() {
     const dest = start + steps
     if (dest >= total) return
+    if (drum && dest + steps <= total) {
+      if (commit(replaceBar(notes, dest, steps, barHits(notes, start, steps)))) navigate(bar + 1)
+      return
+    }
     const extra = notes
       .filter(([x]) => x >= start && x < dest && x + steps < total)
       .map(([x, n, l, v]) => fit([x + steps, n, l, v ?? 1]))
@@ -574,7 +589,8 @@ export function Pattern({
     return v === undefined ? [x, n, length] : [x, n, length, v]
   }
   function atCell(at: number, x: number) {
-    return drum ? drumCell(at, total) === x : Math.abs(at - x) < 1e-6
+    // Keep even very late hits in the bar whose tools act on them.
+    return drum ? drumColumn(at, steps, total) === x : Math.abs(at - x) < 1e-6
   }
   function toggle(n: number, x: number, emphasis: boolean) {
     const matches = ([at, pitch]: Note) => atCell(at, x) && pitch === n
@@ -936,6 +952,16 @@ export function Pattern({
         >
           Rensa
         </button>
+        {drum && (
+          <BeatButtons
+            panel={beatPanel}
+            recording={recording}
+            change={(next) => {
+              openPanel(next)
+              message('')
+            }}
+          />
+        )}
       </div>
       <div className="barTools">
         <select
@@ -995,6 +1021,24 @@ export function Pattern({
           Kopiera till nästa takt
         </button>
       </div>
+      {drum &&
+        beatPanel &&
+        !recording &&
+        (beatPanel === 'mix' ? (
+          <DrumMix sound={sound} p={p} setLevels={gains} setPan={setPan} audition={audition} />
+        ) : (
+          <BeatTools
+            panel={beatPanel}
+            notes={notes}
+            start={start}
+            steps={steps}
+            meter={p.meter ?? '4/4'}
+            complete={wholeBar(start, steps, total, region)}
+            playing={playing}
+            commit={commit}
+            message={message}
+          />
+        ))}
       <div className="noteViewport" ref={matrix}>
         <div className="noteCanvas">
           <div className="editRow stepRuler">
@@ -1031,6 +1075,7 @@ export function Pattern({
                       }}
                     >
                       <option value="">Trumset</option>
+                      <PersonalDrums p={p} />
                       {oneShots.map((s) => (
                         <option key={s.file} value={s.file}>
                           {s.name}
@@ -1041,7 +1086,9 @@ export function Pattern({
                       label={'Tysta ' + pads[n]}
                       disabled={recording}
                       aria-pressed={!levels[n]}
-                      onClick={() => gains(levels.map((v, i) => (i === n ? 1 - v : v)))}
+                      onClick={() =>
+                        gains(levels.map((v, i) => (i === n ? (v ? 0 : lastHeard.current[i]) : v)))
+                      }
                     >
                       {levels[n] ? <Volume2 /> : <VolumeX />}
                     </Btn>
@@ -1052,13 +1099,25 @@ export function Pattern({
                 {Array.from({ length: steps }, (_, i) => {
                   const x = start + i
                   const hit = activeNotes.find(([at, k]) => atCell(at, x) && k === n)
+                  const velocity = drum && hit ? Math.round((hit[3] ?? 1) * 100) : undefined
                   return (
                     <Btn
                       key={i}
                       label={labels[r] + ', steg ' + (i + 1)}
+                      title={labels[r] + ', steg ' + (i + 1) + (velocity ? ' · ' + velocity + ' %' : '')}
+                      aria-description={velocity ? 'Anslag ' + velocity + ' %' : undefined}
                       data-pos={x}
                       data-row={n}
-                      style={audible(x) ? undefined : { opacity: 0.4 }}
+                      style={
+                        velocity
+                          ? ({
+                              opacity: audible(x) ? undefined : 0.4,
+                              '--attack': velocity * 0.56 + '%',
+                            } as CSSProperties)
+                          : audible(x)
+                            ? undefined
+                            : { opacity: 0.4 }
+                      }
                       disabled={recording || x >= total}
                       aria-pressed={!!hit}
                       className={

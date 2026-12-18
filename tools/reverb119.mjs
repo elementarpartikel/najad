@@ -44,6 +44,7 @@ try {
       : route.abort()
   })
   await page.goto('http://127.0.0.1:4281/')
+  if (!baseline) await checkKitPan(page)
   const results = await page.evaluate(async () => {
     const { play, halt, unlock, mixChange, resetDevice, encodeWav, wav } = window.engine
     const rate = 44100
@@ -94,7 +95,12 @@ try {
                 ],
               },
               Reverb: { points: [[0, on ? 0.0001 : 0]] },
-              EQ: { points: [[0, 0.1], [2, 0.5]] },
+              EQ: {
+                points: [
+                  [0, 0.1],
+                  [2, 0.5],
+                ],
+              },
             }
           : undefined
         return {
@@ -139,7 +145,14 @@ try {
         // before switching and both dry endpoints after the transitions.
         const checks = [
           [0.35, dry],
-          ...(amount > 0.1 ? (startDry ? [] : [[0.12, wet]]) : [[0.55, wet], [0.7, wet]]),
+          ...(amount > 0.1
+            ? startDry
+              ? []
+              : [[0.12, wet]]
+            : [
+                [0.55, wet],
+                [0.7, wet],
+              ]),
           [0.92, dry],
         ]
         const error = Math.max(
@@ -171,4 +184,102 @@ try {
     }
 } finally {
   await browser.close()
+}
+
+// A mono track must not change level when one drum hit gains a stereo image.
+// Test the actual Web Audio graph, including clips AFTER the stereo source stops.
+async function checkKitPan(page) {
+  const rows = await page.evaluate(async () => {
+    const { encodeWav, wav } = window.engine
+    const sample = new AudioBuffer({ numberOfChannels: 1, sampleRate: 44100, length: 4410 })
+    const data = sample.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = 0.15 * Math.sin(i / 15)
+    const assets = { 'user-tone': encodeWav(sample) }
+    const levels = []
+    for (const fx of ['dry', 'Reverb', 'Kompressor'])
+      for (const pan of [-1, -0.5, 0, 0.5, 1, 'auto']) {
+        const group = []
+        for (const amount of [0, 0.01, -1, 1]) {
+          const sound = {
+            kind: 0,
+            name: 'T',
+            category: 'T',
+            beats: 4,
+            drums: Array(5).fill('user-tone'),
+            drumPan: [amount, 0, 0, 0, 0],
+            notes: [
+              [0, 4, 1],
+              [4, 0, 1],
+            ],
+          }
+          const effects = fx === 'dry' ? [] : [{ type: fx, bypass: false, amount: 0.0001 }]
+          const mono = { ...sound, notes: [[0, 4, 1]], drumPan: undefined }
+          const automation =
+            pan === 'auto'
+              ? {
+                  Panorering: {
+                    points: [
+                      [0, 0],
+                      [1, 0.5],
+                      [2, 1],
+                      [3, 0],
+                    ],
+                  },
+                }
+              : undefined
+          const song = {
+            assets,
+            bpm: 120,
+            master: 1,
+            tracks: [
+              {
+                id: 'a',
+                kind: 0,
+                volume: 1,
+                pan: automation ? 0 : pan,
+                automation,
+                effects,
+                clips: [
+                  { start: 0, offset: 0, len: 1, sound: mono },
+                  { start: 1, offset: 1, len: 1, sound },
+                  { start: 2, offset: 0, len: 1, sound: mono },
+                ],
+              },
+            ],
+          }
+          const pcm = new Int16Array(await (await wav(song, false)).arrayBuffer(), 44)
+          const peak = (start, chan) =>
+            pcm
+              .slice(start, start + 18000)
+              .filter((_, i) => i % 2 === chan)
+              .reduce((acc, v) => Math.max(acc, Math.abs(v)), 0)
+          group.push({
+            L1: peak(0, 0),
+            R1: peak(0, 1),
+            L2: peak(44100, 0),
+            R2: peak(44100, 1),
+            L3: peak(88200, 0),
+            R3: peak(88200, 1),
+          })
+        }
+        levels.push({ pan, fx, group })
+      }
+    return levels
+  })
+  for (const row of rows) {
+    const {
+      pan,
+      fx,
+      group: [ref, slight, left, right],
+    } = row
+    assert(Math.max(ref.L1, ref.R1) > 500)
+    for (const hit of [slight, left, right]) {
+      for (const key of ['L1', 'R1', 'L3', 'R3'])
+        assert(Math.abs(ref[key] - hit[key]) <= 2, JSON.stringify(row))
+    }
+    for (const key of ['L2', 'R2']) assert(Math.abs(ref[key] - slight[key]) < 45, JSON.stringify(row))
+    if (fx === 'dry' && pan <= 0) assert(left.R2 === 0 && left.L2 > 500, JSON.stringify(row))
+    if (fx === 'dry' && pan >= 0) assert(right.L2 === 0 && right.R2 > 500, JSON.stringify(row))
+  }
+  console.log('Trummix före och efter panorerat klipp, automation, kompressor och reverb OK')
 }

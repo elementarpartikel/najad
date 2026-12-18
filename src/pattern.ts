@@ -16,6 +16,10 @@ export function struckAt(step: number, s: Sound) {
   return s.beats ? hit % (4 * s.beats) : hit
 }
 export const drumGain = (s: Sound, n: number, v = 1) => (s.drumLevels?.[n] ?? 1) * v
+// A centred kit stays mono. A panned kit transfers both channels in one
+// planar buffer, preserving the original worker queue and its memory cap.
+export const stereoKit = (s: Sound) =>
+  s.kind === 0 && !!s.drumPan && !!s.notes?.some(([, n, , v]) => !!s.drumPan?.[n] && drumGain(s, n, v) > 0)
 // One-pole low-pass shared with the live Web Audio filter.
 export const toneCoefficient = (tone = 1, rate = 44100) =>
   tone === 1 ? 1 : 1 - Math.exp((-2 * Math.PI * 200 * 100 ** tone) / rate)
@@ -34,7 +38,9 @@ function sine(phase: number) {
 function sequence({ sound: s, bpm, signals, zones }: PatternJob) {
   const rate = 44100,
     step = (rate * 15) / bpm
-  const out = new Float32Array(Math.ceil(step * s.beats! * 4))
+  const frames = Math.ceil(step * s.beats! * 4)
+  const stereo = stereoKit(s)
+  const out = new Float32Array(frames * (stereo ? 2 : 1))
   if (s.sampler) {
     const data = signals[0],
       { root, loop } = s.sampler
@@ -57,11 +63,18 @@ function sequence({ sound: s, bpm, signals, zones }: PatternJob) {
   if (s.kind === 0) {
     for (const [x, n, , v] of s.notes!) {
       const data = signals[n]
-      const pos = Math.min(out.length - 1, Math.round(struckAt(x, s) * step))
+      const pos = Math.min(frames - 1, Math.round(struckAt(x, s) * step))
       const level = drumGain(s, n, v) * (!s.voice && !s.drums?.[n] && x % 4 !== 0 ? 0.8 : 1)
-      const count = Math.min(data.length, out.length - pos)
-      for (let j = 0; j < count; j++)
-        out[pos + j] += data[j] * level * Math.min(1, (out.length - pos - j) / 120)
+      const count = Math.min(data.length, frames - pos)
+      // The master track panner already applies equal power to mono.
+      const angle = (((s.drumPan?.[n] ?? 0) + 1) * Math.PI) / 4
+      const left = stereo ? Math.cos(angle) : 1
+      const right = stereo ? Math.sin(angle) : 0
+      for (let j = 0; j < count; j++) {
+        const value = data[j] * level * Math.min(1, (frames - pos - j) / 120)
+        out[pos + j] += value * left
+        if (stereo) out[frames + pos + j] += value * right
+      }
     }
     return out
   }

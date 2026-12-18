@@ -351,3 +351,34 @@ Mellanbygget gav 0,12812 vid borttagning i andra raden. Slutprovets 17 fall låg
 - Chrome på Windows med två rapporterade kärnor, fyrdubblad CPU-bromsning och 144 klipp i 12 spår. I separat körning registrerades första signalen efter 641 ms och vid omspelning efter 191 ms. I svitkörningen, medan andra prov också pågick, blev det 523 respektive 103 ms. Dessa observationer ger ingen säker jämförelse mellan versionerna. Vid ritning av 32 egna ljud överlappade högst två avkodningsanrop.
 - SHA-256 verifierades på webbpaketets 808 filer och på de sju filerna i klassrumspaketet. De sex lektionsfilerna anger 0.11.9. Pilotguiden är identisk med den byggda guiden. Inget har publicerats.
 - Fysisk Chromebook, verklig mikrofon och MIDI, vila och händelser som anländer efter avslutad inspelning behöver provas på skolan. Se [STATUS.md](STATUS.md).
+
+## Najad Studio 0.12.0 · 18 december 2026
+
+Utgångspunkt var 0.11.9 på `c304a7b` och ett sparat webbpaket av samma version. Huvudagenten ansvarade för integration, ljudväg, projekt och det gemensamma bygget. Tre underagenter fördelade arbetet mellan ljudkällor och kontroll av ljudmotorn, takteditering och gränssnitt samt oberoende prov av slutflöden. Testerna använde separata Chrome-profiler med inbyggda eller syntetiska ljud.
+
+### Fynd och motprov
+
+- [N-010 till N-014](FYND.md) är verifierade. Ett äldre fel i taktgränsen och fyra fel i mellanbyggen av den nya ljudvägen. Inga återöppnade fynd, övertagna öppna fel eller kvarstående bekräftade fel i denna granskning. N-012 liknar N-002 men orsakades av den nya stereobufferten. Det gamla reverbprovet klarade även det nya bygget.
+- Steg 15,99 och 16 ska ligga i skilda takter. En kopierad sen ton ska inte avrundas till början av takten efter målet. Fasta gränsfall kompletteras av 300 kombinationer med bestämda frön och taktarter. Ett 6/8-klipp med partiell andra takt användes som motprov vid återläsning.
+- Enbart vänster kanal hade gett ett svagt eller tyst slag med vissa stereokällor. Provet använder en 300 Hz-signal i höger kanal. Originalklippet raderas. Efter klipp ut och klistra in har projektet exakt en ljudfil med rätt byte. Den exporterade mixen är hörbar och identisk efter lokal omladdning och efter ny import.
+- Två granskare kunde oberoende visa en nivåskillnad på cirka 3 dB när en tom rad panorerades. Steget från 0 till 1 procent på en spelad rad, helt panorerad rad på delvis panorerat spår och mono efter stereoklipp avslöjade varför enbart filtrering av tomma rader inte räckte. Sista provet i `tools/reverb119.mjs` gör 72 WAV-renderingar i 18 grupper med fasta lägen, automation, reverb och kompressor. En separat granskare provade den sista ändringen först i minnet och sedan på källkoden.
+- Granskaren av ljudpaketet kontrollerade de 39 ljudfilerna, återläste alla 49 nya val och renderade de åtta kompen i 50, 100 och 200 BPM under utvecklingen. De uppmätta WAV-topparna låg mellan −19,35 och −12,27 dBFS. Proven säger inget om volymen i en elevs hörlurar.
+
+### Lokala slutprov
+
+Bygge med typkontroll och hela `npm test` godkändes med 29 Node-prov samt webbläsarprov. Alla 822 ljudfiler avkodades utan nät. Kombinationsprovet i Chrome körde 100 steg med frö 119. Uppgraderingen från 0.11.9 behöll 16 klipp och offlineuppspelning. Kallstart med stängd server och avstängt nät, `stage.mjs` och `stretch.mjs` godkändes. De sex nyexporterade lektionsfilerna lästes åter av projektprovet. Webbpaketets 848 filer kontrollerades med SHA-256 mot bygget, klassrumspaketets sju filer mot `pilot/` och guiden även mot `dist/pilot.html`.
+
+Hela **npm run test:studio** och det separata **node tools/class120.mjs --slow** godkändes. Det sistnämnda använde stängd server och nätanslutning, 1024 × 650 pixlar, två rapporterade kärnor och fyrdubblad CPU-broms. Visuellt omprov på 768 × 600 med hög kontrast och stora knappar utfördes separat under utvecklingen. Trummix kan kräva vertikal rullning.
+
+Med 144 klipp i belastningsprovet dröjde det 2 056 ms till första uppmätta signal och 97 ms vid omspelning. Vid ett separat prov i följd gav 0.11.9 och 0.12.0 nedanstående värden i millisekunder. Varje cell visar första spelning och omspelning.
+
+| Version | Startanrop | Signal i mätare | Knapp byter namn |
+| --- | --- | --- | --- |
+| 0.11.9 | 1951 / 144 | 2215 / 431 | 2150 / 407 |
+| 0.12.0 | 2396 / 21 | 2694 / 101 | 2655 / 74 |
+
+Tiderna varierar med datorns belastning och bildrutor. Enstaka körningar räcker inte för att avgöra en stabil hastighetsskillnad. Fysisk Chromebook, ljudfördröjning i hörlurar, skolans lagringspolicy och delade profiler återstår. Inget publicerat för 0.12.0.
+
+### Inför publicering
+
+Ny export från Git-index, npm ci, bygge, npm test, kallstart, stage, stretch och test:studio passerade. Skillnaden i kontrollsummor för nio textfiler mot arbetskopian kom från radslut. Alla ljudfiler var identiska. Separat granskning av huvudsidan i Chrome på 320 till 1366 pixlar kontrollerade länkar, tangentbord och att ett tystat spår inte gav signal. Ett saknat mellanrum i den smala rubriken rättades. Spelaren visas först när JavaScript och Web Audio är tillgängliga.

@@ -1,14 +1,14 @@
-# Najad Studio 0.11.9
+# Najad Studio 0.12.0
 
-**Version för klassrumspilot.** Denna version samlar ändringarna från 0.11.2 till 0.11.9. Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome och kontrollera att installationsrutan visar **0.11.9** och statusen **Redo offline** innan du stänger av wifi.
+**Version för klassrumspilot.** Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome. Kontrollera versionsnumret i installationen och vänta på **Redo offline** innan wifi stängs av.
 
 ## Klart
 
-- Tre underagenter och huvudagenten använde det nya arbetssättet med reproduktion, oberoende motprov och gemensam slutkontroll. [Fyndregistret](FYND.md) skiljer äldre produktfel från följdfel och problem i testerna. Se även [granskningsrapporten](GRANSKNING.md) och [besluten](BESLUT.md).
-- Rättat tidsättningen av köade instrumenthändelser, avrundningen vid punkter i automationskurvor och växlingen av Reverb på monospår. Ingen ny extern tjänst eller förändring av projektformatet.
-- Två nya kombinationsprov kontrollerar låtdelar, fri delning, ångra och gör om, projektbyten, omladdning och sparat innehåll. Separata prov kontrollerar inspelning och effekter.
-- Bygget, hela `npm test` med 20 Node-prov och webbläsarkontroller, uppgradering från 0.11.8, kallstart utan nät, scen och tidssträckning samt hela `npm run test:studio` godkändes. [Kvalitetskraven](KVALITETSKRAV.md) beskriver körningarna.
-- `Najad-Studio-0.11.9-webb.zip` är kontrollerat mot bygget i `dist` (808 filer). `Najad-Studio-0.11.9-klassrum.zip` innehåller aktuell guide och sex lektionsfiler.
+- 884 biblioteksval och 822 lokala ljudfiler. Sök på Sonic Pi under Alla för att hitta de 39 nya CC0-ljuden, åtta redigerbara komp och två trumset. [Källor](public/sonic/sources.json).
+- Beatmaker har rytmverktyg, Mina beats och Trummix. Rytmbanken delas mellan låtar i en profil. En projektfil bevarar använda slag och egna ljud. Äldre appar kan sakna stöd för nya ljud och panorering.
+- Tre underagenter arbetade med ljud, redigering och oberoende offlineprov. [Fyndregistret](FYND.md) tar upp N-010 till N-014. Se [granskningen](GRANSKNING.md), [besluten](BESLUT.md) och [kvalitetskraven](KVALITETSKRAV.md).
+- Bygget, `npm test` med 29 Node-prov samt webbläsarprov och hela `npm run test:studio` är godkända. Uppgradering från 0.11.9, kallstart utan nät, scen och tidssträckning är kontrollerade lokalt i Chrome. Beatmaker klarade även `node tools/class120.mjs --slow` med två rapporterade kärnor, fyrdubblad CPU-broms och 1024 × 650 pixlar.
+- `Najad-Studio-0.12.0-webb.zip` är verifierat mot `dist` (848 filer). `Najad-Studio-0.12.0-klassrum.zip` innehåller aktuell guide och sex lektionsfiler.
 
 ## Återstår inför klassrumspilot
 
@@ -17,5 +17,6 @@
 3. Prova lång inspelning, fysiskt MIDI-instrument, hög ljudbelastning och jämför instrumentklangen vid förlyssning med WAV i hörlurar. Förlyssningen följer samma filterekvation som exporten. En liten nivåskillnad kvarstår i 48 kHz-provet. Lyssna även efter skarvar i tempoanpassade loopar.
 4. Mät första spelningen och minnesbelastningen i en verklig elevprofil med många unika ljud. Gränsen 256 MiB gäller enbart egna ljud i projektet. Prova snabba ackord, fokusbyte, viloläge och sista tonen före automatiskt stopp. En händelse som levereras efter att tagningen stängts kan fortfarande utebli.
 5. Lyssna på Reverb vid växling, borttagning och återinsättning. Prova särskilt spår som blandar mono och stereo samt omordning av flera effekter, eftersom de använder tidigare hantering.
+6. Prova att spara ett beat i en låt och använda det i en annan. Testa ett eget trumljud, trummix och återöppning från projektfil. På 1024 × 650 kan nederdelen i trummixen kräva rullning. Kontrollera vad som händer med Mina beats när skolans profil loggas ut.
 
-Se [GitHub Actions](https://github.com/elementarpartikel/najad/actions) för testresultat per incheckning.
+Se [GitHub Actions](https://github.com/elementarpartikel/najad/actions) för testresultat per tidigare incheckning.

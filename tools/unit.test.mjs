@@ -96,3 +96,29 @@ test('Samma säkerhetspolicy online och offline och samma pilotguide', () => {
   assert(fs.readFileSync('tools/worker.js', 'utf8').includes('"' + csp + '"'))
   assert.deepEqual(fs.readFileSync('pilot/Pilotguide.html'), fs.readFileSync('public/pilot.html'))
 })
+
+test('Trummix lämnar gamla komp i mono och följer anslag, nivå och panorering i stereo', () => {
+  const signals = Array.from({ length: 5 }, () => Float32Array.of(1))
+  const run = (sound) =>
+    renderPattern({ sound: { kind: 0, beats: 1, notes: [[0, 4, 1, 0.8]], ...sound }, bpm: 120, signals })
+  const mono = run({})
+  assert.equal(mono.length, 22050)
+  assert.deepEqual(run({ drumPan: [1, 0, 0, 0, 0] }), mono)
+  assert.deepEqual(
+    run({
+      notes: [
+        [0, 4, 1, 0.8],
+        [0, 0, 1],
+      ],
+      drumPan: [1, 0, 0, 0, 0],
+      drumLevels: [0, 1, 1, 1, 1],
+    }),
+    mono,
+  )
+  for (const pan of [-1, -0.5, 0.01, 0.5, 1]) {
+    const stereo = run({ drumLevels: [1, 1, 1, 1, 0.5], drumPan: [0, 0, 0, 0, pan] })
+    assert.equal(stereo.length, 44100)
+    assert(Math.abs(stereo[0] - 0.4 * Math.cos(((pan + 1) * Math.PI) / 4)) < 1e-6)
+    assert(Math.abs(stereo[22050] - 0.4 * Math.sin(((pan + 1) * Math.PI) / 4)) < 1e-6)
+  }
+})

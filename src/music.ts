@@ -45,6 +45,7 @@ export type Sound = {
   swing?: number
   drums?: string[]
   drumLevels?: number[]
+  drumPan?: number[]
   pack?: string
   fx?: boolean
   key?: string
@@ -261,6 +262,8 @@ const first = [
   'Flygel',
   'Night Drive',
   'Velvet Bass',
+  'Tabla · Gryning',
+  'Glitch · Kretskort',
   'Fiol',
   'Strandlinje · Melodi',
   'Dagglimt',
@@ -288,7 +291,12 @@ export const library = [
         a.name.localeCompare(b.name, 'sv'),
     ),
 ]
-export const oneShots = library.filter((s) => s.file && !s.file.startsWith('@') && s.category === 'Trumljud')
+export const oneShots = library.filter(
+  (s) =>
+    s.file &&
+    !s.file.startsWith('@') &&
+    (s.category === 'Trumljud' || s.file === 'sonic:vinyl_scratch' || s.file === 'sonic:vinyl_backspin'),
+)
 export { struckAt } from './pattern'
 export const lengthOf = (s: Sound, bpm: number) => s.beats ?? (s.seconds! * bpm) / 60
 export const clip = (sound: Sound, start: number, bpm: number, len = lengthOf(sound, bpm)): Clip => ({

@@ -2,9 +2,10 @@ import type { Sound, Note } from './music'
 import collection from './collection.json'
 
 import { coastPacks, newVoices } from './coast'
-export const voices = [...collection.voices, ...newVoices]
+import { sonicKits, sonicSamples, sonicBeats } from './sonic'
+export const voices = [...collection.voices, ...newVoices, ...sonicKits]
 export const voiceByName = new Map(voices.map((v) => [v.name, v]))
-export const clips: Sound[] = collection.sounds
+export const clips: Sound[] = [...collection.sounds, ...sonicSamples, ...sonicBeats]
 
 // Each group is arranged as four compatible two-bar parts in A minor.
 // All notes remain editable. Group names double as search terms.
@@ -95,7 +96,7 @@ export const presets: Sound[] = voices.map((v) => ({
   beats: 8,
   notes:
     v.kind === 0
-      ? phrase(0, 0)
+      ? (sonicBeats.find((s) => s.voice === v.name)?.notes ?? phrase(0, 0))
       : v.kind === 1
         ? phrase(0, 1)
         : [

@@ -1,0 +1,123 @@
+.machine .stepLine .cell[aria-pressed='true'] {
+  position: relative;
+}
+.machine .stepLine .cell[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  left: 8%;
+  bottom: 14%;
+  width: var(--attack);
+  min-width: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: #1d1429ba;
+  pointer-events: none;
+}
+.editor .beatSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+.editor .beatSwitch button {
+  background: #303043;
+  color: #e6e2fc;
+}
+.editor .beatSwitch button:hover:enabled,
+.beatPanel button:hover:enabled {
+  background: #48465e;
+  color: white;
+}
+.beatPanel,
+.beatControls,
+.beatControls label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.beatPanel {
+  padding: 8px 11px;
+  gap: 14px;
+  border: 1px solid #444154;
+  border-radius: 10px;
+  background: #23232e;
+}
+.beatPanel .beatContext {
+  align-self: stretch;
+  min-width: 90px;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  border-right: 1px solid #545366;
+  padding-right: 10px;
+  color: #c9c8d7;
+}
+.beatContext b {
+  font:
+    650 16px Space,
+    Inter,
+    sans-serif;
+  color: var(--hue);
+}
+.beatBody {
+  flex: 1 1 400px;
+  min-width: 0;
+}
+.beatControls button {
+  height: 31px;
+  gap: 6px;
+  background: #39394a;
+  color: #f0effb;
+}
+.beatControls button .lucide {
+  width: 15px;
+  height: 15px;
+  color: var(--hue);
+}
+.beatControls button.beatRemove,
+.beatControls button.beatRemove:hover {
+  background: #b52846;
+  color: white;
+}
+.editor .beatControls label {
+  margin-right: 5px;
+}
+.editor .beatControls select,
+.editor .beatControls input:not([type='range']) {
+  background: #17171f;
+  border: 1px solid #555667;
+  padding: 6px 8px;
+  height: 31px;
+  border-radius: 7px;
+}
+.beatControls select[aria-label='Sparade beats'] {
+  max-width: min(100%, 210px);
+}
+.editor .beatPanel p {
+  margin: 5px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #d3d2e0;
+  overflow-wrap: anywhere;
+}
+.largeRead .app .beatControls :is(button, input, select) {
+  height: auto;
+  min-height: 34px;
+}
+.moreContrast .app .beatPanel {
+  background: #000;
+  border-color: white;
+}
+@media (max-width: 940px) {
+  .beatPanel {
+    gap: 7px;
+    padding: 6px;
+  }
+  .beatControls {
+    gap: 5px;
+  }
+  .beatControls button {
+    padding: 0 7px;
+  }
+}

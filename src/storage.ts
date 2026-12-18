@@ -532,7 +532,19 @@ export async function openArchive(file: Blob): Promise<Song> {
         check(
           Array.isArray(s.drums) &&
             s.drums.length === 5 &&
-            s.drums.every((f) => f === '' || oneShots.some((s) => s.file === f)),
+            s.drums.every(
+              (f) =>
+                f === '' ||
+                oneShots.some((s) => s.file === f) ||
+                (s.kind === 0 && typeof f === 'string' && Object.hasOwn(p.assets, f)),
+            ),
+        )
+      if (s.drumPan !== undefined)
+        check(
+          s.kind === 0 &&
+            Array.isArray(s.drumPan) &&
+            s.drumPan.length === 5 &&
+            s.drumPan.every((v) => range(v, -1, 1)),
         )
       if (s.drumLevels !== undefined)
         check(

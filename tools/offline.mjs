@@ -1,10 +1,12 @@
 import fs from 'node:fs'
+import './sonic120.mjs'
 import { createHash } from 'node:crypto'
 const files = fs
   .readdirSync('dist', { recursive: true })
   .map((s) => s.replaceAll('\\', '/'))
   .filter((s) => fs.statSync('dist/' + s).isFile() && s !== 'sw.js')
-if (files.filter((s) => s.endsWith('.flac')).length !== 85) throw Error('Ljudpaketet saknas')
+if (files.filter((s) => s.startsWith('pack/') && s.endsWith('.flac')).length !== 85)
+  throw Error('Ljudpaketet saknas')
 if (files.filter((s) => s.startsWith('timbres/') && s.endsWith('.wav')).length !== 36)
   throw Error('Najads instrument saknas')
 const { raw, acoustic } = JSON.parse(fs.readFileSync('dist/sounds/sources.json'))

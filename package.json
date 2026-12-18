@@ -1,13 +1,13 @@
 {
   "name": "najad-studio",
-  "version": "0.11.9",
+  "version": "0.12.0",
   "engines": { "node": ">=24" },
   "description": "",
   "scripts": {
     "dev": "node tools/assets.mjs --dev && vite",
     "build": "tsc --noEmit && vite build && node tools/assets.mjs && node tools/offline.mjs",
     "preview": "vite preview --port 4173 --strictPort",
-    "test": "node --test tools/unit.test.mjs tools/projects.test.mjs tools/audio114.test.mjs tools/maintenance118.test.mjs tools/model119.test.mjs && node tools/test.mjs && node tools/regression.mjs && node tools/offline-test.mjs && node tools/workflow.mjs && node tools/stability.mjs && node tools/editor114.mjs && node tools/review115.mjs && node tools/audio115.mjs && node tools/updates116.mjs && node tools/updates116.mjs --rollback && node tools/studio116.mjs && node tools/files116.mjs && node tools/roll116.mjs && node tools/sound116.mjs && node tools/audio117.mjs && node tools/ui117.mjs && node tools/library117.mjs && node tools/projects118.mjs && node tools/audio118.mjs && node tools/notes118.mjs && node tools/memory118.mjs && node tools/sequence119.mjs && node tools/record119.mjs && node tools/reverb119.mjs",
+    "test": "node --test tools/unit.test.mjs tools/projects.test.mjs tools/audio114.test.mjs tools/maintenance118.test.mjs tools/model119.test.mjs tools/beat120.test.mjs && node tools/test.mjs && node tools/regression.mjs && node tools/offline-test.mjs && node tools/workflow.mjs && node tools/stability.mjs && node tools/editor114.mjs && node tools/review115.mjs && node tools/audio115.mjs && node tools/updates116.mjs && node tools/updates116.mjs --rollback && node tools/studio116.mjs && node tools/files116.mjs && node tools/roll116.mjs && node tools/sound116.mjs && node tools/audio117.mjs && node tools/ui117.mjs && node tools/library117.mjs && node tools/projects118.mjs && node tools/audio118.mjs && node tools/notes118.mjs && node tools/memory118.mjs && node tools/sequence119.mjs && node tools/record119.mjs && node tools/reverb119.mjs && node tools/class120.mjs && node tools/ownDrums120.mjs",
     "test:studio": "node tools/pilot.mjs && node tools/classroom.mjs && node tools/school.mjs && node tools/studio.mjs && node tools/performance.mjs && node tools/production.mjs && node tools/harbour.mjs && node tools/stability.mjs --slow && node tools/bench.mjs --large --production"
   },
   "keywords": [],

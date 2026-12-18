@@ -26,6 +26,7 @@ const previous = [
   '0.11.6',
   '0.11.7',
   '0.11.8',
+  '0.11.9',
 ].includes(process.argv[2])
   ? process.argv[2]
   : '0.9'
@@ -43,6 +44,7 @@ const startsEmpty = [
   '0.11.6',
   '0.11.7',
   '0.11.8',
+  '0.11.9',
 ].includes(previous)
 const port = 4192,
   url = 'http://127.0.0.1:' + port + '/'
@@ -106,7 +108,7 @@ try {
     ]),
   )
   await page.getByRole('button', { name: 'Instrument', exact: true }).click({ timeout: 4000 })
-  assert.match(await page.locator('.libCount .more').innerText(), /68/)
+  assert.match(await page.locator('.libCount .more').innerText(), /70/)
   assert.equal(await page.locator('.clip').count(), 16)
   await page.getByRole('button', { name: 'Spela', exact: true }).click()
   await page.getByRole('button', { name: 'Pausa' }).waitFor({ timeout: 5000 })
@@ -152,6 +154,7 @@ try {
       '0.11.6',
       '0.11.7',
       '0.11.8',
+      '0.11.9',
     ].includes(previous)
   ) {
     const project = before.find((key) => key.startsWith('project:'))
@@ -185,7 +188,7 @@ try {
   await page.getByRole('button', { name: 'Arkiv', exact: true }).click()
   await page.getByRole('button', { name: 'Tillgänglighet', exact: true }).waitFor()
   console.log('Verifierade migrering och radering i testprofilen utan kvarvarande kopia.')
-  console.log(previous + ' → 0.11.9 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
+  console.log(previous + ' → 0.12.0 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
 } finally {
   await browser.close()
   await server.close()

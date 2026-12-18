@@ -11,6 +11,8 @@ Najad ska ge kommunens elever en kostnadsfri, svenskspråkig musikstudio. En ele
 
 ## Nästa etapper
 
+- **Beatmaker och ljudbibliotek i 0.12.0.** Prova att en elev kan skapa en rytm, återanvända den med ett nytt trumset och lämna in en låt med ett eget trumljud utan nät. Jämför på liten skärm och med stora knappar. Se [STATUS.md](STATUS.md) för lokalt testläge.
+
 - **Kvalitetsarbete från 0.11.9.** Följ [fyndregistret](FYND.md). Kör kombinationsproven med fasta startvärden, gör oberoende motprov och lägg till det kortaste kända exemplet på varje nytt fel enligt [kvalitetskraven](KVALITETSKRAV.md).
 - **Pilot på skolans utrustning.** Följ [Pilotguiden](pilot/Pilotguide.html) i en elevprofil. Dokumentera modell, ChromeOS-version, ledigt utrymme, ljudenhet och eventuella hinder efter omstart. Använd en övningsfil utan personuppgifter.
 - **Efter piloten.** Prioritera reproducerbara risker för elevens arbete och problem som hindrar lektionen. Dela upp större koddelar när tester täcker gränssnitten. Planera nya funktioner utifrån lärarnas och elevernas erfarenheter.

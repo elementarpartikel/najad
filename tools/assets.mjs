@@ -21,6 +21,7 @@ await sharp(
   .toFile(target + '/mask.png')
 let text =
   'Najad Studio • Tredjepartslicenser\nPhazite Sounds (CC0) – se pack/sources.json och pack/LICENSE.txt.\n'
+text += 'Sonic Pi · 39 ljud (CC0 1.0) – se sonic/sources.json för upphov, källor och kontrollsummor.\nhttps://github.com/sonic-pi-net/sonic-pi/blob/f4ea2710e19212138a50f590373894f1341fe656/LICENSE.md#samples\n'
 text +=
   'Audio Tools, Versilian Community Sample Library och VSCO 2 Community Edition (CC0 1.0) – se sounds/sources.json.\nhttps://audiotools.com.ar/samplepack/\nhttps://github.com/sgossner/VCSL\nhttps://github.com/sgossner/VSCO-2-CE\nhttps://creativecommons.org/publicdomain/zero/1.0/\n'
 for (const name of [

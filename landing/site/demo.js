@@ -149,14 +149,17 @@ document.querySelector('.mix').innerHTML = svg(
 )
 let ctx,
   frame,
+  endTimer,
   playing = false
 const play = $('play')
 const help = 'Tryck på spårnamnen för att tysta eller slå på ljudet.'
 function stop() {
   playing = false
   cancelAnimationFrame(frame)
-  if (ctx) void ctx.close()
+  clearTimeout(endTimer)
+  if (ctx && ctx.state !== 'closed') void ctx.close()
   ctx = undefined
+  noise = undefined
   mix.length = 0
   cursor.style.transform = ''
   $('meter').style.clipPath = ''
@@ -165,12 +168,10 @@ function stop() {
   play.classList.remove('on')
 }
 function voice(i, t, p, len) {
-  const node = ctx.createOscillator(),
-    envelope = ctx.createGain()
+  const envelope = ctx.createGain()
   const drum = i === 3
   const gain = [0.093, 0.038, 0.15, 0.22][i]
   const end = t + (drum ? [0.24, 0.13, 0.06][p] : len * 0.15 + 0.06)
-  node.type = i === 0 ? 'triangle' : 'sine'
   if (drum && p > 0) {
     // Broadband noise for snare and hi-hat.
     const src = ctx.createBufferSource(),
@@ -182,6 +183,8 @@ function voice(i, t, p, len) {
     src.start(t)
     src.stop(end)
   } else {
+    const node = ctx.createOscillator()
+    node.type = i === 0 ? 'triangle' : 'sine'
     node.frequency.setValueAtTime(drum ? 145 : 440 * 2 ** ((p - 69) / 12), t)
     if (drum) node.frequency.exponentialRampToValueAtTime(46, t + 0.09)
     node.connect(envelope)
@@ -198,12 +201,14 @@ let noise
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 play.onclick = async () => {
   if (playing) return stop()
-  const ac = new AudioContext()
-  ctx = ac
-  playing = true
-  play.textContent = 'Stoppa exempel'
-  play.classList.add('on')
+  let ac
   try {
+    ac = new AudioContext()
+    ctx = ac
+    playing = true
+    $('hint').textContent = help
+    play.textContent = 'Stoppa exempel'
+    play.classList.add('on')
     await ac.resume()
     if (ac !== ctx) return
     noise = ac.createBuffer(1, Math.ceil(ac.sampleRate * 0.2), ac.sampleRate)
@@ -217,7 +222,13 @@ play.onclick = async () => {
       mix.push(volume)
       notes[i].forEach(([step, p, len]) => voice(i, start + step * 0.15, p, len))
     })
+    // Animation frames stop in a background tab. Use a second, independent
+    // end signal and ignore stale callbacks after a stop and restart.
+    endTimer = setTimeout(() => {
+      if (ac === ctx) stop()
+    }, 9700)
     function tick() {
+      if (ac !== ctx) return
       const seconds = Math.max(0, ac.currentTime - start)
       if (seconds >= 9.6) return stop()
       $('clock').textContent = '00:0' + Math.floor(seconds)

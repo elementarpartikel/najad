@@ -1,5 +1,6 @@
 // Schoolwork, audio and file regression tests. No real student data or file handles.
 import assert from 'node:assert/strict'
+import { waitUntil } from './waitUntil.mjs'
 import { writeMidi } from 'midi-file'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
@@ -101,7 +102,7 @@ const errors = []
 p.on('pageerror', (e) => errors.push(e.message))
 const first = p.locator('.clip').first()
 const ctrlS = () => key('Control+s')
-const local = async (n) => p.waitForFunction(async (n) => (await window.state()).tracks === n, n)
+const local = async (n) => waitUntil(p, async (n) => (await window.state()).tracks === n, n)
 const disk = async (name) =>
   p.evaluate(async (name) => {
     const f = await (await (await navigator.storage.getDirectory()).getFileHandle(name)).getFile()
@@ -143,10 +144,10 @@ try {
   })
   await fromCopy.keyboard.press('Control+o')
   await click('Öppna', fromCopy)
-  await fromCopy.waitForFunction(async (id) => (await window.state()).id !== id, before.id)
+  await waitUntil(fromCopy, async (id) => (await window.state()).id !== id, before.id)
   await ready(fromCopy)
   const opened = await state()
-  await fromCopy.waitForFunction(
+  await waitUntil(fromCopy,
     async (id) => (await window.state()).keys.includes('link:' + id),
     opened.id,
     { timeout: 3000 },
@@ -214,7 +215,7 @@ try {
   await open(pack(make(0, 'Test')))
   // Finish the previous save before replacing the selected project in the fixture.
   await local(0)
-  await p.waitForFunction(async () => sessionStorage.getItem('najad-tab-project') === (await window.state()).id)
+  await waitUntil(p, async () => sessionStorage.getItem('najad-tab-project') === (await window.state()).id)
   // Recreate a local, already saved song from before the track limit.
   const oversized = { ...make(130, 'Gammal lokal låt'), cycle: { start: 0, end: 0.24999999999999994 } }
   await p.evaluate(async (song) => {

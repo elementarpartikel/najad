@@ -22,8 +22,42 @@ import { DrumMix, PersonalDrums } from './drumMix'
 
 import { useMidi } from './midi'
 type Session = ReturnType<typeof editorTransport>
-type Edit = { notes: Note[]; beats: number }
+type Edit = {
+  notes: Note[]
+  beats: number
+  voice: string
+  drums: string[]
+  levels: number[]
+  pan: number[]
+  lastHeard: number[]
+  swing: number
+  tone: number
+  level: number
+}
 const beatNames = ['Hiphop', 'House', 'Trap', 'Avslappnat']
+// Keep the familiar straight patterns. Compound time has two pulses
+// per bar, so its backbeat belongs on the second group of three eighths.
+function beatPhrase(i: number, steps: number, compound: boolean): Note[] {
+  if (compound) {
+    const kicks = [
+      [0, 4, 9],
+      [0, 6],
+      [0, 3, 5, 8, 11],
+      [0, 8],
+    ][i]
+    return [
+      ...kicks.map((x): Note => [x, 4, 1]),
+      [6, i % 2 ? 2 : 3, 1],
+      ...Array.from({ length: i === 2 ? 12 : 6 }, (_, j): Note => {
+        const x = i === 2 ? j : j * 2
+        return [x, x === 10 ? 0 : 1, 1]
+      }),
+    ]
+  }
+  const phrase = pattern(0, i)
+  // Repeat the first beat into the fifth in 5/4.
+  return phrase.filter(([x]) => x < steps)
+}
 const snap = (x: number, grid: number) => Math.round(x / grid) * grid
 // A trim can start between steps. Search both sides of the loop, since a
 // pattern need not be a multiple of the chosen grid. Preserve the original
@@ -90,9 +124,7 @@ export function Pattern({
   const [beatPanel, openPanel] = useState<BeatPanel>()
   const lastHeard = useRef(Array<number>(5).fill(1))
   useEffect(() => {
-    levels.forEach((v, i) => {
-      if (v > 0) lastHeard.current[i] = v
-    })
+    lastHeard.current = levels.map((v, i) => v || lastHeard.current[i])
   }, [levels])
   const [octaveChoice, oct] = useState(0),
     [writing, write] = useState(false),
@@ -131,10 +163,15 @@ export function Pattern({
   function audible(x: number) {
     return localTime(x) < region.length
   }
+  const stride = drum ? Math.max(1, grid) : duration
+  const canStep = stride < total && audible((region.first + stride) % total)
+  const fullPattern = region.length === total
   const [notes, set] = useState<Note[]>(initial?.notes ?? [])
   const [bar, page] = useState(firstBar),
     [step, jump] = useState(firstStep),
     start = bar * steps
+  const completeBar = wholeBar(start, steps, total, region)
+  const stepping = writing && canStep
   // After a meter change the last bar can be shorter than the current step.
   function navigate(next: number) {
     page(next)
@@ -150,6 +187,7 @@ export function Pattern({
     future = useRef<Edit[]>([])
   const gesture = useRef(0)
   const velocityDrag = useRef<Note[] | null>(null)
+  const mixerDrag = useRef<'idle' | 'start' | 'moving'>('idle')
   const matrix = useRef<HTMLDivElement>(null),
     line = useRef<HTMLDivElement>(null),
     counter = useRef<HTMLSpanElement>(null)
@@ -182,8 +220,11 @@ export function Pattern({
     ? [0, 1, 2, 3, 4]
     : Array.from({ length: highPitch - lowPitch + 1 }, (_, i) => highPitch - i)
   const labels = drum ? pads : rows.map((n) => noteName(n + transpose(p)))
-  const hint =
-    region.length < total
+  const hint = !canStep
+    ? drum
+      ? 'Steginmatning behöver plats för två steg. Välj finare kvantisering eller förläng klippet.'
+      : 'Steginmatning behöver plats för två steg. Välj kortare notlängd eller förläng klippet.'
+    : region.length < total
       ? 'De nedtonade stegen ligger utanför klippet. Du redigerar hela mönstret.'
       : drum
         ? 'Dra över rutorna. Skiftklick ger accent. Välj egna ljud upp till 1,25 s i radmenyn.'
@@ -220,7 +261,7 @@ export function Pattern({
     [],
   )
   function fail() {
-    message('Ljudet kunde inte spelas. Kontrollera offlinestatusen.')
+    message('Ljudet kunde inte spelas. Kontrollera ljudenheten och offlinestatusen.')
   }
   function audition(n: number, s = sound) {
     const release = press(s, p, n, fail)
@@ -239,17 +280,40 @@ export function Pattern({
     page(Math.floor(first / steps))
     jump(Math.floor(first % steps))
   }
+  function snapshot(): Edit {
+    return {
+      notes: notesRef.current,
+      beats,
+      voice,
+      drums,
+      levels,
+      pan,
+      lastHeard: lastHeard.current,
+      swing,
+      tone,
+      level,
+    }
+  }
+  function remember() {
+    previous.current = [...previous.current.slice(-39), snapshot()]
+    future.current = []
+    gesture.current++
+  }
+  function adjust(change: () => void) {
+    if (mixerDrag.current !== 'moving') remember()
+    if (mixerDrag.current === 'start') mixerDrag.current = 'moving'
+    change()
+  }
   function commit(list: Note[], selection: Note[] = [], strengthChange = false, newBeats = beats) {
     if (list.length > 512) {
       message('Klippet rymmer 512 toner. Skapa ett till klipp för fler.')
       return false
     }
     if (playing && !drum) stop()
-    if (!strengthChange || velocityDrag.current !== notesRef.current)
-      previous.current = [...previous.current.slice(-39), { notes: notesRef.current, beats }]
+    if (!strengthChange || velocityDrag.current !== notesRef.current) remember()
+    else gesture.current++
     if (strengthChange && velocityDrag.current) velocityDrag.current = list
     future.current = []
-    gesture.current++
     if (newBeats !== beats) resize(newBeats)
     publish(list, selection)
     message('')
@@ -262,8 +326,19 @@ export function Pattern({
     if (!from.current.length) return
     stop()
     gesture.current++
-    to.current.push({ notes: notesRef.current, beats })
+    mixerDrag.current = 'idle'
+    to.current.push(snapshot())
     const edit = from.current.pop()!
+    if (edit.voice !== voice && !initial && [voice, names[kind] + ' 01'].includes(name))
+      rename(edit.voice || names[defaultKind] + ' 01')
+    pick(edit.voice)
+    kit(edit.drums)
+    gains(edit.levels)
+    setPan(edit.pan)
+    lastHeard.current = edit.lastHeard
+    groove(edit.swing)
+    filter(edit.tone)
+    volume(edit.level)
     if (edit.beats !== beats) resize(edit.beats)
     publish(edit.notes)
     message('')
@@ -336,21 +411,20 @@ export function Pattern({
           })),
         }
       : p
-    const session = editorTransport(
-      backing,
-      () => latest.current,
-      at,
-      take,
-      countIn,
-      take && click,
-      () => {
-        cleanup()
-        run('idle')
-        protect(false)
-        fail()
-      },
-      region,
-    )
+    function failed() {
+      cleanup()
+      run('idle')
+      protect(false)
+      fail()
+    }
+    let session: Session
+    try {
+      session = editorTransport(backing, () => latest.current, at, take, countIn, take && click, failed, region)
+    } catch {
+      // Creating the audio device itself can fail before the async start.
+      failed()
+      return
+    }
     current.current = session
     run(take ? 'record' : 'play')
     protect(take)
@@ -384,6 +458,9 @@ export function Pattern({
     }
     frame.current = requestAnimationFrame(tick)
   }
+  // Several key / MIDI events can arrive before React paints the next step.
+  // Advance the cursor synchronously for both drum hits and pitched notes.
+  let cursor = bar === firstBar && step === firstStep ? region.first : start + step
   function enter(n: number, power = drum && accent ? 1.4 : strength, stamp?: number) {
     if (recording && current.current) {
       const x = current.current.noteTime(stamp)
@@ -391,15 +468,16 @@ export function Pattern({
         held.current.set(n, { time: Math.max(0, x), power })
         reveal(n)
       }
-    } else if (writing) {
+    } else if (stepping) {
       reveal(n)
-      const x = bar === firstBar && step === firstStep ? region.first : start + step
+      const x = audible(cursor) ? cursor : region.first
       if (x >= total) return
       const note = fit([x, n, drum ? 1 : duration])
       if (power !== 1) note[3] = power
       if (!commit(merge(notesRef.current, [note]))) return
-      const advance = (x + duration) % total
-      const next = audible(x) && !audible(advance) ? region.first : advance
+      const advance = (x + stride) % total
+      const next = audible(advance) ? advance : region.first
+      cursor = next
       jump(Math.floor(next % steps))
       page(Math.floor(next / steps))
     }
@@ -453,13 +531,13 @@ export function Pattern({
     navigate(Math.floor((left + delta) / steps))
   }
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
+    const k = e.key.toLowerCase(),
+      ctrl = e.ctrlKey || e.metaKey
     if (
-      e.target instanceof HTMLSelectElement ||
+      (e.target instanceof HTMLSelectElement && !(ctrl && (k === 'z' || k === 'y'))) ||
       (e.target instanceof HTMLInputElement && e.target.type !== 'range')
     )
       return
-    const k = e.key.toLowerCase(),
-      ctrl = e.ctrlKey || e.metaKey
     if (k === ' ' && !ctrl && e.target instanceof HTMLElement && e.target.matches('button:focus-visible'))
       return
     if (k === ' ' && !e.repeat) {
@@ -477,11 +555,13 @@ export function Pattern({
     }
     if (ctrl && ['a', 'z', 'y', 'd'].includes(k)) {
       e.preventDefault()
-      if (k === 'a') select(notes)
+      // Drum cells do not show multi-selection. A hidden selection would
+      // let Delete erase even hits in bars that are not on screen.
+      if (k === 'a' && !drum) select(notes)
       if (k === 'z' || k === 'y') history(k === 'z' && !e.shiftKey)
       if (k === 'd') duplicate()
     }
-    if (!selected.length || e.target instanceof HTMLInputElement) return
+    if (drum || !selected.length || e.target instanceof HTMLInputElement) return
     if (k === 'delete' || k === 'backspace') {
       e.preventDefault()
       remove()
@@ -489,20 +569,17 @@ export function Pattern({
     if (k.startsWith('arrow')) {
       e.preventDefault()
       const dx = k === 'arrowleft' ? -grid : k === 'arrowright' ? grid : 0
-      const dy = (k === 'arrowup' ? 1 : k === 'arrowdown' ? -1 : 0) * (drum ? -1 : 1)
+      const dy = k === 'arrowup' ? 1 : k === 'arrowdown' ? -1 : 0
       if (
         selected.some(
           ([x, n, l]) =>
-            (dx < 0 && x + dx < 0) ||
-            (dx > 0 && x + dx + l > total + 1e-7) ||
-            n + dy < 0 ||
-            n + dy > (drum ? 4 : 127),
+            (dx < 0 && x + dx < 0) || (dx > 0 && x + dx + l > total + 1e-7) || n + dy < 0 || n + dy > 127,
         )
       ) {
         message('Markeringen kan inte flyttas längre åt det hållet.')
         return
       }
-      if (update(selected, ([x, n, l, v]) => [x + dx, n + dy, l, v ?? 1]) && !drum && dy)
+      if (update(selected, ([x, n, l, v]) => [x + dx, n + dy, l, v ?? 1]) && dy)
         showPitch(selected[0][1] + dy)
     }
   })
@@ -576,11 +653,13 @@ export function Pattern({
     if (commit([...notes.filter(([x]) => x < dest || x >= dest + steps), ...extra])) navigate(bar + 1)
   }
   function chooseBeat(i: number) {
-    const phrase = pattern(0, i)
+    const phrase = beatPhrase(i, steps, p.meter === '6/8')
+    if (!fullPattern) {
+      if (completeBar) commit(replaceBar(notes, start, steps, phrase))
+      return
+    }
     const hits = Array.from({ length: bars }, (_, b) =>
-      phrase
-        .filter(([x]) => Math.floor(x / 16) === b % 2 && x % 16 < steps)
-        .map(([x, n, l]): Note => [b * steps + (x % 16), n, l]),
+      phrase.map(([x, n, l]): Note => [b * steps + x, n, l]),
     ).flat()
     commit(hits.filter(([x]) => x < total).map(fit))
   }
@@ -674,7 +753,23 @@ export function Pattern({
   const locked = mode !== 'idle'
 
   return (
-    <div className={'editor ' + (drum ? 'machine' : 'roll')} style={tint(kind)}>
+    <div
+      className={'editor ' + (drum ? 'machine' : 'roll')}
+      style={tint(kind)}
+      onPointerDownCapture={(e) => {
+        mixerDrag.current =
+          e.target instanceof HTMLInputElement && e.target.type === 'range' ? 'start' : 'idle'
+      }}
+      onPointerUpCapture={() => {
+        mixerDrag.current = 'idle'
+      }}
+      onPointerCancelCapture={() => {
+        mixerDrag.current = 'idle'
+      }}
+      onLostPointerCapture={() => {
+        mixerDrag.current = 'idle'
+      }}
+    >
       <div className="edTop">
         {sampler ? (
           <>
@@ -716,10 +811,10 @@ export function Pattern({
                 commit(
                   notes.map(([x, n, l, v]) => [x, bound(n + (newKind === 1 ? -12 : 12), 0, 127), l, v ?? 1]),
                 )
+              else remember()
               if (!initial && [voice, names[kind] + ' 01'].includes(name))
                 rename(next || names[defaultKind] + ' 01')
               if (!drum && playing) stop()
-              if (drum) kit(Array(5).fill(''))
               pick(next)
             }}
           >
@@ -751,16 +846,16 @@ export function Pattern({
         )}
         <label>
           Volym
-          <Range label="Instrumentvolym" value={level} set={volume} />
+          <Range label="Instrumentvolym" value={level} set={(v) => adjust(() => volume(v))} />
         </label>
         <label>
           Klang
-          <Range label="Klang" value={tone} set={filter} />
+          <Range label="Klang" value={tone} set={(v) => adjust(() => filter(v))} />
         </label>
         {drum ? (
           <label>
             Swing
-            <Range label="Swing" value={swing} set={groove} />
+            <Range label="Swing" value={swing} set={(v) => adjust(() => groove(v))} />
           </label>
         ) : (
           <label>
@@ -820,8 +915,13 @@ export function Pattern({
         >
           Auto-kvantisera
         </button>
-        <button aria-pressed={writing} disabled={locked} onClick={() => write(!writing)}>
-          Steginmatning{writing ? ' · ' + (step + 1) : ''}
+        <button
+          aria-pressed={stepping}
+          disabled={locked || !canStep}
+          title={drum ? 'Steglängden följer kvantiseringen, som minst 1/16.' : undefined}
+          onClick={() => write(!writing)}
+        >
+          Steginmatning{stepping ? ' · ' + (step + 1) : ''}
         </button>
       </div>
       <Keyboard
@@ -852,8 +952,15 @@ export function Pattern({
         {drum ? (
           <>
             <select
-              disabled={recording}
+              disabled={recording || (!fullPattern && !completeBar)}
               aria-label="Välj trummönster"
+              title={
+                fullPattern
+                  ? 'Ersätt hela mönstret'
+                  : completeBar
+                    ? 'Ersätt denna takt'
+                    : 'Välj en hel takt inuti klippet'
+              }
               value=""
               onChange={(e) => chooseBeat(+e.target.value)}
             >
@@ -1013,7 +1120,11 @@ export function Pattern({
         ))}
         <button
           className="copyBar"
-          disabled={locked || bar + 1 >= bars}
+          disabled={
+            locked ||
+            bar + 1 >= bars ||
+            (drum && !fullPattern && (!completeBar || !wholeBar(start + steps, steps, total, region)))
+          }
           title="Ersätt nästa takt med en kopia"
           onClick={copyBar}
         >
@@ -1025,7 +1136,19 @@ export function Pattern({
         beatPanel &&
         !recording &&
         (beatPanel === 'mix' ? (
-          <DrumMix sound={sound} p={p} setLevels={gains} setPan={setPan} audition={audition} />
+          <DrumMix
+            sound={sound}
+            p={p}
+            setLevels={(v) => adjust(() => gains(v))}
+            setPan={(v) => adjust(() => setPan(v))}
+            reset={() =>
+              adjust(() => {
+                gains(pads.map(() => 1))
+                setPan(pads.map(() => 0))
+              })
+            }
+            audition={audition}
+          />
         ) : (
           <BeatTools
             panel={beatPanel}
@@ -1033,7 +1156,7 @@ export function Pattern({
             start={start}
             steps={steps}
             meter={p.meter ?? '4/4'}
-            complete={wholeBar(start, steps, total, region)}
+            complete={completeBar}
             playing={playing}
             commit={commit}
             message={message}
@@ -1070,7 +1193,7 @@ export function Pattern({
                       value={drums[n]}
                       onChange={(e) => {
                         const next = drums.map((d, i) => (i === n ? e.target.value : d))
-                        kit(next)
+                        adjust(() => kit(next))
                         audition(n, { ...sound, drums: next })
                       }}
                     >
@@ -1087,7 +1210,9 @@ export function Pattern({
                       disabled={recording}
                       aria-pressed={!levels[n]}
                       onClick={() =>
-                        gains(levels.map((v, i) => (i === n ? (v ? 0 : lastHeard.current[i]) : v)))
+                        adjust(() =>
+                          gains(levels.map((v, i) => (i === n ? (v ? 0 : lastHeard.current[i]) : v))),
+                        )
                       }
                     >
                       {levels[n] ? <Volume2 /> : <VolumeX />}
@@ -1122,7 +1247,7 @@ export function Pattern({
                       aria-pressed={!!hit}
                       className={
                         'cell ' +
-                        (writing && step === i ? 'now ' : '') +
+                        (stepping && step === i ? 'now ' : '') +
                         (drum && hit && (hit[3] ?? 1) > 1 ? 'strong' : '')
                       }
                       onPointerDown={(e) => paint(e, n, x)}

@@ -32,6 +32,7 @@ export function Teacher({
   const original: Assignment | undefined = p.lesson?.task ?? tasks.find((t) => t.id === p.lesson?.id)
   const [lessonId] = useState(() => p.lesson?.id ?? uid())
   const [tab, view] = useState(p.lesson?.response ? 'review' : 'task')
+  const [pilotOpened, openPilot] = useState(false)
   const [title, name] = useState(original?.title ?? p.title.slice(0, 100))
   const [focus, describe] = useState(original?.focus ?? '')
   const [minutes, time] = useState(String(original?.minutes ?? 30))
@@ -140,17 +141,19 @@ export function Teacher({
           ['inbox', 'Elevsvar'],
           ['pilot', 'Pilot'],
         ].map(([key, label]) => (
-          <button key={key} aria-pressed={tab === key} onClick={() => view(key)}>
+          <button key={key} aria-pressed={tab === key} onClick={() => {
+            if (key === 'pilot') openPilot(true)
+            view(key)
+          }}>
             {label}
           </button>
         ))}
       </div>
       <Inbox active={tab === 'inbox'} warn={warn} open={allowChange} />
-      {tab === 'pilot' ? (
-        <Pilot />
-      ) : tab === 'bank' ? (
+      {pilotOpened && <Pilot active={tab === 'pilot'} />}
+      {tab === 'bank' ? (
         <Library open={allowChange} />
-      ) : tab === 'inbox' ? null : tab === 'task' ? (
+      ) : tab === 'inbox' || tab === 'pilot' ? null : tab === 'task' ? (
         <>
           <div className="taskTitle">
             <label>

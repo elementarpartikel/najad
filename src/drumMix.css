@@ -59,12 +59,31 @@
   padding: 6px 10px;
   background: #29404a;
 }
+.drumMixFoot button[aria-disabled='true'] {
+  cursor: default;
+  color: #b7cfd9;
+  background: transparent;
+}
 @media (max-width: 780px) {
   .drumChannels {
     grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
   }
 }
-@media (max-height: 720px) and (min-width: 781px) {
+.moreContrast .app .drumChannels > div {
+  background: #000;
+  border-color: white;
+}
+.largeRead .app .drumChannels button {
+  max-width: 100%;
+  padding-inline: 3px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .largeRead .app .drumChannels button svg {
+    display: none;
+  }
+}
+@media (max-height: 720px) {
   .drumChannels > div {
     padding: 0 8px 4px;
   }

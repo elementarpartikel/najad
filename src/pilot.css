@@ -12,6 +12,7 @@
   flex-wrap: wrap;
 }
 .app .teacher > .studyTabs {
+  align-items: stretch;
   background: #0b1924;
   width: 100%;
   padding: 5px;
@@ -35,12 +36,13 @@
 .app .teacher > .studyTabs button[aria-pressed='true'],
 .ageBar button[aria-pressed='true'],
 .app .teacher .planButtons .primary,
+.app .teacher .pilotHeading .primary,
 .app .goPractice {
   background: var(--foam);
   color: var(--ink);
   font-weight: 680;
 }
-.app .teacher button:hover:not(:disabled),
+.app .teacher button:hover:not(:disabled, [aria-disabled='true']),
 .ageBar button:hover,
 .pilotPanel a:hover,
 .app .goPractice:hover {
@@ -113,6 +115,91 @@
 }
 .app .teacher .pilotPanel button {
   flex: initial;
+}
+.app .teacher .pilotPanel button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.38;
+  box-shadow: none;
+  background: #223b4b;
+}
+.app .teacher .pilotPanel button.primary[aria-disabled='true'] {
+  background: var(--foam);
+}
+.pilotHeading,
+.pilotGrid .kicker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pilotHeading {
+  justify-content: space-between;
+}
+.pilotGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.pilotGrid > section {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0c1923;
+  overflow-wrap: anywhere;
+}
+.pilotGrid h3 {
+  margin: 0;
+  font-size: 20px;
+}
+.pilotGrid .kicker {
+  margin-bottom: 8px;
+}
+.pilotGrid p {
+  margin: 8px 0 0;
+}
+.pilotGrid p:empty {
+  margin: 0;
+}
+.pilotGrid meter {
+  flex: 1 1 100px;
+  min-width: 0;
+  height: 20px;
+}
+.pilotGrid [data-state='pass'] [role='status'],
+.pilotGrid .restartCheck [role='status'] {
+  font-weight: 650;
+  color: var(--foam);
+}
+.pilotGrid [data-state='fail'] [role='status'] {
+  color: #ffcb8b;
+}
+.pilotGrid .pilotReport {
+  grid-column: 1 / -1;
+  background: #132d37;
+}
+.pilotReport dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.pilotReport dt {
+  font-size: 0.9em;
+  color: #c6dbe7;
+}
+.pilotReport dd {
+  font-weight: 650;
+  margin: 4px 0 0;
+}
+.app .teacher .pilotGrid button {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 36px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
 }
 .app .teacher :is(input[type='file'], select) {
   max-width: 100%;
@@ -286,6 +373,11 @@
     dialog select,
     dialog input:not([type='checkbox'], [type='range']),
     dialog summary,
+    dialog dt,
+    dialog dd,
+    dialog .kicker,
+    dialog small,
+    .schoolNote,
     .lesson,
     .soundGuide,
     .pilotPanel a,
@@ -298,6 +390,20 @@
   min-height: 42px;
   height: auto;
   white-space: normal;
+}
+.largeRead .app :is(.edTop, .edTransport, .editTools, .barTools) button {
+  height: auto;
+  min-height: 34px;
+}
+/* Keep the selected instrument readable at 16 px. The ruler and pads
+   share the same label width in the scrollable note canvas. */
+.largeRead .app .machine .noteCanvas {
+  --label: 281px;
+  min-width: 786px;
+}
+.largeRead .app .machine .editRow select {
+  width: 148px;
+  padding-block: 2px;
 }
 .largeRead .app .academy {
   grid-template-columns: 255px minmax(0, 1fr);
@@ -326,9 +432,12 @@
     .teacher article,
     .tick,
     .pilotPanel,
+    .pilotGrid > section,
     .stage,
     .studyTabs,
     .inbox details,
+    .schoolNote,
+    .readAnswer,
     .soundGuide
   ) {
   background: #030b10;
@@ -337,10 +446,31 @@
 .moreContrast
   .app
   :is(dialog, .dropdown, header, footer, .stage)
-  :is(p, label, summary, small, li, h2, h3, .kicker) {
+  :is(p, label, summary, small, li, h2, h3, .kicker, dt, dd, .schoolNote, .readAnswer) {
   color: white;
 }
-.moreContrast .app :is(button:not(:disabled), select, textarea, input:not([type='range'])) {
+.moreContrast .app .pilotGrid :is([data-state='pass'], .restartCheck) [role='status'] {
+  color: var(--foam);
+}
+.moreContrast .app dialog .pilotGrid [data-state='fail'] [role='status'],
+.moreContrast .app dialog .teacher [role='alert'] {
+  color: #ffd499;
+}
+.moreContrast .app .pilotPanel :is(a, meter) {
+  outline: 1px solid white;
+  outline-offset: 2px;
+}
+.moreContrast .app .pilotPanel a:focus-visible {
+  outline: 3px solid var(--foam);
+}
+.moreContrast .app .pilotPanel meter::-webkit-meter-bar {
+  background: #030b10;
+  border: 1px solid white;
+}
+.moreContrast .app .pilotPanel meter::-webkit-meter-optimum-value {
+  background: var(--foam);
+}
+.moreContrast .app :is(button:not(:disabled, [aria-disabled='true']), select, textarea, input:not([type='range'])) {
   outline: 1px solid #c6dce6;
   outline-offset: -1px;
 }
@@ -348,6 +478,7 @@
   .app
   :is(dialog, .dropdown, header)
   button:not(
+    [aria-disabled='true'],
     [aria-pressed='true'],
     .primary,
     .goPractice,
@@ -404,7 +535,8 @@
 .largeRead .app .helpLine b {
   font-size: 16px;
 }
-.moreContrast .app button:disabled {
+.moreContrast .app button:is(:disabled, [aria-disabled='true']),
+.moreContrast .app .teacher .pilotPanel button[aria-disabled='true'] {
   opacity: 0.68;
 }
 .app :is(.clip, .dock button, header button, footer button, .dropdown button):focus-visible {

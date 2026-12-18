@@ -76,7 +76,8 @@ async function start(retry = false) {
       } catch {
         /* An offline launch still verifies the local cache. */
       }
-      if (retry && !reg.installing && !reg.waiting && reg.active && !(await check(reg.active))) {
+      // File names alone cannot tell whether a cached response is readable.
+      if (retry && !reg.installing && !reg.waiting && reg.active && navigator.serviceWorker.controller === reg.active) {
         reg.active.postMessage('repair')
         return
       }

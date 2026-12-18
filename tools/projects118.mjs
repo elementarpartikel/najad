@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { waitUntil } from './waitUntil.mjs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
@@ -63,11 +64,11 @@ try {
   const b = await open(true)
   await click(b, 'Mina projekt')
   await click(b, 'Nytt projekt')
-  await b.waitForFunction(async (id) => (await window.data('active')) !== id, id)
+  await waitUntil(b, async (id) => (await window.data('active')) !== id, id)
   const second = await b.evaluate(() => window.data('active'))
   await b.close()
   await a.bringToFront()
-  await a.waitForFunction(
+  await waitUntil(a,
     async (id) => !(await navigator.locks.query()).held.some((l) => l.name === 'najad-project-' + id),
     second,
   )
@@ -129,7 +130,7 @@ try {
   await saved(a)
   await choose('article.active')
   if (!old) {
-    await a.waitForFunction(async (id) => (await window.data('active')) === id, id)
+    await waitUntil(a, async (id) => (await window.data('active')) === id, id)
     await click(a, 'Lägg till Boom Bap')
     await a.locator('.clip').nth(1).waitFor()
     await saved(a)

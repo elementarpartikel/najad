@@ -382,3 +382,172 @@ Tiderna varierar med datorns belastning och bildrutor. Enstaka körningar räcke
 ### Inför publicering
 
 Ny export från Git-index, npm ci, bygge, npm test, kallstart, stage, stretch och test:studio passerade. Skillnaden i kontrollsummor för nio textfiler mot arbetskopian kom från radslut. Alla ljudfiler var identiska. Separat granskning av huvudsidan i Chrome på 320 till 1366 pixlar kontrollerade länkar, tangentbord och att ett tystat spår inte gav signal. Ett saknat mellanrum i den smala rubriken rättades. Spelaren visas först när JavaScript och Web Audio är tillgängliga.
+
+## 0.12.1 – oberoende granskning av 0.12.0 den 18 december 2026
+
+Utgångspunkt var den rena arbetskopian `53dedd0` och ett separat sparat produktionsbygge. Tre underagenter tog var sitt område inom ljud, redigering och tillgänglighet. Huvudagenten kontrollerade rapporten mot koden, hanterade MIDI, egna ljud, huvudsidan och provmetoden samt körde det gemensamma slutbygget. Andra än författarna granskade även ändringarna. Vi använde syntetiska projekt och avskilda Chrome-profiler.
+
+### Resultat mot den externa rapporten
+
+| Område | Reproduktion, rättning och motprov |
+| --- | --- |
+| 1. Ljudnivå | På samma stereomaterial gav två startlägen 3539 respektive 1769 vid full panorering och 1769 respektive 1251 i mitten. Vi fann även nivåfelet med opanorerade trummor och en senare stereofil. Nu skiljs inspelad stereo från trummornas nivåjustering. Vi jämförde loop, spolning, överlapp, panorering, automation och WAV. I Gitarrstudion kontrollerades även förstärkarens ingång i båda versionerna. Helt och klippt panorerat trummönster får faktorn √2 och piano behåller 1. |
+| 2. Reverb | När rumsklangen sattes till 60 procent minskade största uppmätta steg i ett trumprov från 0,10558 till cirka 0,00019. Även stereofiler utan trummor berördes. Lägg till, ta bort och sätt tillbaka rumsklangen med Delay kvar. Provgränsen är 0,003 för berörda växlingar. |
+| 3. MIDI | Avstängd bastrumma och dämpad rad gav båda 127 i den gamla exporten. Vi läste tillbaka riktiga MIDI-händelser. Den tysta raden utelämnas och övriga får 23, 91 och 127 i accentprovet. Utan överstyrning behåller ett importerat anslag på 91 sitt värde. |
+| 4. Egna ljud | Beskärning till 1,25 s av en 2,30 s lång fil kunde ge ett extra sampel. Ny avrundning, tolerans för äldre klipp och egna utsnitt kontrollerades före och efter att källklippet tagits bort och projektet öppnats igen. Ett andra prov skilde två utsnitt ur samma fil. |
+| 5. Steginmatning | Två slag med 1/16 valdes tidigare på 0 och 2. Nu hamnar de på 0 och 1. När två steg inte får plats visas en förklaring. Även tät följd, åttondelar, pianorulle och inspelning ingår. |
+| 6. Tangentbord | Mina beats behåller fokus vid sparande och radering. Behåll får fokus först. Vi provade också ändringar från en andra flik, Enter på Återställ mix och Ctrl+Z. Status visas i en statusregion, panelknappar använder enbart `aria-pressed`. |
+| 7. Huvudsida | Med avstängda bildrutor stod knappen kvar på Stoppa exempel och ljudenheten var aktiv i 0.12.0. Nu stängs den även utan bildrutor. Nekad enhet och snabb start, stopp, start kontrollerades. Sidans verifiering ingår i standardprovet. |
+| 8. Swing | Taktens längd följer med till syntes och MIDI. Slag precis före inre och sista taktstrecket fick samma fördröjning i alla fem taktarter. Även byte mellan 4/4 och 3/4 och tillbaka kontrollerades. |
+| 9. Redigering | Eget ljud följer med vid kitbyte. Ångra återställer mixen. Ctrl+A och Delete tar inte bort osynliga slag. Färdiga beats följer 6/8 och skyddar andra takter i delade klipp. Vi provade även kopiering till en ofullständig takt. |
+| 10. Tillgänglighet och återställning | Kontroll vid 768 × 600, stora knappar, hög kontrast, taktart i listan, förval, namndubbletter, originalnamn vid återställning och felmeddelande för okända trumljud. Huvudsidans hopplänk och fokusmål kontrollerades vid 360 px. |
+
+### Fynd utöver rapporten och egen motgranskning
+
+- Ett mycket sent slag kunde avrundas till tick 1920 och skapa en extra takt. I provet hamnar det nu på 1919. Två tangenttryck före nästa rendering kunde bli ett enda slag. En annan flik kunde dessutom få fokus att försvinna genom att ta bort sista beatet.
+- Två mellanbyggen gav följdfel. En för bred ljudrättning ändrade distorsionen på vanliga monofiler. Ett reglagetag kunde kräva flera ångra efter fokusbyte. Båda har egna motprov.
+- Filprovet stannade när originalfliken skulle radera en flikkopia. Vid ett av tre instrumenterade försök fanns samma låsägare kvar efter stängning. I ett oberoende minimiprov löste Playwright `waitForFunction(async () => false)` efter 2 ms. Ett synkront falskt villkor nådde tidsgränsen. Tolv anrop i fyra prov väntar nu på det faktiska svaret. Vi ändrade inte låset, och det är fortfarande förbjudet att radera en låt som en annan flik håller öppen.
+- Två Vite-prov försökte öppna samma port. WebSocket är nu avstängt i båda. Under arbetet låg ett nytt Node-prov före filens asynkrona förberedelser så att Vite hann stängas. Provet ligger nu efter förberedelserna. Även tidsgräns, fördröjt sant svar och fel har prövats.
+- [Fyndregistret](FYND.md) har 25 nya id, N-015–039. Där ingår två testproblem och två följdfel i mellanbyggen. Inga återöppnade, övertagna eller kvarstående bekräftade fel i de undersökta fallen. Äldre N-010 gällde visningen, medan N-025 gällde swing i ljud och MIDI.
+
+### Slutprov
+
+- `npm run build`, `npm test` med 33 Node-prov och webbläsarprov samt `npm run test:studio` godkända. Alla 822 lokala ljudfiler avkodades offline. Ett förnyat bygge gav identisk `sw.js` inklusive filernas kontrollsummor.
+- `upgrade.mjs 0.12.0` behöll projektet med 16 klipp och offlineuppspelning. `cold-start.mjs` startade om Chrome utan server och nät. `stage.mjs`, `stretch.mjs` och `class120.mjs --slow` godkända. Det utökade provet `editor121.mjs` kördes separat på både 0.12.0 och slutbygget.
+- I ett belastningsprov med 144 klipp, två rapporterade kärnor och fyrdubblad CPU-broms registrerades den första signalen efter 353 ms och omspelning efter 72 ms. Det är ett enskilt mätarprov. Det säger inte hur snabbt ljudet når hörlurarna på skolans Chromebook.
+- SHA-256 kontrollerades för 848 filer i webbpaketet och sju i klassrumspaketet. Ingen publicering. Fysisk Chromebook, skärmläsare, mikrofon, MIDI-enhet och hörlursprov återstår enligt [STATUS.md](STATUS.md).
+
+## 0.12.2 – granskning inför klassrumspilot den 18 december 2026
+
+Utgångspunkt var den oincheckade arbetskopian 0.12.1. Före ändringarna sparades bygget i `checks/version-0121` och källorna i `checks/base122`. Git HEAD var 0.12.0. Tre underagenter granskade filhantering, offlinepaket och omstartsprov. Huvudagenten byggde Pilot-vyn, kontrollerade ändringarna och körde gemensamma prov. Andra granskare läste även filkopplingen och Pilot-vyn.
+
+### Vad som kunde motbevisas eller bekräftas
+
+- **Filskydd.** Testet blockerade bara lokala projektskrivningar. Det gick fortfarande att skriva två spår i en separat fil. Efter omstart öppnades den äldre låten med ett spår. I 0.12.1 kunde en bekräftad överskrivning då ersätta tvåspårsfilen med den gamla låten. När den lokala versionen är föråldrad får den nu inte överta den nya filens kontrollsumma. Vi provade också en lyckad sen transaktion, avbruten filväljare och ett skrivfel med samma feltyp som ett frivilligt avbrott.
+- **Offline.** Efter att pilotguiden tagits ur cachen och en hämtning misslyckats stod Redo offline kvar i 0.12.1. Vi visade även att ett tidigare godkänt resultat i Pilot kunde ligga kvar när en separat kontroll redan hade signalerat fel. En annan kontroll använde en skriptfil med rätt kontrollsumma men fel innehållstyp. Chrome avvisade filen medan den gamla fullständiga kontrollen godkände den. Okända webbadresser ska fortfarande kunna ge 404 utan att skada installationsstatusen.
+- **Omstartsprov.** En sidstart med nät följd av avstängt wifi gav ingen möjlighet att bekräfta omstarten. I en separat Chrome-profil stängde vi hela webbläsaren och servern, öppnade utan nät och kontrollerade både låt och provmarkör. Ljudet kvitterades i testkoden. Vi har inte kontrollerat att det hördes i ett par fysiska hörlurar.
+- **Motgranskning.** En granskare upptäckte i första kodutkastet att återanslutning kunde ändra rapporten och att en för gammal markör dolde rensningsknappen. Båda förhållandena rättades före första gemensamma bygget. Rapporten jämfördes före och efter återanslutning. En utbytt markör och en markör äldre än 24 timmar avvisades. Kompaktläget vid 768 × 600 döljer statusknappen. Ett prov fick därför vänta på laddat tillstånd i dokumentet. Installationsvyn finns i Arkiv. Vi kontrollerade också 1024 × 650, stora knappar, kontrast samt fyra utskrivbara A4-sidor.
+- **Avgränsning.** [N-040–N-046](FYND.md) är sju nya id, varav fem gäller 0.12.1 och två det första utkastet. Inga återöppnade eller övertagna öppna id. Appen kan inte avgöra om en ny sida kom från en omladdning, ny flik eller full omstart. Därför krävs även användarens bekräftelse. Filbyte, hörlurar, skolans inloggningspolicy och fysisk Chromebook återstår enligt [STATUS.md](STATUS.md).
+
+### Egen slutgranskning av 0.12.2
+
+Jag jämförde de ändrade källorna med den sparade arbetskopian, granskade flödet från autosparning till filkoppling och kontrollerade att omstartsprovet bara skriver en separat markör i sessionens databas. Jag provade särskilt att neka just markörens skrivning efter lyckad provlagring och att ta bort en cachefil efter godkänd grundkontroll. Det första fallet gav inget omstartsgodkännande. Det andra drog tillbaka det gamla resultatet och gav en hämtbar rapport över felet. Efter rensning stämde databasens projekt och historik med utgångsläget. Det utökade provet finns i `tools/pilot122.mjs`.
+
+- Bygge och typkontroll, hela `npm test` med 33 Node-prov, avkodning av 822 ljudfiler och 100 steg offline med frö 119 godkända. Alla delprov i studiosviten kördes i grupper. Även Beatmaker i långsam profil, kallstart utan server, scen, tidssträckning och uppgradering från 0.12.1 med 16 bevarade klipp gick igenom.
+- Kontrollsummorna stämde för 848 filer i webbpaketet och sju i klassrumspaketet. De sex lokala lektionsfilerna har version 0.12.2 och klarade återläsning. Ingen publicering eller fjärrkörning.
+- I enskilda mätningar blev första signalen betydligt senare än vid förra granskningen. Jag körde därför samma belastningsprov växelvis i båda versionerna under denna session. Två rapporterade kärnor, fyrdubblad CPU-broms, 144 klipp, ny profil per körning och nätet avstängt vid uppspelning.
+
+| Körning | Version | Första startanropet | Första signal i mätaren | Signal vid omspelning |
+| --- | --- | --- | --- | --- |
+| 1 | 0.12.2 | 1293 ms | 1645 ms | 142 ms |
+| 2 | 0.12.1 | 1192 ms | 2161 ms | 201 ms |
+| 3 | 0.12.2 | 1997 ms | 2291 ms | 150 ms |
+| 4 | 0.12.1 | 1103 ms | 2058 ms | 126 ms |
+
+Startanropet låg senare i båda körningarna av 0.12.2. Första uppmätta signalen låg både före och efter jämförelseversionen. Två körningar per version räcker inte för att avgöra om skillnaden är bestående. Den tydligaste kvarstående osäkerheten är tiden före första uppspelning på skolans utrustning. Provet mäter inte hörlurslatens. Inga kvarstående bekräftade fel i de undersökta fallen.
+
+## 0.12.3 – omgranskning av lokal 0.12.2 den 18 december 2026
+
+Utgångspunkten var arbetskopian och webbbygget från 0.12.2. Git HEAD är den äldre 0.12.0. Kopior av källor och bygge sparades separat före ändringarna. Vi använde syntetiska låtar i isolerade Chrome-profiler på Windows och läste den externa rapporten mot både källor och mätningar. Inga elevfiler eller driftmiljöer användes.
+
+### Prövning av rapporten
+
+- Tre underagenter ansvarade för filhantering, offline respektive ljud. Jag följde de tre kodvägarna för sena sparbesked, granskade ljudets kanalval, effektordning och reparationskön och ansvarade för Pilot, steginmatning, kontrast, prestandaprov och gemensamt bygge. Offlinegranskaren prövade sparskyddet genom läsning. Filgranskaren granskade mina ändringar i ljudstart och editor. Ljudgranskaren kontrollerade därefter hanteringen av pausad enhet och belastningsprovet.
+- Alternativ förklaring till de tre filfelen var att en säkerhetskopia bara såg felkopplad ut i gränssnittet. `save123.mjs --old` läste själva filerna efter omladdning och Ctrl+S. Två spår blev ett i alla tre fallen. I den nya versionen fanns båda kvar. En längre väntan på en korrekt lokal skrivning ger fortfarande en bestående koppling. Ett nej när filen har ändrats på disk bevarar både öppet projekt och fil.
+- Enbart nyckelkontroll hade kunnat fungera om trasigt innehåll alltid gick att radera. Kontrollerade undantag i `maintenance118.test.mjs` visar varför det antagandet är otillräckligt. Data behålls vid tillfälliga läsfel, återstående filer kontrolleras och ett misslyckat försök utan nät kan följas av reparation. I Chrome reparerades ikonens medietyp även när samtliga filnamn fanns. Det var simulerade lagringsfel, ingen skadad fysisk disk.
+- Ljudprovet använde Web Audio i Chrome med en kontrollerad ljudklocka vid 44,1 kHz. Med panorering helt åt vänster minskade största uppmätta nivåsteget vid urkoppling av Kompressor från 0,33943 till 0,00109 och vid återinfört Reverb efter Delay från 0,20558 till 0,00124. Provet kräver mindre än 0,003 samt ett kvarvarande eko. Även 10 ms mellan borttagning och återinsättning provades. Vi jämförde distorsion, förstärkare, ekonivå vid automation och enskilda sampel mot WAV. Nivåerna vid en extra monofil och en faktisk stereofil jämfördes med ett ensamt trumklipp. Detta mäter signalen före den fysiska ljudutgången.
+- I 0.12.2 kunde en pausad enhet ge godkänt ljud och en bakåtställd klocka ge omstartsbekräftelse i samma dokument. Tre snabba tryck gav positionerna 0, 0, 7 inklusive befintlig ton. Samma prov i 0.12.3 ger 0, 2, 4, 7. Ett klipp på två steg låter eleven välja ett kortare notvärde och gå runt mellan stegen. Kontrollen av färg och fokus ingår i `class120.mjs`.
+- I motgranskningen hittade vi även en paus under beredning, ett sent fel från ett ersatt ljudval och en möjlig låsning vid nekad instrumentstart. De två första bekräftades mot tidigare version med `reverb119.mjs --old123`. `review123.mjs` provocerar nu även fel vid skapande av enheten och vid dess återstart. Eleven kan fortsätta redigera samma klipp. Öppning av Pilot, flikbyte, nätåterkomst, fel tid, gammal markör och ändrad markör med samma tid provas separat. Slumpvärdet ingår inte i rapporten.
+
+### Slutsats om återkommande fel
+
+[Fyndregistret](FYND.md) har 15 nya id, N-047–N-061. Inga återöppnade eller övertagna öppna id och inga kvarstående bekräftade fel i de undersökta fallen. Fyra följdfel gäller en väntande filkoppling, två effekter av nivåkompensation före bearbetning och kontrast efter fokusändring. Övriga fynd gäller tidigare obesökta fall eller regler som skilde sig mellan delsystem. De gamla direkta proven finns kvar. Publicering och fysisk pilot ingick inte.
+
+### Prestanda och motprov på färdigt bygge
+
+SHA-256 var identisk för `audio.ts`, `effects.ts`, `pattern.ts` och `patternQueue.ts` i de sparade källorna från 0.12.1 och 0.12.2. Det stärker granskarens bedömning om ljudvägen. Fyra filer räcker inte för att bevisa orsaken till en äldre enskild mätning på 353 ms. Ljudenhetens starttid varierar. I 0.12.3 får de första jobben i ljudkön starta före den synkrona konstruktionen av ljudenheten. Behörighetsanropet ligger fortfarande i samma användarhändelse.
+
+`node tools/bench.mjs --large --production --runs=3` kördes först med `--baseline` och sedan utan. Tabellen visar millisekunder från klick i separata profiler, 144 klipp, två rapporterade kärnor, fyrdubblad CPU-bromsning och avstängt nät. Jämför samma position i respektive serie.
+
+| Version | Skapa ljudenhet | Första startanrop | Första utslag i mätaren | Utslag vid omspelning |
+| --- | --- | --- | --- | --- |
+| 0.12.2 | 33 / 8 / 10 | 195 / 161 / 169 | 309 / 223 / 227 | 75 / 74 / 76 |
+| 0.12.3 | 30 / 10 / 8 | 186 / 165 / 156 | 312 / 238 / 220 | 74 / 70 / 75 |
+
+Övriga enstaka körningar gav 539 ms för 0.12.2 och 305 ms för 0.12.3. Vid 539 ms tog skapandet av ljudenheten 207 ms. Ingen av dessa körningar mätte ett lika långsamt enhetsanrop som de äldre loggarna på cirka 365 ms. Vi kan varken belägga en varaktig försämring eller utlova en vinst på 300–370 ms. Mätaren uppdateras per bildruta. Den mäter inte hörlurslatens.
+
+Med tillvalet `--mixed` har varje spår omväxlande ett monokomp och en stereofil samt Delay och Kompressor. Hälften börjar med varje ljudtyp. Med mastern inräknad skapades 13 respektive 25 kompressorer. Den enstaka mätningen gav 315 ms till signal och 89 ms vid omspelning i 0.12.2, 340 respektive 107 ms i 0.12.3. Detta är ett startprov. Långvarig belastning med överlappande klipp och verklig ljudutgång behöver mätas på skoldatorn.
+
+Samma korrigerade läsfelsprov kördes från både den gamla och den nya arbetskatalogen. I `checks/base123` returnerade den gamla workern felaktigt sant efter ett läsfel med samtliga nycklar kvar. Den nya klarade såväl det provet som samtidiga kontroller och reparation. Även vid full omstart av Chrome med avstängd server och utan nät gick det att läsa provmarkör och projekt samt spela. Uppgradering från 0.12.2 bevarade alla 16 klipp i testlåten.
+
+**Precisering av rapporten**. Versionsnumret i `sw.js` förekommer i den inbäddade pilotguiden. Workerns egen versionsnyckel bygger på innehållets hash. Fältet `appVersion` finns i projektfilerna. Alla sex lektionsfiler har version 0.12.3. Webbarkivets 848 poster och klassrumsarkivets sju poster kontrollerades med SHA-256, inklusive identisk guide. Alla sex lektionsnamn har UTF-8-flagga.
+
+### Slutkontroll
+
+`npm run build`, `npm test` (34 Node-prov och webbläsarproven), `npm run test:studio`, `upgrade.mjs 0.12.2`, `cold-start.mjs`, `stage.mjs`, `stretch.mjs` och `class120.mjs --slow` passerade. Alla 822 ljudfiler avkodades utan nät. Kombinationsprovet körde 100 steg med frö 119. Alla sex lektionsfiler lästes tillbaka. Även 40 syntetiska elevsvar ingick. Efter den sista ändringen i hanteringen av nekad instrumentstart kördes standardprovet om i sin helhet mot slutbygget. Testloggarna ligger lokalt under `checks/`, bland annat `suite123-final.log`, `studio123.log` och `cold123.log`.
+
+Kvar att göra i fysisk elevprofil är att prova verklig filbehörighet, hörlurar, mikrofon, ChromeVox, längre uppspelning med blandade spår och omstart av själva datorn med wifi avstängt. Den simulerade CPU-profilen begränsar inte all hårdvara eller alla ljudtrådar.
+
+## 0.13.0 – klassrumsprov den 18 december 2026
+
+Utgångsversionen var arbetskopian 0.12.3, sparad före ändringarna i `checks/base130` och `checks/version-0123`. Senast publicerad version är 0.12.0. Detta är en lokal version. Projektets nästa praktiska steg är prov på skolans utrustning. Därför fick Pilot två nya frivilliga prov som kan köras med nätet avstängt.
+
+### Oberoende kontroll och motprov
+
+Tre underagenter delade på projektfilen, mikrofonen och en oberoende läsgranskning. Jag ansvarade för integration, rapport, konfliktkontroll, gränssnitt, webbbygge och körning av de gemensamma proven. Jag läste hur provdata skapas och jämförs, när inspelningsbehörighet begärs, hur mikrofonspår stängs och hur sena resultat hindras från att uppdatera en ny omgång.
+
+- **Äldre flik rensar nyare omstartsprov.** På 0.12.3 blev posten i IndexedDB tom efter att en flik rensade med föråldrad information. Det var en verklig radering. Efter rättningen läser skrivtransaktionen först det aktuella värdet och kan neka ändringen. Nästa avsiktliga rensning fungerar.
+- **Samtidiga försök att starta provet.** I mellanbygget var databasposten skyddad men den äldre fliken erbjöd fortfarande Förbered. Granskaren föreslog ett motprov med två flikar som båda sett tomt läge. Vi kunde återskapa det felaktiga knappvalet. Den färdiga versionen visar den aktuella markören och låter ingen av de redan öppna flikarna bekräfta en ny omstart. [Fyndregistret](FYND.md) har två nya id, N-062 och N-063, inga återöppnade, övertagna öppna eller kvarstående bekräftade fel.
+- **Fil och låt.** Samma fil under ett nytt namn godtas. En tidigare provfil, ändrat innehåll av samma längd och för stor fil godtas inte. Storleksprovet läser inga byte ur den stora filen. Ett avbrutet filval räknas inte som ett lyckat prov. En fördröjd läsning avbröts genom byte till Lektionsbank och gav inget sent godkännande. Hela det lokala projektlagret med en syntetisk låt jämfördes före och efter. Inget i lagret ändrades.
+- **Mikrofon.** Försök med syntetiskt ljud via Web Audio, nekad behörighet, tystnad, sen behörighet, nytt försök och hörbar signal. Webbläsarprovet kontrollerar att spåren slutar vid resultat, avbrott, flikbyte, dold sida och stängd dialog. En sent beviljad äldre ström får inte avsluta den nya. Den vanliga grundkontrollen frågar aldrig efter mikrofon. Tidigare basuppspelning stoppas när mätningen börjar.
+- **Tillgänglighet.** Pilot kontrollerades i Chrome vid 1024, 768 och 480 pixlars bredd. De två smalare visningarna använde större text och hög kontrast. Inga kontroller krävde sidledsrullning. Tangentbordsfokus och Escape provades. På låg skärm behöver läraren rulla ned till de frivilliga proven och rapporten. Den utskrivbara guiden höll sig inom fyra A4-sidor i utskriftsläget.
+
+### Prestanda och begränsningar
+
+På Windows i lokala Chrome-profiler med två rapporterade kärnor och fyrdubblad CPU-bromsning gick det att spela upp 144 klipp offline. Första utslaget i mätaren kom efter 347 ms och vid omspelning efter 73 ms. Med blandade spår och 25 kompressorer var tiderna 486 respektive 105 ms. Skapandet av ljudenheten tog 31 respektive 184 ms. Varje scenario kördes en gång. Dessa värden visar funktion och kan inte användas för att fastställa förändrad prestanda eller fördröjning i hörlurar.
+
+Mikrofonprovet visar bara en nivåökning. Elevens verkliga inspelning och ljudkvalitet behöver provas med hörlurar på skoldatorn. Filprovet testar lokal hämtning och återläsning. Verklig överskrivning, delning mellan datorer, skolans profilpolicy och ChromeVox kräver fysisk pilot. Ingen elevdata, fysisk mikrofon eller extern tjänst användes i de automatiska proven.
+
+### Slutkontroll av 0.13.0
+
+Godkänt lokalt på Windows i Chrome med syntetiska projekt och simulerad mikrofon. `npm run build`, `npm test` inklusive 34 Node-prov och de tre nya Chrome-proven, `npm run test:studio`, uppgradering från 0.12.3, `cold-start.mjs`, `stage.mjs`, `stretch.mjs` och det separata belastningsprovet med blandade spår passerade. Alla 822 ljudfiler avkodades utan nät och 100 steg med frö 119 passerade. När ett nytt mikrofonprov avbröts återstod det tidigare godkända filprovet i rapporten. Den fulla omstarten stängde Chrome och servern, öppnade utan nät och återläste markör och projekt.
+
+Webbarkivets 848 poster och klassrumsarkivets sju poster kontrollerades med SHA-256. Guiden i klassrumspaketet var byteidentisk med webbpaketets guide. Sex lektionsfiler med version 0.13.0 lästes tillbaka. Även `git diff --check` och `node tools/needs-build.mjs` gav noll. Detaljer finns lokalt i bland annat `checks/suite130.log`, `checks/studio130.log`, `checks/pilot130old.log`, `checks/pilot130collision.log` och `checks/cold130.log`. Ingen publicering gjordes.
+
+## 0.13.1 · Oberoende rapport om 0.13.0 och egna motprov
+
+Utgångspunkt var den lokala appen 0.13.0. Git HEAD var 53dedd0 och motsvarade 0.12.0. Källor och webbbygge för 0.13.0 sparades separat för jämförelsen. Alla projekt i proven var syntetiska. Tre underagenter undersökte filhanteringen, service workern och mikrofonen. En annan än författaren läste ändringarna i filkoppling, provmarkör, filprov och ljudstart. Huvudagenten granskade koden, körde slutproven och kontrollerade leveranserna. Inget publicerades.
+
+### Vad som gick att återskapa
+
+- **Filskydd.** Vid nekad autosparning sparades två spår i en räddningsfil medan ett fanns kvar lokalt. Efter byte A → B → A räckte det att fördröja eller neka läsningen av B:s filkoppling. Ctrl+S ersatte räddningsfilen med den äldre låten. I 0.13.1 bevarades två spår i båda fallen och ett i den separata filen. En normalt sparad koppling återställdes fortfarande med överskrivningsfråga. Att välja samma låt behöll osparade ändringar.
+- **Omstartsmarkör.** Ett injicerat läsfel fick knappen Bekräfta att försvinna i 0.13.0. En skrivning köad direkt efter rensning gav beskedet att markören sparats. I 0.13.1 gick det att bekräfta på nytt, rapporten behöll resultatet efter en avbruten rensning och den konkurrerande skrivningen gav en konflikt vid nästa åtgärd. Testet kontrollerar även innehållet i den hämtade rapporten.
+- **Offline.** Fyra nya Node-prov fallerade med 0.13.0. De provar fel medietyp med snabbkontroll före och under reparation, helt otillgänglig cache och övergående fel vid listning respektive öppning. Alla sex underhållsprov passerade efter rättning. Vanlig snabbstart läser bara nycklar. Full kontroll av filinnehållet görs separat.
+- **Mikrofon.** Det tidigare provet begärde standardbehandling och missade korta växlande signaler efter ett startklick. Tystad ingång och nekad start av ljudklockan gav missvisande råd. I Chrome med syntetisk ingång och riktiga ljudnoder skildes dessa fall från tystnad och nekad mikrofonåtkomst. En sen ström efter avbrott stoppades utan att den nya mätningen avbröts. Enhetens verkliga brusnivå och skolans behörigheter återstår.
+- **Fokus och läsbarhet.** Enter tappade knappfokus i 0.13.0. Vid 768 pixlar mätte flikarna 59, 42, 42, 42 och 42 pixlar. I 0.13.1 behölls fokus och samtliga mätte 59 pixlar. Etikett, värde och överrubrik mätte 16 pixlar mot tidigare 11,7, 13 och 11. Kontroll av hög kontrast omfattade även länken, rapportknappen och statusfärgen.
+- **Ljud.** När konstruktion av AudioContext nekades fick tangenttryck, gitarrens referenston och stämapparaten felbesked i appen. Efter återställning kunde proven fortsätta. Vid kodläsning hittades också för tidig registrering av ljudnoder i ljudredigering och förlyssning. Källan registreras nu först när den startat. Sångstudion rensar sitt felbesked vid nästa lyckade start. Inspelning skiljer mikrofonfel från fel efter beviljad åtkomst.
+
+### Avgränsning
+
+Tio nya fynd i [fyndregistret](FYND.md), varav tre följdfel med egna mekanismer. Inga tidigare id återöppnades. Den tidigare felbeskrivningen för N-047 gällde en annan redigering av låten. Här var det en kvarvarande filkoppling efter två projektbyten. Flera samtidiga klick på filväljaren var en risk vid kodläsning. Den redovisas tillsammans med stoppad filläsning. Användarhandboken beskriver nu att rapportresultaten försvinner redan när lärarverktygen stängs. Den fullständiga provlistan hämtas ur paketets testkommando.
+
+Vid den första körningen av det nya motprovet väntade testet på en synlig statusknapp även när smal vy dolde den. Det rättades i provet genom att kontrollera status i dokumentet och återgå till bred vy. Det var inget fel i studion. Prestandaprovets gamla förväntan om en kompressor per blandat spår gällde en ännu äldre version. Såväl 0.13.0 som 0.13.1 använder två per blandat spår och en för mastern.
+
+### Slutprov lokalt
+
+- `npm run build` och `npm run test:studio` godkända. Uppgraderingen från 0.13.0 behöll låten med 16 klipp. Vid `cold-start.mjs` stängdes Chrome och testservern. När Chrome öppnades igen utan nät gick låten att spela upp och omstartsmarkören fanns kvar. Ljudbekräftelsen var simulerad. Även scenprovet och tidssträckningen passerade.
+- `npm test` passerade samtliga 38 Node-prov och Chromeproven fram till filprovet. En ny kontroll krävde att knappen helt skulle sakna skugga även med tangentbordsfokus. CSS-regeln för fokus ger avsiktligt en mörk kant runt den gula konturen. Provet delades därför upp. Det kontrollerar först synlig fokusmarkering, flyttar sedan fokus och kontrollerar att muspekaren inte ger den inaktiva knappen en inre ram. Båda delarna godkändes utan ändringar i bygget. Provet höll också kvar en filläsning, utlöste 15-sekundersgränsen utan väntetid och bekräftade att ett sent svar inte skrev över felet. Nästa läsning lyckades.
+- Webbpaketets 848 poster stämde med integritetslistan och service workern. Klassrumspaketets sju poster stämde med pilotmappen. Kontroll med SHA-256, samtliga sex lektionsfiler med appversion 0.13.1. Pilotguiden är likadan i webben och klassrumspaketet.
+
+- Slutet av standardsviten kördes separat på samma webbbygge. `file130.mjs`, `mic130.mjs`, `pilot130.mjs`, `save131.mjs` och `pilot131.mjs` passerade. Vid borttagning av en tillfällig byggväg i sparprovet låg ett villkor med namnet `local` kvar. Det gav ReferenceError i testkoden. Offlineomladdning är nu obligatorisk i det provet och omkörningen gick igenom. Även det slutliga motprovet `pilot131.mjs --old` återgav felen. Skärmbilderna av rapporten och hög kontrast vid 768 pixlar granskades visuellt.
+
+### Uppspelning i samma testmiljö
+
+Windows och Chrome med syntetisk låt, 144 klipp, två rapporterade kärnor, fyra gångers CPU-bromsning och frånkopplat nät. Tre nya profiler per version med `node tools/bench.mjs --large --production --runs=3`, även med `--baseline` för 0.13.0. Millisekunder från klick till första utslag i mätaren.
+
+| Version | Första spelning, tre prov | Median | Omspelning, tre prov | Median |
+| --- | --- | --- | --- | --- |
+| 0.13.0 | 1176, 1778, 1611 | 1611 | 112, 218, 274 | 218 |
+| 0.13.1 | 1734, 1298, 764 | 1298 | 251, 127, 136 | 136 |
+
+I studiosvitens enskilda mätning fick 0.13.1 först 1366 ms och sedan 143 ms. Med blandade spår och 25 kompressorer gav 0.13.0 i ett prov 1806 respektive 273 ms och 0.13.1 gav 1881 respektive 306 ms. De nya proven av båda versionerna varierar avsevärt och är långsammare än den äldre engångsmätningen. Inget tydligt stöd för en generell versionsskillnad. Mätaren är beroende av bildrutor. Hörbar latens, mikrofon, hörlurar, faktisk filbehörighet, ChromeVox och kallstart på en fysisk skol-Chromebook återstår.

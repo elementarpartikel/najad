@@ -154,6 +154,7 @@ test('Separata lokala rytmer, dubblettskydd och full lagring', () => {
   const first = saveBeat(store, sample)
   assert.ok(first.id.startsWith(bankPrefix))
   assert.ok(saveBeat(store, { ...sample, name: 'MIN TAKT' }).error)
+  assert.ok(saveBeat(store, { ...sample, name: ' Min takt ' }).error)
   assert.deepEqual(readBeats(store), [{ ...sample, id: first.id }])
   for (let i = 1; i < maxBeats; i++) assert.ok(saveBeat(store, { ...sample, name: 'Beat ' + i }).id)
   assert.ok(saveBeat(store, { ...sample, name: 'Fullt' }).error)

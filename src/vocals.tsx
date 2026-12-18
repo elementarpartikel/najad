@@ -132,20 +132,26 @@ export function Vocals({
     }
   }, [])
   function play(b: AudioBuffer, label: string) {
+    const failed = 'Ljudenheten kunde inte starta. Kontrollera ljudinställningarna.'
     stop()
     if (playing === label) return
-    const ac = unlock(),
-      n = ac.createBufferSource(),
-      g = ac.createGain()
-    n.buffer = b
-    g.gain.value = song.master * 0.7
-    n.connect(g).connect(ac.destination)
-    node.current = n
-    listen(label)
-    n.onended = () => {
-      if (node.current === n) stop()
+    try {
+      const ac = unlock(),
+        n = ac.createBufferSource(),
+        g = ac.createGain()
+      n.buffer = b
+      g.gain.value = song.master * 0.7
+      n.connect(g).connect(ac.destination)
+      n.onended = () => {
+        if (node.current === n) stop()
+      }
+      n.start()
+      node.current = n
+      msg(previous => previous === failed ? '' : previous)
+      listen(label)
+    } catch {
+      msg(failed)
     }
-    n.start()
   }
   function settingsChanged() {
     if (input) reset()

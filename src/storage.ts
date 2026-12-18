@@ -1,4 +1,5 @@
 import { compact, fitCycle } from './projectState'
+import { drumSource } from './drumSources'
 import {
   normalizeStored,
   safeName,
@@ -528,17 +529,15 @@ export async function openArchive(file: Blob): Promise<Song> {
       if (s.tone !== undefined) check(range(s.tone, 0, 1))
       if (s.level !== undefined) check(range(s.level, 0, 1))
       if (s.swing !== undefined) check(range(s.swing, 0, 1))
-      if (s.drums !== undefined)
-        check(
-          Array.isArray(s.drums) &&
-            s.drums.length === 5 &&
-            s.drums.every(
-              (f) =>
-                f === '' ||
-                oneShots.some((s) => s.file === f) ||
-                (s.kind === 0 && typeof f === 'string' && Object.hasOwn(p.assets, f)),
-            ),
-        )
+      if (s.drums !== undefined) {
+        check(Array.isArray(s.drums) && s.drums.length === 5)
+        for (const id of s.drums) {
+          check(label(id))
+          if (!id) continue
+          if (id.startsWith('user-')) check(s.kind === 0 && Object.hasOwn(p.assets, drumSource(id).file))
+          else if (!oneShots.some((sample) => sample.file === id)) throw missingSound()
+        }
+      }
       if (s.drumPan !== undefined)
         check(
           s.kind === 0 &&
@@ -692,6 +691,45 @@ export function download(blob: Blob, title: string, ext: string) {
   a.href = url
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+const pilotKey = 'pilot:restart'
+export type PilotMarker = { version: string; created: number; bootId: string }
+export const pilotMarker = {
+  read: () => get<unknown>(pilotKey),
+  // A stale teacher tab must never overwrite or clear another tab's newer test.
+  // Compare in the write transaction, including expired and legacy markers.
+  async replace(previous: unknown, next?: PilotMarker) {
+    let applied = false
+    let current: unknown
+    await write((store) => {
+      const request = store.get(pilotKey)
+      request.onsuccess = () => {
+        current = request.result
+        const found = current as Partial<PilotMarker> | undefined
+        const seen = previous as Partial<PilotMarker> | undefined
+        if (
+          (current === undefined) !== (previous === undefined) ||
+          found?.version !== seen?.version ||
+          found?.bootId !== seen?.bootId ||
+          !Object.is(found?.created, seen?.created)
+        )
+          return
+        try {
+          if (next) store.put(next, pilotKey)
+          else store.delete(pilotKey)
+          // Read our own write before another tab can acquire the store.
+          const readback = store.get(pilotKey)
+          readback.onsuccess = () => {
+            current = readback.result
+            applied = true
+          }
+        } catch {
+          store.transaction.abort()
+        }
+      }
+    })
+    return { applied, current }
+  },
 }
 // Round-trip a temporary record using the same store as autosave, without touching any projects.
 export async function testStorage() {

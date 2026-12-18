@@ -4,6 +4,7 @@ import { ampChain, models, pedals, clean, pitch, tunerWindow, type Amp } from '.
 import { noteName, clip, track, type Track, type Song } from './music'
 import { presets } from './bank'
 import * as audio from './audio'
+import { microphone } from './microphone'
 import { region } from './wave'
 
 const riff = { ...presets.find((s) => s.name === 'Elgitarr ren')!, name: 'Gitarriff', preset: false }
@@ -59,121 +60,161 @@ export function Guitar({
     hear(false)
     tune(0)
   }
+  function audioFailed() {
+    disconnect()
+    preview(false)
+    info('Ljudenheten kunde inte starta. Kontrollera ljudinställningarna.')
+  }
+  // React effects can also run after the device was closed or disconnected.
+  function withAudio(setup: () => void | (() => void)) {
+    return () => {
+      try {
+        return setup()
+      } catch {
+        audioFailed()
+      }
+    }
+  }
   async function connect() {
+    try {
+      audio.unlock()
+    } catch {
+      audioFailed()
+      return
+    }
     wait(true)
     info('')
-    audio.unlock()
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { autoGainControl: false, noiseSuppression: false, echoCancellation: false },
-      })
+      const stream = await navigator.mediaDevices.getUserMedia(microphone)
       if (!mounted.current) {
         stream.getTracks().forEach((t) => t.stop())
         return
       }
       source.current = stream
-      mic(stream)
       stream.getAudioTracks()[0].onended = disconnect
+      mic(stream)
     } catch {
+      disconnect()
       info('Ingen ljudingång. Tillåt mikrofonen eller välj en annan ingång i Chrome.')
     } finally {
       wait(false)
     }
   }
-  useEffect(() => {
-    if (!live) return
-    const ac = audio.unlock(),
-      input = ac.createMediaStreamSource(live),
-      analyser = ac.createAnalyser()
-    analyser.fftSize = tunerWindow(ac.sampleRate)
-    const buf = new Float32Array(analyser.fftSize)
-    input.connect(analyser)
-    const timer = setInterval(() => {
-      analyser.getFloatTimeDomainData(buf)
-      tune(pitch(buf, ac.sampleRate))
-    }, 105)
-    return () => {
-      clearInterval(timer)
-      input.disconnect()
-    }
-  }, [live])
+  useEffect(
+    withAudio(() => {
+      if (!live) return
+      const ac = audio.unlock(),
+        input = ac.createMediaStreamSource(live),
+        analyser = ac.createAnalyser()
+      analyser.fftSize = tunerWindow(ac.sampleRate)
+      const buf = new Float32Array(analyser.fftSize)
+      input.connect(analyser)
+      const timer = setInterval(() => {
+        analyser.getFloatTimeDomainData(buf)
+        tune(pitch(buf, ac.sampleRate))
+      }, 105)
+      return () => {
+        clearInterval(timer)
+        input.disconnect()
+      }
+    }),
+    [live],
+  )
   // Keep the source running when the amp is adjusted.
   const testInput = useRef<GainNode | null>(null)
   const chain = useRef<ReturnType<typeof ampChain> | undefined>(undefined)
   const active = test || !!(live && monitor)
-  useEffect(() => {
-    if (!active) return
-    const input = audio.unlock().createGain()
-    testInput.current = input
-    return () => {
-      input.disconnect()
-      testInput.current = null
-    }
-  }, [active])
-  useEffect(() => {
-    if (!live || !monitor) return
-    const stream = audio.unlock().createMediaStreamSource(live)
-    stream.connect(testInput.current!)
-    return () => stream.disconnect()
-  }, [live, monitor])
-  useEffect(() => {
-    if (!active) return
-    const ac = audio.unlock(),
-      input = testInput.current!,
-      out = ac.createGain()
-    out.gain.value = 0.28 * p.master
-    chain.current = settings ? ampChain(ac, input, settings, true) : undefined
-    const pre = chain.current?.output ?? input
-    pre.connect(out).connect(ac.destination)
-    return () => {
-      input.disconnect()
-      out.disconnect()
-      chain.current = undefined
-    }
-  }, [active, settings?.model, settings?.pedal, p.master])
+  useEffect(
+    withAudio(() => {
+      if (!active) return
+      const input = audio.unlock().createGain()
+      testInput.current = input
+      return () => {
+        input.disconnect()
+        testInput.current = null
+      }
+    }),
+    [active],
+  )
+  useEffect(
+    withAudio(() => {
+      if (!live || !monitor) return
+      const stream = audio.unlock().createMediaStreamSource(live)
+      stream.connect(testInput.current!)
+      return () => stream.disconnect()
+    }),
+    [live, monitor],
+  )
+  useEffect(
+    withAudio(() => {
+      if (!active) return
+      const ac = audio.unlock(),
+        input = testInput.current!,
+        out = ac.createGain()
+      out.gain.value = 0.28 * p.master
+      chain.current = settings ? ampChain(ac, input, settings, true) : undefined
+      const pre = chain.current?.output ?? input
+      pre.connect(out).connect(ac.destination)
+      return () => {
+        input.disconnect()
+        out.disconnect()
+        chain.current = undefined
+      }
+    }),
+    [active, settings?.model, settings?.pedal, p.master],
+  )
   useEffect(() => {
     if (settings) chain.current?.update?.(settings)
   }, [settings])
-  useEffect(() => {
-    if (!test) return
-    const input = testInput.current!
-    const loop = audio.unlock().createBufferSource()
-    let alive = true,
-      started = false
-    // A cut pattern can cross the original loop boundary. Render just the
-    // excerpt in that case. Recordings use native loop points to avoid a copy.
-    const cut = example && sample.beats && example.len < sample.beats
-    const buffer = cut ? region(example, p) : audio.source(sample, p)
-    buffer
-      .then((buffer) => {
-        if (!alive) return
-        loop.buffer = buffer
-        loop.loop = true
-        let start = 0
-        if (sample.beats && !cut) {
-          loop.playbackRate.value = (buffer.duration * p.bpm) / 60 / sample.beats
-          start = (((example?.offset ?? 0) % sample.beats) * buffer.duration) / sample.beats
-        } else if (example && !sample.beats) {
-          start = (example.offset * 60) / p.bpm
-          if (start >= buffer.duration) throw Error('Klippet börjar efter inspelningen.')
-          loop.loopStart = start
-          loop.loopEnd = Math.min(buffer.duration, start + (example.len * 60) / p.bpm)
-        }
-        loop.connect(input)
-        loop.start(0, start)
-        started = true
-      })
-      .catch(() => {
-        if (!alive) return
-        preview(false)
-        info('Kunde inte provspela klippet.')
-      })
-    return () => {
-      alive = false
-      if (started) loop.stop()
-      loop.disconnect()
-    }
-  }, [test, example, sample, asset, p.bpm, p.tonality])
+  useEffect(
+    withAudio(() => {
+      if (!test) return
+      const input = testInput.current!
+      const loop = audio.unlock().createBufferSource()
+      let alive = true,
+        started = false
+      // A cut pattern can cross the original loop boundary. Render just the
+      // excerpt in that case. Recordings use native loop points to avoid a copy.
+      const cut = example && sample.beats && example.len < sample.beats
+      const buffer = cut ? region(example, p) : audio.source(sample, p)
+      buffer
+        .then((buffer) => {
+          if (!alive) return
+          loop.buffer = buffer
+          loop.loop = true
+          let start = 0
+          if (sample.beats && !cut) {
+            loop.playbackRate.value = (buffer.duration * p.bpm) / 60 / sample.beats
+            start = (((example?.offset ?? 0) % sample.beats) * buffer.duration) / sample.beats
+          } else if (example && !sample.beats) {
+            start = (example.offset * 60) / p.bpm
+            if (start >= buffer.duration) throw Error('Klippet börjar efter inspelningen.')
+            loop.loopStart = start
+            loop.loopEnd = Math.min(buffer.duration, start + (example.len * 60) / p.bpm)
+          }
+          const gain = audio.clipGain(sample)
+          if (gain === 1) loop.connect(input)
+          else {
+            const level = input.context.createGain()
+            level.gain.value = gain
+            loop.connect(level).connect(input)
+          }
+          loop.start(0, start)
+          started = true
+        })
+        .catch(() => {
+          if (!alive) return
+          preview(false)
+          info('Kunde inte provspela klippet.')
+        })
+      return () => {
+        alive = false
+        if (started) loop.stop()
+        loop.disconnect()
+      }
+    }),
+    [test, example, sample, asset, p.bpm, p.tonality, p.meter],
+  )
   function stopReference() {
     referenceTone.current?.stop()
     referenceTone.current = undefined
@@ -185,13 +226,13 @@ export function Guitar({
     const ac = audio.unlock(),
       osc = ac.createOscillator(),
       gain = ac.createGain()
-    referenceTone.current = osc
     const now = ac.currentTime
     osc.frequency.value = frequency(n)
     gain.gain.setValueAtTime(0.085 * p.master, now)
     gain.gain.exponentialRampToValueAtTime(0.0001 * p.master, now + 1.25)
     osc.connect(gain).connect(ac.destination)
     osc.start()
+    referenceTone.current = osc
     osc.stop(now + 1.25)
   }
   return (
@@ -213,7 +254,13 @@ export function Guitar({
             </option>
           ))}
         </select>
-        <button aria-pressed={test} onClick={() => preview(!test)}>
+        <button
+          aria-pressed={test}
+          onClick={() => {
+            info('')
+            preview(!test)
+          }}
+        >
           {test ? <Square /> : <Play />}
           {test ? 'Stoppa prov' : 'Provspela klipp'}
         </button>
@@ -287,7 +334,10 @@ export function Guitar({
             key={n}
             title="Lyssna på strängen"
             aria-pressed={nearest === n}
-            onClick={() => reference(n)}
+            onClick={withAudio(() => {
+              info('')
+              reference(n)
+            })}
           >
             {noteName(n)}
           </button>

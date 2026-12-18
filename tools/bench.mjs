@@ -5,12 +5,14 @@ import assert from 'node:assert/strict'
 const old = process.argv.includes('--old')
 const baseline = process.argv.includes('--baseline')
 const production = process.argv.includes('--production') && !old
+const mixed = process.argv.includes('--mixed')
+assert(!mixed || production, 'Använd --mixed tillsammans med --production')
 const port = Number(process.env.NAJAD_BENCH_PORT ?? 4196)
 const runs = Number(process.argv.find((arg) => arg.startsWith('--runs='))?.slice(7) ?? 1)
 assert(Number.isSafeInteger(runs) && runs > 0, 'Ange antal försök med --runs=3')
 const size = process.argv.includes('--large') ? 12 : 8
 const server = await preview({
-  build: { outDir: old ? 'checks/version-05' : baseline ? 'checks/version-0119' : 'dist' },
+  build: { outDir: old ? 'checks/version-05' : baseline ? 'checks/version-0130' : 'dist' },
   preview: { host: '127.0.0.1', port, strictPort: true },
 })
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -19,6 +21,12 @@ const browser = await chromium.launch({ channel: 'chrome' })
 // test song. Time to the first non-silent reading includes waiting for a UI
 // frame. It can miss isolated short attacks and is not speaker latency.
 function observeAudio() {
+  const compressor = AudioContext.prototype.createDynamicsCompressor
+  window.compressors = 0
+  AudioContext.prototype.createDynamicsCompressor = function () {
+    window.compressors++
+    return compressor.call(this)
+  }
   let sample, context
   window.observePlay = (button) => {
     const start = performance.now()
@@ -135,6 +143,29 @@ async function run() {
       task: { title: 'Test', focus: 'Spela', minutes: 10, steps: ['Spela'] },
     }
   }
+  if (mixed) {
+    header.song.bpm = 90
+    // Alternate mono patterns and the bundled two-channel FLAC on every track.
+    // Give each effect path one compressor to make the graph size observable.
+    const sounds = [
+      {
+        kind: 0,
+        name: 'Komp',
+        category: 'Test',
+        beats: 8,
+        notes: Array.from({ length: 16 }, (_, i) => [i * 2, i % 3, 1]),
+      },
+      { kind: 6, name: 'Stereo', category: 'Test', file: 'Boom Bap 90 BPM' },
+    ]
+    for (const [index, track] of header.song.tracks.entries()) {
+      track.kind = 0
+      track.volume = 0.06
+      track.effects = ['Delay', 'Kompressor'].map((type) => ({ type, amount: 0.25, bypass: false }))
+      track.clips.forEach((clip, i) => {
+        clip.sound = sounds[(i + index) % 2]
+      })
+    }
+  }
   const body = Buffer.from(JSON.stringify(header)),
     intro = b.subarray(0, 8)
   intro.writeUInt32LE(body.length, 4)
@@ -181,10 +212,15 @@ async function run() {
     assert((await page.locator('.levels i').first().getAttribute('style')).includes('scaleX('))
     return { playMs, ...times }
   }
+  const before = mixed && (await page.evaluate(() => window.compressors))
   const first = await play()
+  const compressors = mixed && (await page.evaluate(() => window.compressors)) - before
+  // One per path and one for the master. No missing or duplicated paths.
+  if (mixed) assert.equal(compressors, size * 2 + 1)
   const result = {
-    version: old ? '0.5' : baseline ? '0.11.9' : JSON.parse(fs.readFileSync('package.json')).version,
+    version: old ? '0.5' : baseline ? '0.13.0' : JSON.parse(fs.readFileSync('package.json')).version,
     production,
+    ...(mixed && { mixed, compressors }),
     clips: await page.locator('.clip').count(),
     svgNotes: await page.locator('.clip svg rect').count(),
     nodes: await page.locator('*').count(),
@@ -213,6 +249,7 @@ try {
       result.version +
       '-' +
       size +
+      (mixed ? '-mixed' : '') +
       (production ? '-production' : '') +
       '.json',
     JSON.stringify(runs === 1 ? result : results),

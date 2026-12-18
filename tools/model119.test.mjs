@@ -6,7 +6,7 @@ import { createServer } from 'vite'
 // Najad's interval mapping, clip splitting, curve interpolation or history stacks.
 const server = await createServer({
   configFile: false,
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, watch: null, ws: false },
   optimizeDeps: { noDiscovery: true },
 })
 after(() => server.close())

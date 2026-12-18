@@ -1,3 +1,4 @@
+import { microphone } from './microphone'
 import {
   Fragment,
   useMemo,
@@ -520,7 +521,7 @@ function Studio({
     if (justLoaded.current === p) {
       justLoaded.current = undefined
       untouched.current = false
-      rememberTab(localId.current)
+      files.persisted(localId.current)
       status('Sparat lokalt')
       return
     }
@@ -533,13 +534,10 @@ function Studio({
     const persist = () =>
       save(p, id, !background.current)
         .then(() => {
-          if (valid) {
-            files.persisted(id)
-            status('Sparat lokalt')
-          }
+          if (valid && files.persisted(id)) status('Sparat lokalt')
         })
         .catch(() => {
-          if (valid) status('Ej sparat')
+          if (valid && !files.isSaved()) status('Ej sparat')
         })
     const timer = !firstEdit && project.key.startsWith('text:') ? window.setTimeout(persist, 200) : undefined
     if (timer === undefined) void persist()
@@ -552,14 +550,14 @@ function Studio({
   const markRestore = useVersions(p, localId.current, notify)
   useEffect(() => {
     const guard = (e: BeforeUnloadEvent) => {
-      if (record || taking || unsaved || busy || (!untouched.current && saved !== 'Sparat lokalt')) {
+      if (record || taking || unsaved || busy || (!untouched.current && !files.isSaved())) {
         e.preventDefault()
         e.returnValue = true
       }
     }
     window.addEventListener('beforeunload', guard)
     return () => window.removeEventListener('beforeunload', guard)
-  }, [record, taking, unsaved, busy, saved])
+  }, [record, taking, unsaved, busy, p])
   function withinLimits(song: Song, previous?: Song) {
     try {
       checkLimits(song, previous)
@@ -836,13 +834,16 @@ function Studio({
     close()
     silent()
     halt()
-    audio.unlock()
+    try {
+      audio.unlock()
+    } catch {
+      notify('Ljudenheten kunde inte starta. Kontrollera ljudinställningarna.')
+      return
+    }
     wait('Väntar på mikrofonen…')
     let stream: MediaStream | undefined
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      })
+      stream = await navigator.mediaDevices.getUserMedia(microphone)
       const rec = new MediaRecorder(stream),
         chunks: Blob[] = []
       let delay = 0
@@ -902,7 +903,11 @@ function Studio({
       mic.current = null
       stream?.getTracks().forEach((t) => t.stop())
       halt()
-      notify('Mikrofonen kunde inte starta. Kontrollera behörigheten i Chrome.')
+      notify(
+        stream
+          ? 'Inspelningen kunde inte starta. Kontrollera ljudenheten och låtens ljud.'
+          : 'Mikrofonen kunde inte starta. Kontrollera behörigheten i Chrome.',
+      )
     } finally {
       wait('')
     }
@@ -930,25 +935,28 @@ function Studio({
     })
   }
   async function switchProject(source: Song | undefined, id: string, linked?: Link, signal?: AbortSignal) {
-    if (id === localId.current && needsRecovery(p)) return recover(p)
-    if (source && needsRecovery(source)) return recover(source)
-    if (source && !withinLimits(source)) return
-    if (!untouched.current && saved !== 'Sparat lokalt') {
-      try {
-        await save(p, localId.current, !background.current)
-        files.persisted(localId.current)
-      } catch {
-        if (signal?.aborted) return
-        close()
-        notify('Kunde inte spara. Hämta projektfilen innan du byter låt.')
-        return
-      }
-    }
     if (signal?.aborted) return
     if (id === localId.current) {
+      if (needsRecovery(p)) return recover(p)
       close()
       if (!untouched.current) chooseLocal(id)
       return
+    }
+    if (source && needsRecovery(source)) return recover(source)
+    if (source && !withinLimits(source)) return
+    if (!untouched.current && !files.isSaved()) {
+      const previousId = localId.current
+      try {
+        await save(p, previousId, !background.current)
+        if (signal?.aborted || localId.current !== previousId || !files.persisted(previousId)) return
+        status('Sparat lokalt')
+      } catch {
+        const rescued = !signal?.aborted && (await files.hasRescue())
+        if (signal?.aborted || localId.current !== previousId || currentSong.current !== p) return
+        if (!rescued && !window.confirm(
+          'Kunde inte spara lokalt. Byt bara om du har en aktuell projektfil eller vill kasta dina osparade ändringar. Vill du byta låt ändå?',
+        )) return
+      }
     }
     let song = source
     try {
@@ -2407,9 +2415,8 @@ function Studio({
             current={timelineId.id === localId.current ? p : undefined}
             createOwner={untouched.current && (copied || failed) && timelineId.id === initialId}
             onCreated={() => {
-              if (localId.current === timelineId.id) {
+              if (localId.current === timelineId.id && files.persisted(timelineId.id)) {
                 untouched.current = false
-                files.persisted(timelineId.id)
                 status('Sparat lokalt')
               }
             }}
@@ -2951,7 +2958,11 @@ function Studio({
           <p>
             {untouched.current
               ? 'Det här projektet har ännu inte sparats lokalt.'
-              : 'Den tidigare låten finns kvar under Mina projekt. Den öppnas igen genom att du väljer den där.'}
+              : saved === 'Ej sparat'
+                ? 'De senaste ändringarna saknas i Mina projekt. Spara en projektfil och öppna den efter omstart.'
+                : saved === 'Sparar…'
+                  ? 'Studion försöker spara de senaste ändringarna innan du byter låt.'
+                  : 'Den tidigare låten finns kvar under Mina projekt. Den öppnas igen genom att du väljer den där.'}
           </p>
           {(msg || busy) && <p role="status">{busy || msg}</p>}
           <div className="actions">

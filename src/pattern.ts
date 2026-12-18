@@ -2,6 +2,7 @@ import type { Sound } from './music'
 export type PatternJob = {
   sound: Sound
   bpm: number
+  barSteps?: number
   signals: Float32Array[]
   zones?: { gain: number; offset: number; root: number; index: number }[]
 }
@@ -9,9 +10,13 @@ export type PatternJob = {
 export function drumCell(step: number, total: number) {
   return Math.min(Math.round(step), Math.ceil(total) - 1)
 }
+// Both the editor and playback use the last visible pad before a bar line.
+export function drumColumn(x: number, steps: number, total: number) {
+  return drumCell(x, Math.min(total, (Math.floor(x / steps) + 1) * steps))
+}
 // Only the onset wraps. A sample tail must never bleed into the start of the clip.
-export function struckAt(step: number, s: Sound) {
-  if (s.kind !== 0 || drumCell(step, (s.beats ?? Infinity) * 4) % 2 !== 1) return step
+export function struckAt(step: number, s: Sound, barSteps = 16) {
+  if (s.kind !== 0 || !s.swing || drumColumn(step, barSteps, (s.beats ?? Infinity) * 4) % 2 !== 1) return step
   const hit = step + (s.swing ?? 0) * 0.5
   return s.beats ? hit % (4 * s.beats) : hit
 }
@@ -35,7 +40,7 @@ function sine(phase: number) {
     i = base & (cycleSize - 1)
   return wavetable[i] + (wavetable[i + 1] - wavetable[i]) * (phase - base)
 }
-function sequence({ sound: s, bpm, signals, zones }: PatternJob) {
+function sequence({ sound: s, bpm, signals, zones, barSteps }: PatternJob) {
   const rate = 44100,
     step = (rate * 15) / bpm
   const frames = Math.ceil(step * s.beats! * 4)
@@ -63,7 +68,7 @@ function sequence({ sound: s, bpm, signals, zones }: PatternJob) {
   if (s.kind === 0) {
     for (const [x, n, , v] of s.notes!) {
       const data = signals[n]
-      const pos = Math.min(frames - 1, Math.round(struckAt(x, s) * step))
+      const pos = Math.min(frames - 1, Math.round(struckAt(x, s, barSteps) * step))
       const level = drumGain(s, n, v) * (!s.voice && !s.drums?.[n] && x % 4 !== 0 ? 0.8 : 1)
       const count = Math.min(data.length, frames - pos)
       // The master track panner already applies equal power to mono.

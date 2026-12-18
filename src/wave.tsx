@@ -85,15 +85,17 @@ function factor(s: Edit) {
   return s.linked ? 2 ** (s.pitch / 12) : s.tempo
 }
 async function process(buf: AudioBuffer, s: Edit, mono: boolean) {
-  const from = Math.floor(s.a * buf.length),
-    end = Math.ceil(s.b * buf.length)
+  // Snap the endpoints to the nearest frame. Rounding them outwards can
+  // make an exact 1.25 s selection one frame too long for the drum kit.
+  const from = Math.round(s.a * buf.length),
+    end = Math.round(s.b * buf.length)
   const count = s.action === 'keep' ? end - from : s.action === 'cut' ? buf.length - end + from : buf.length
   if (count < 1) throw Error('Markera ett kortare avsnitt så att det finns ljud kvar.')
   const speed = factor(s),
     expected = Math.max(1, Math.round(count / speed)),
     limit = rate * (mono ? 30 : 300)
   if (!Number.isFinite(expected)) throw Error('Kontrollera markeringen och tempot.')
-  // Rounding both selection boundaries outwards can add up to two source samples.
+  // Allow for rounding at both selection boundaries and resampling.
   if (expected > limit + Math.ceil(2 / speed))
     throw Error(mono ? 'Markera högst 30 sekunder för samplern.' : 'Resultatet får vara högst fem minuter.')
   const frames = Math.min(limit, expected)
@@ -282,8 +284,8 @@ export function Wave({
             node.current = null
           }
         }
-        node.current = n
         n.start()
+        node.current = n
         hear(true)
         return
       }

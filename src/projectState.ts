@@ -1,11 +1,13 @@
 import type { Song, Sound, Track, Cycle } from './music'
 
+// Optional @start:frames is a view of one recording, not another asset.
+export const drumFile = (id: string) => id.split('@', 1)[0]
 // A kit can hold a recording even after the source track has been deleted.
 export function soundFiles(sound: Sound) {
   const files: string[] = []
   if (sound.file) files.push(sound.file)
   if (sound.sampler) files.push(sound.sampler.file)
-  for (const id of sound.drums ?? []) if (id.startsWith('user-')) files.push(id)
+  for (const id of sound.drums ?? []) if (id.startsWith('user-')) files.push(drumFile(id))
   return files
 }
 

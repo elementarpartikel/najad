@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { plans, planSong } from './plans'
 import { grades, gradeOf } from './grades'
 import { downloadProject, detachedProject, openArchive, download, testStorage } from './storage'
-import { offline, StorageStatus } from './offline'
+import { offline, StorageStatus, useOffline } from './offline'
+import { PilotChecks, type CheckResult, type Probe } from './pilotCheck'
+import { PilotFile } from './pilotFile'
+import { PilotMic } from './pilotMic'
 import { tasks } from './composition'
 import type { Assignment } from './music'
 import { fresh, find, end, type Song } from './music'
 import { quiet, preview, unlock, play, halt } from './audio'
-import { Download, Headphones, BookOpen } from 'lucide-react'
+import { Download, Headphones, BookOpen, Mic, FileMusic } from 'lucide-react'
 
 type Open = { open: (song: Song, otherEdits?: boolean) => void }
 export function Library({ open }: Open) {
@@ -336,30 +339,51 @@ export function Inbox({ active, open, warn }: { active: boolean; warn: (v: boole
     </div>
   )
 }
-export function Pilot() {
+export function Pilot({ active }: { active: boolean }) {
+  const [file, setFile] = useState<Probe>('idle')
+  const [mic, setMic] = useState<Probe>('idle')
+  const microphone = useCallback((state: Probe) => {
+    // The test bass may still be audible after the offline check completes.
+    if (state === 'busy') quiet()
+    setMic(state)
+  }, [])
+  const testing = file === 'busy' || mic === 'busy'
   const [status, set] = useState(''),
     [busy, wait] = useState(false),
     [heard, check] = useState(false),
-    [ok, ready] = useState(false)
+    [result, record] = useState<CheckResult>()
+  const state = useOffline()
+  const ok = result?.sound && result.storage && result.cache && state === 'ready'
+  useEffect(() => {
+    if (result?.cache && state !== 'ready') {
+      record(undefined)
+      check(false)
+      set('Offlinestatusen ändrades. Vänta på Redo offline och kör kontrollen igen.')
+    }
+  }, [state, result])
   const generation = useRef(0)
-  useEffect(
-    () => () => {
+  const checking = useRef(false)
+  useEffect(() => {
+    if (!active) {
+      wait(false)
+      return
+    }
+    return () => {
       generation.current++
+      checking.current = false
       quiet()
-    },
-    [],
-  )
+    }
+  }, [active])
   async function run() {
+    if (checking.current || testing || !active || state === 'loading') return
+    checking.current = true
     const current = ++generation.current
     wait(true)
-    ready(false)
+    record(undefined)
     check(false)
-    set('Kontrollerar offlinepaket, lagring och ljud…')
+    set('')
     const [sound, storage, cache] = await Promise.all([
-      preview(find('Norrsken · Bas'), fresh(), () => {}).then(
-        () => true,
-        () => false,
-      ),
+      preview(find('Norrsken · Bas'), fresh(), () => {}).catch(() => false),
       testStorage().then(
         () => true,
         () => false,
@@ -367,12 +391,13 @@ export function Pilot() {
       offline().catch(() => false),
     ])
     if (generation.current !== current) return
-    ready(sound && storage && cache)
+    checking.current = false
+    record({ sound, storage, cache })
     set(
       [
         cache
           ? 'Offlinepaket klart'
-          : 'Offlinepaketet kunde inte verifieras. Anslut till nätet och välj Kontrollera offline → Försök igen.',
+          : 'Offlinepaketet kunde inte verifieras. Öppna Arkiv → Installera appen för att kontrollera status och försöka igen.',
         storage ? 'Provlagring klar' : 'Lagring misslyckades. Kontrollera profil och ledigt utrymme.',
         sound ? 'Ljud startat' : 'Kunde inte starta ljudet. Kontrollera ljudinställningarna.',
       ].join(' · '),
@@ -380,48 +405,83 @@ export function Pilot() {
     wait(false)
   }
   return (
-    <div className="pilotPanel">
-      <StorageStatus />
-      <div className="kicker">Före lektionen · varje elevprofil</div>
-      <h3>Prova med nätet avstängt</h3>
-      <p>
-        Installera via skolans HTTPS-adress. Vänta på Redo offline. Stäng appen, stäng av wifi och öppna igen.
-        Ställ in låg hörlursvolym.
-      </p>
-      <div className="planButtons">
-        <button className="primary" disabled={busy} onClick={run}>
-          <Headphones />
-          Kör kontroll med ljud
-        </button>
+    <div className="pilotPanel" hidden={!active}>
+      <div className="pilotHeading">
+        <div className="kicker">Inför lektionen · prova i varje elevprofil</div>
         <a href="./pilot.html" target="_blank" rel="noopener">
-          <BookOpen />
+          <BookOpen aria-hidden="true" />
           Öppna utskrivbar pilotguide
         </a>
       </div>
-      <p role="status">{status}</p>
-      {ok && (
-        <label className="tick">
-          <input type="checkbox" checked={heard} onChange={(e) => check(e.target.checked)} />
-          Jag hörde basen i hörlurarna
-        </label>
-      )}
-      <p role="status">
-        {ok && heard
-          ? 'Grundkontrollen är klar. Prova nu filbytet.'
-          : 'Vänta med pilotstart tills alla tre kontroller fungerar och ljudet hörs.'}
-      </p>
-      <ol>
-        <li>Hämta en uppgift i Lektionsbank. Öppna den via Arkiv → Öppna projekt.</li>
-        <li>
-          Skriv ett testsvar och välj Hämta elevsvar. Starta om offline och kontrollera både låten och den
-          hämtade filen.
-        </li>
-        <li>Prova Elevsvar på lärarens dator. Returnera en kommentar och öppna den på elevens dator.</li>
-      </ol>
-      <p>
-        Använd separata profiler och koder utan namn. Testa utan inspelningar. Lärarverktygen är öppna för
-        alla som använder profilen.
-      </p>
+      <div className="pilotGrid">
+        <section aria-label="Grundkontroll">
+          <h3>1. Kontrollera datorn</h3>
+          <p>Vänta på Redo offline. Sänk hörlursvolymen och kör kontrollen före och efter omstarten.</p>
+          <StorageStatus />
+          <div className="planButtons">
+            <button
+              className="primary"
+              disabled={testing || state === 'loading'}
+              aria-disabled={busy || undefined}
+              onClick={run}
+            >
+              <Headphones aria-hidden="true" />
+              Kör kontroll med ljud
+            </button>
+          </div>
+          <div role="status" aria-atomic="true">
+            <p>
+              {state === 'loading'
+                ? 'Vänta medan offlinepaketet kontrolleras.'
+                : busy
+                  ? 'Kontrollerar offlinepaket, lagring och ljud…'
+                  : status}
+            </p>
+            {ok && <p>{heard ? 'Grundkontrollen är klar.' : 'Bekräfta om du hörde basen.'}</p>}
+          </div>
+          {state === 'waiting' && (
+            <p>Spara, stäng alla Najad-fönster och öppna igen för att slutföra uppdateringen.</p>
+          )}
+          {state === 'uncontrolled' && <p>Spara och ladda om sidan på vanligt sätt innan du provar igen.</p>}
+          {ok && (
+            <label className="tick">
+              <input type="checkbox" checked={heard} onChange={(e) => check(e.target.checked)} />
+              Jag hörde basen i hörlurarna
+            </label>
+          )}
+        </section>
+        <PilotChecks result={result} heard={!!ok && heard} busy={busy || testing} file={file} mic={mic}>
+          <section aria-label="Filprov" data-state={file}>
+            <div className="kicker">
+              <FileMusic aria-hidden="true" /> Frivilligt
+            </div>
+            <h3>Prova en projektfil</h3>
+            <PilotFile active={active} disabled={busy || mic === 'busy'} onState={setFile} />
+          </section>
+          <section aria-label="Mikrofonprov" data-state={mic}>
+            <div className="kicker">
+              <Mic aria-hidden="true" /> Frivilligt
+            </div>
+            <h3>Prova mikrofonen</h3>
+            <PilotMic active={active} disabled={busy || file === 'busy'} onState={microphone} />
+          </section>
+        </PilotChecks>
+      </div>
+      <details>
+        <summary>Så provar du filbyte mellan elev och lärare</summary>
+        <ol>
+          <li>Hämta en uppgift i Lektionsbank. Öppna den via Arkiv → Öppna projekt.</li>
+          <li>
+            Skriv ett testsvar och välj Hämta elevsvar. Starta om offline och kontrollera både låten och den
+            hämtade filen.
+          </li>
+          <li>Prova Elevsvar på lärarens dator. Returnera en kommentar och öppna den på elevens dator.</li>
+        </ol>
+        <p>
+          Använd separata profiler och koder utan namn. Testa utan inspelningar. Lärarverktygen är öppna för
+          alla som använder profilen.
+        </p>
+      </details>
     </div>
   )
 }

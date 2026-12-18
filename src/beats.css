@@ -92,7 +92,7 @@
   border-radius: 7px;
 }
 .beatControls select[aria-label='Sparade beats'] {
-  max-width: min(100%, 210px);
+  max-width: min(100%, 250px);
 }
 .editor .beatPanel p {
   margin: 5px 0 0;

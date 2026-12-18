@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   archive,
   maxAudio,
@@ -58,9 +58,16 @@ class SavedWithoutLink extends Error {}
 class InvalidSave extends Error {}
 async function writeProject(song: Song, current?: Link) {
   const suggestedName = safeName(song.title) + '.najad'
-  const handle =
-    current?.handle ??
-    (await system.showSaveFilePicker!({ types, suggestedName, excludeAcceptAllOption: true }))
+  let handle = current?.handle
+  if (!handle) {
+    try {
+      handle = await system.showSaveFilePicker!({ types, suggestedName, excludeAcceptAllOption: true })
+    } catch (e) {
+      // Only a cancelled picker is silent. The drive can also abort write or close.
+      if (cancelled(e)) return
+      throw e
+    }
+  }
   if (!handle.name.toLowerCase().endsWith('.najad')) throw new InvalidSave('Använd ändelsen .najad')
   // Request write access in the user gesture, then check for changes before writing.
   const writable = handle as Handle & {
@@ -121,34 +128,79 @@ export function useProjectFiles(
 ) {
   const [connection, setLink] = useState<{ id: string; value: Link | undefined }>()
   const linked = connection?.id === id ? connection.value : undefined
-  const latest = useRef(song)
-  latest.current = song
+  // The token also changes on undo back to the exact same Song object. A delayed
+  // transaction from the previous visit must not certify this edit.
+  const edit = useMemo(() => ({ id, song }), [id, song])
+  const latest = useRef(edit)
+  const saved = useRef<typeof edit | undefined>(undefined)
   const revision = useRef(0)
   const restored = useRef<Link | undefined>(undefined)
-  const opening = useRef<{ id: string; link: Link } | undefined>(undefined)
+  const opening = useRef<{ id: string; link: Link; rescue?: typeof edit } | undefined>(undefined)
+  useLayoutEffect(() => {
+    latest.current = edit
+    saved.current = undefined
+    const pending = opening.current
+    if (pending?.rescue && pending.rescue !== edit) {
+      opening.current = undefined
+      setLink((old) => old?.value === pending.link ? { id: pending.id, value: undefined } : old)
+    }
+  }, [edit])
   function opened(target: string, link?: Link) {
     opening.current = link ? { id: target, link } : undefined
     ++revision.current
-    if (!link) return
+    // Drop the previous visit's handle before starting any asynchronous read.
+    // A quick return to the same id must not inherit an unpersisted rescue file.
     restored.current = undefined
-    setLink({ id: target, value: link })
+    setLink(link ? { id: target, value: link } : undefined)
   }
   function persisted(target: string) {
+    if (edit.id !== target || latest.current !== edit) return false
+    saved.current = edit
     rememberTab(target)
     const pending = opening.current
     if (pending?.id === target) {
       opening.current = undefined
-      void persistLink(target, pending.link)
+      if (!pending.rescue || pending.rescue === edit) void persistLink(target, pending.link)
+    }
+    return true
+  }
+  async function hasRescue() {
+    const pending = opening.current
+    if (pending?.rescue !== edit || latest.current !== edit) return false
+    try {
+      const { handle, size, fingerprint: expected } = pending.link
+      const file = await handle.getFile()
+      return file.size === size && (await fingerprint(file)) === expected &&
+        latest.current === edit && opening.current === pending
+    } catch {
+      return false
     }
   }
   async function attach(value: Link | undefined) {
-    // Saving a temporary tab copy to disk must not create an orphan link.
-    // Wait for its first edit or manual version to create a local owner.
-    opening.current = temporary && value ? { id, link: value } : undefined
+    // Keep a rescue file in this window until autosave catches up. Persisting
+    // its fresh fingerprint against an older song would let it overwrite the
+    // rescue file after reload without the normal conflict check.
+    if (latest.current !== edit) {
+      notify('Låten har ändrats under sparningen. Kontrollera filen och spara igen.')
+      return false
+    }
+    const defer = temporary || saved.current !== edit
+    opening.current = defer && value ? { id, link: value, rescue: temporary ? undefined : edit } : undefined
     ++revision.current
     restored.current = undefined
     setLink({ id, value })
     if (temporary) return true
+    if (defer && value) {
+      if (!(await persistLink(id, undefined))) return false
+      if (saved.current !== edit) {
+        notify(
+          'Sparat i ' + value.handle.name +
+            '. Filen är kopplad bara i det här fönstret. Nästa ändring bryter kopplingen om låten inte sparats lokalt.',
+        )
+        return false
+      }
+      return true
+    }
     return persistLink(id, value)
   }
   async function persistLink(target: string, value: Link | undefined) {
@@ -171,13 +223,12 @@ export function useProjectFiles(
     const request = ++revision.current
     if (connection?.id === id) return
     void projectLink(id)
+      .catch(() => undefined)
       .then((value) => {
-        if (request === revision.current) {
-          restored.current = value
-          setLink({ id, value })
-        }
+        if (request !== revision.current) return
+        restored.current = value
+        setLink({ id, value })
       })
-      .catch(() => {})
   }, [id])
   const [launches, queue] = useState<Handle[]>([])
   const pending = useRef<Pending | undefined>(undefined)
@@ -212,7 +263,7 @@ export function useProjectFiles(
     }
   }
   function offer(file: File, handle?: Handle) {
-    const p = latest.current
+    const p = latest.current.song
     if (
       p.tracks.length ||
       p.sections?.length ||
@@ -263,7 +314,7 @@ export function useProjectFiles(
         return
       }
       const result = await writeProject(song, copy ? undefined : linked)
-      if (await attach(result)) notify('Sparat i ' + result.handle.name)
+      if (result && (await attach(result))) notify('Sparat i ' + result.handle.name)
     } catch (e) {
       if (e instanceof SavedWithoutLink) {
         await attach(undefined)
@@ -277,7 +328,7 @@ export function useProjectFiles(
         } catch {
           notify('Projektet kunde inte sparas. Kontrollera dina senaste ändringar.')
         }
-      } else if (!cancelled(e))
+      } else
         notify(
           e instanceof InvalidSave || e instanceof IncompatibleProject
             ? e.message
@@ -297,6 +348,8 @@ export function useProjectFiles(
     attach,
     opened,
     persisted,
+    hasRescue,
+    isSaved: () => saved.current === edit,
     fallback,
     offer,
     choose,

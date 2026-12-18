@@ -6,7 +6,23 @@ const previousRelease = (key) =>
   /^(?:v2-)?(?:\d+-)?[a-f0-9]{14}$/.test(key.slice(prefix.length))
 // A waiting 0.11.5 worker must not recognise and delete this new install.
 const cacheName = prefix + 'v2-' + version.slice('najad-'.length)
+// A read exception can leave all file names in place. Keep the warning
+// across worker restarts until a full repair has read the actual contents.
+const recheck = new URL('.najad-recheck', self.registration.scope)
+let needsRepair = false
+// Integrity covers the bytes, but a browser also checks the media type before
+// running modules and loading stylesheets. HTML is supplied by the build.
+function usable(f, response) {
+  if (!response.ok) return false
+  if (!/\.(js|css|html|svg)$/.test(f)) return true
+  const type = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
+  if (f.endsWith('.html')) return type === 'text/html'
+  if (f.endsWith('.svg')) return type === 'image/svg+xml'
+  if (f.endsWith('.css')) return type === 'text/css'
+  return /^(?:(?:application|text)\/(?:x-)?(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/.test(type)
+}
 async function matches(f, response, preserve = true) {
+  if (!usable(f, response)) return false
   const hash = await crypto.subtle.digest(
     'SHA-256',
     await (preserve ? response.clone() : response).arrayBuffer(),
@@ -30,14 +46,18 @@ async function retrieve(f, req, previous, signal) {
   }
   // Reuse only bytes that match the new release, even from a legacy cache.
   if (previous && /\.(ogg|flac|wav)$/.test(f)) {
-    const old = await caches.match(req, { cacheName: previous, ignoreVary: true })
-    if (old && (await matches(f, old))) return old
+    try {
+      const old = await caches.match(req, { cacheName: previous, ignoreVary: true })
+      if (old && (await matches(f, old))) return old
+    } catch {
+      // An unreadable old cache is not a reason to block a new installation.
+    }
   }
   for (let attempt = 0; ; attempt++) {
     try {
       signal.throwIfAborted()
       const response = await fetch(req, { signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]) })
-      if (!response.ok) throw Error(f)
+      if (!usable(f, response)) throw Error(f)
       return response
     } catch (error) {
       if (signal.aborted || attempt >= 2) throw error
@@ -46,34 +66,42 @@ async function retrieve(f, req, previous, signal) {
   }
 }
 async function populate(repair = false) {
-  const existing = await caches.keys()
-  const store = await caches.open(cacheName)
-  const previous = existing.findLast(previousRelease)
+  let existing, store
   const remaining = files.slice()
   const controller = new AbortController()
-  const jobs = Array.from({ length: 10 }, async () => {
-    while (remaining.length) {
-      const f = remaining.shift()
-      const req = new Request(new URL(f, self.registration.scope), {
-        cache: 'reload',
-        integrity: integrity[f],
-        mode: 'same-origin',
-      })
-      if (repair && (await store.match(req, { ignoreVary: true }))) continue
-      const response = await retrieve(f, req, previous, controller.signal)
-      controller.signal.throwIfAborted()
-      await store.put(req, response)
-    }
-  })
+  let jobs = []
   try {
+    existing = await caches.keys()
+    store = await caches.open(cacheName)
+    const previous = existing.findLast(previousRelease)
+    jobs = Array.from({ length: repair ? 3 : 10 }, async () => {
+      while (remaining.length) {
+        const f = remaining.shift()
+        const req = new Request(new URL(f, self.registration.scope), {
+          cache: 'reload',
+          integrity: integrity[f],
+          mode: 'same-origin',
+        })
+        if (repair && (await intact(store, req, f).catch(() => false))) continue
+        const response = await retrieve(f, req, previous, controller.signal)
+        controller.signal.throwIfAborted()
+        await store.put(req, response)
+        if (repair && !(await intact(store, req, f))) throw Error(f)
+      }
+    })
     await Promise.all(jobs)
     // A deleted Cache object can still accept writes but is no longer addressable.
     if (!(await caches.has(cacheName))) throw Error('Offlinecachen försvann under installationen.')
+    if (repair || existing.includes(cacheName)) {
+      await store.delete(recheck)
+      needsRepair = false
+    }
   } catch (error) {
     remaining.length = 0
     controller.abort()
     await Promise.allSettled(jobs)
-    if (!repair && !existing.includes(cacheName)) await caches.delete(cacheName)
+    if (repair) await flagReadError(store)
+    else if (store && !existing.includes(cacheName)) await caches.delete(cacheName)
     throw error
   }
 }
@@ -95,45 +123,79 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || !event.request.url.startsWith(self.registration.scope)) return
   event.respondWith(
     (async () => {
-      const store = await caches.open(cacheName)
-      // Precached files are immutable and identical for all same-origin requests.
-      // A module request may send Origin even when the preload did not (Vary: Origin).
-      const hit = await store.match(event.request, { ignoreSearch: true, ignoreVary: true })
-      if (
-        !hit &&
-        event.request.mode === 'navigate' &&
-        new URL(event.request.url).pathname === new URL(self.registration.scope).pathname
-      )
-        return (await store.match('index.html', { ignoreVary: true })) || fetch(event.request)
-      return hit || fetch(event.request)
+      const path = new URL(event.request.url).pathname
+      const scope = self.registration.scope
+      const home = event.request.mode === 'navigate' && path === new URL(scope).pathname
+      let store
+      try {
+        store = await caches.open(cacheName)
+        // A module request may send Origin even when the preload did not (Vary: Origin).
+        const hit = await store.match(event.request, { ignoreSearch: true, ignoreVary: true })
+        if (hit) return hit
+        if (home) {
+          const index = await store.match('index.html', { ignoreVary: true })
+          if (index) return index
+        }
+      } catch {
+        if (home || files.some((f) => new URL(f, scope).pathname === path)) await flagReadError(store)
+      }
+      // A file can disappear after startup. Don't keep displaying a green
+      // status just because the network is currently covering the gap.
+      if (home || files.some((f) => new URL(f, scope).pathname === path)) await damaged()
+      return fetch(event.request)
     })(),
   )
 })
+async function damaged() {
+  if (repairing) return
+  const clients = await self.clients.matchAll({ type: 'window' })
+  if (!repairing) for (const client of clients) client.postMessage('damaged')
+}
+async function flagReadError(store) {
+  needsRepair = true
+  // A transient error listing or opening caches can happen before the first
+  // file is checked. Try once to retain the warning across worker restarts.
+  store ??= await caches.open(cacheName).catch(() => undefined)
+  await store?.put(recheck, new Response('1')).catch(() => {})
+}
+async function intact(store, req, name) {
+  const hit = await store.match(req, { ignoreVary: true })
+  return !!hit && matches(name, hit, false)
+}
 async function verify(names) {
-  const store = await caches.open(cacheName)
+  const store = await caches.open(cacheName).catch(() => undefined)
+  if (!store) {
+    await flagReadError()
+    await damaged()
+    return false
+  }
   const pending = names.slice()
   let ok = true
-  // Only an explicit pilot check scans the package. Bound concurrent reads even on large machines.
-  const reads = await Promise.allSettled(
+  let unreadable = false
+  // Keep the remaining queue running even when one disk read fails.
+  await Promise.all(
     Array.from({ length: Math.min(3, names.length) }, async () => {
       while (pending.length) {
         const name = pending.pop()
         const url = new URL(name, self.registration.scope)
-        const hit = await store.match(url, { ignoreVary: true })
-        if (!hit) ok = false
-        else if (!(await matches(name, hit, false))) {
+        try {
+          const hit = await store.match(url, { ignoreVary: true })
+          if (!hit) ok = false
+          else if (!(await matches(name, hit, false))) {
+            ok = false
+            // Discard only confirmed mismatches. Leave a possibly healthy
+            // file in place on an I/O error until we can replace it.
+            await store.delete(url, { ignoreVary: true })
+          }
+        } catch {
           ok = false
-          // Only a confirmed mismatch is discarded. The normal repair path fetches missing entries.
-          await store.delete(url, { ignoreVary: true })
+          unreadable = true
         }
       }
     }),
   )
-  if (reads.some((read) => read.status === 'rejected')) ok = false
-  if (!ok && !repairing) {
-    const clients = await self.clients.matchAll({ type: 'window' })
-    if (!repairing) for (const client of clients) client.postMessage('damaged')
-  }
+  if (unreadable) await flagReadError(store)
+  if (!ok) await damaged()
   return ok
 }
 // A verification can delete a corrupt entry. Finish those deletes before
@@ -181,14 +243,21 @@ self.addEventListener('message', (e) => {
     })
     e.waitUntil(repairing)
   }
-  if (e.data === 'check' && e.ports[0])
+  if (e.data === 'check' && e.ports[0]) {
+    // A quick key check cannot certify the contents while another tab
+    // repairs them. The repaired message triggers a fresh check in all tabs.
+    if (repairing || needsRepair) return e.ports[0].postMessage(false)
     e.waitUntil(
       caches
         .open(cacheName)
         .then(async (s) => {
           const keys = new Set((await s.keys()).map((x) => x.url))
-          e.ports[0].postMessage(files.every((f) => keys.has(new URL(f, self.registration.scope).href)))
+          e.ports[0].postMessage(
+            !repairing && !needsRepair && !keys.has(recheck.href) &&
+            files.every((f) => keys.has(new URL(f, self.registration.scope).href)),
+          )
         })
         .catch(() => e.ports[0].postMessage(false)),
     )
+  }
 })

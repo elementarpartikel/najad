@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { waitUntil } from './waitUntil.mjs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
@@ -63,7 +64,7 @@ try {
   const b = await open(true)
   await click(b, 'Mina projekt')
   await click(b, 'Nytt projekt')
-  await b.waitForFunction(async (id) => (await window.data('active')) !== id, original)
+  await waitUntil(b, async (id) => (await window.data('active')) !== id, original)
   await saved(b)
   const second = await b.evaluate(() => window.data('active'))
   await a.reload()
@@ -79,7 +80,7 @@ try {
     await click(b, 'Mina projekt')
     b.once('dialog', (d) => d.accept())
     await click(b.locator('article:not(.active)'), 'Radera ' + initial)
-    await b.waitForFunction(async (id) => !(await window.data('project:' + id)), original)
+    await waitUntil(b, async (id) => !(await window.data('project:' + id)), original)
     await b.keyboard.press('Escape')
     // Simulate a browser-restored tab whose project was deleted while it was closed.
     await b.evaluate((id) => sessionStorage.setItem('najad-tab-project', id), original)
@@ -101,7 +102,7 @@ try {
     main = await ctx.newPage()
     // Let Chrome release the actual lock before simulating a controlled delay.
     await main.goto(url + 'pilot.html')
-    await main.waitForFunction(
+    await waitUntil(main,
       async (id) => !(await navigator.locks.query()).held.some((l) => l.name === 'najad-project-' + id),
       second,
     )

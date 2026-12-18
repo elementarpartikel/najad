@@ -2,28 +2,15 @@ import { memo, type CSSProperties } from 'react'
 import { RotateCcw, Volume2 } from 'lucide-react'
 import { pads, type Song, type Sound } from './music'
 import { Range } from './components'
+import { personalNames } from './drumSources'
 import './drumMix.css'
 
-// Reuse short source files. A cut on the timeline is a view into a longer
-// recording, so require a trimmed source rather than playing the wrong part.
+// Reuse the same source list for all five rows.
 const sources = new WeakMap<Song, Map<string, string>>()
 function personalSounds(p: Song) {
   const cached = sources.get(p)
   if (cached) return cached
-  const files = new Map<string, string>()
-  for (const track of p.tracks) {
-    for (const { sound: s } of track.clips) {
-      if (s.file && p.assets[s.file] && s.seconds && s.seconds <= 1.25) files.set(s.file, s.name)
-      // Sampler sources are mono 44.1 kHz PCM16.
-      if (s.sampler && p.assets[s.sampler.file]?.size <= 44 + 55125 * 2)
-        files.set(s.sampler.file, s.sampler.name)
-    }
-  }
-  for (const t of p.tracks)
-    for (const { sound } of t.clips)
-      sound.drums?.forEach((id, i) => {
-        if (p.assets[id] && !files.has(id)) files.set(id, sound.name + ' · ' + pads[i])
-      })
+  const files = personalNames(p, pads)
   sources.set(p, files)
   return files
 }
@@ -47,16 +34,19 @@ export function DrumMix({
   sound,
   setLevels,
   setPan,
+  reset,
   audition,
 }: {
   p: Song
   sound: Sound
   setLevels: (v: number[]) => void
   setPan: (v: number[]) => void
+  reset: () => void
   audition: (n: number, s?: Sound) => void
 }) {
   const levels = sound.drumLevels ?? pads.map(() => 1)
   const pan = sound.drumPan ?? pads.map(() => 0)
+  const atDefault = levels.every((l) => l === 1) && pan.every((v) => v === 0)
   return (
     <div className="drumMix">
       <div className="drumChannels">
@@ -99,14 +89,13 @@ export function DrumMix({
         ))}
       </div>
       <div className="drumMixFoot">
-        <span>Mixen gäller hela klippet. Välj egna ljud på högst 1,25 s i radernas menyer.</span>
+        <span>
+          Mixen gäller hela klippet. Dubbelklicka på längre ljud i låten och beskär till högst 1,25 s.
+        </span>
         <button
           type="button"
-          disabled={levels.every((l) => l === 1) && pan.every((v) => v === 0)}
-          onClick={() => {
-            setLevels(pads.map(() => 1))
-            setPan(pads.map(() => 0))
-          }}
+          aria-disabled={atDefault}
+          onClick={atDefault ? undefined : reset}
         >
           <RotateCcw size={14} />
           Återställ mix

@@ -9,9 +9,7 @@ export const bankPrefix = 'najad.beat.v1.'
 export const maxBeats = 32
 const stepCount = (meter: BeatMeter) => (meter === '6/8' ? 12 : 4 * Number(meter[0]))
 
-export function drumColumn(x: number, steps: number, total: number) {
-  return drumCell(x, Math.min(total, (Math.floor(x / steps) + 1) * steps))
-}
+export { drumColumn } from './pattern'
 
 // A whole bar may straddle a looped selection. A short last bar or a
 // partially audible one must never overwrite hidden notes in a split clip.
@@ -147,10 +145,11 @@ export function readBeats(store: Storage) {
 export function saveBeat(store: Storage, beat: Beat) {
   const all = readBeats(store)
   if (all.length >= maxBeats) return { error: 'Mina beats är fullt. Radera ett beat för att få plats.' }
-  if (all.some((b) => b.name.toLowerCase() === beat.name.toLowerCase()))
+  const data = JSON.stringify({ ...beat, name: beat.name.trim() })
+  const valid = parseBeat(data)
+  if (!valid) return { error: 'Kontrollera namnet och att takten innehåller slag.' }
+  if (all.some((b) => b.name.normalize().toLowerCase() === valid.name.normalize().toLowerCase()))
     return { error: 'Namnet finns redan. Välj ett annat namn för din takt.' }
-  const data = JSON.stringify(beat)
-  if (!parseBeat(data)) return { error: 'Kontrollera namnet och att takten innehåller slag.' }
   const id = bankPrefix + crypto.randomUUID()
   store.setItem(id, data)
   return { id }

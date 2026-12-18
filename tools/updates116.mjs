@@ -25,6 +25,7 @@ const server = createServer((req, res) => {
   if (hold && key === 'licenses.txt') return pending.resolve(() => res.end(readFileSync(dir + key)))
   if (key.endsWith('.js')) res.setHeader('Content-Type', 'application/javascript')
   if (key.endsWith('.css')) res.setHeader('Content-Type', 'text/css')
+  if (key.endsWith('.svg')) res.setHeader('Content-Type', 'image/svg+xml')
   res.end(readFileSync(dir + key))
 })
 await new Promise((r) => server.listen(0, '127.0.0.1', r))

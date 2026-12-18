@@ -59,7 +59,8 @@ summary:focus-visible {
   z-index: 2;
 }
 .skip:focus {
-  top: 0;
+  top: 10px;
+  left: 10px;
 }
 header,
 footer,

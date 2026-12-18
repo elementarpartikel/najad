@@ -101,6 +101,64 @@ try {
   await clips.first().waitFor()
   assert(audio.equals(await wav()))
   assert.deepEqual(errors, [])
+  // A 2.30 s recording used to round the typed end up to 55,126 frames.
+  await newProject(page)
+  const upload = page.locator('input[accept^="audio/"]').first()
+  await upload.setInputFiles({ name: 'Lång.wav', buffer: tone(2.3), mimeType: 'audio/wav' })
+  await clips.first().dblclick()
+  await page.getByLabel('Markering slut', { exact: true }).fill('1.25')
+  await page.getByLabel('Ljudnamn', { exact: true }).fill('Exakt')
+  await click('Använd på klipp')
+  const trimmed = header(await download()).song.tracks[0].clips[0]
+  assert.equal(trimmed.sound.seconds, 1.25)
+  await click('Öppna trummaskin')
+  await row.selectOption({ label: 'Exakt' })
+  await click('Bastrumma, steg 1')
+  await click('Lägg till i låten')
+  await clips.nth(1).waitFor()
+
+  // A non-destructive trim skips 400 ms of silence. The saved drum must
+  // start immediately, stop after 200 ms, and retain the original asset.
+  await newProject(page)
+  const input = tone(1.1)
+  input.fill(0, 44, 44 + 17640 * 4)
+  await upload.setInputFiles({ name: 'Kort.wav', buffer: input, mimeType: 'audio/wav' })
+  await clips.first().waitFor()
+  const original = await download()
+  const meta = header(original)
+  const source = meta.song.tracks[0].clips[0]
+  source.offset = (0.4 * meta.song.bpm) / 60
+  source.len = (0.2 * meta.song.bpm) / 60
+  const json = Buffer.from(JSON.stringify(meta))
+  const prefix = Buffer.from('NAJ1....')
+  prefix.writeUInt32LE(json.length, 4)
+  const reopen = async (buffer) => {
+    await newProject(page)
+    await page
+      .locator('input[accept=".najad"]')
+      .setInputFiles({ name: 'Utsnitt.najad', mimeType: 'application/x-najad', buffer })
+    await clips.first().waitFor()
+  }
+  await reopen(Buffer.concat([prefix, json, input]))
+  await click('Öppna trummaskin')
+  await row.selectOption({ label: 'Kort.wav · utsnitt' })
+  await click('Bastrumma, steg 1')
+  await click('Lägg till i låten')
+  await clips.nth(1).waitFor()
+  await clips.first().press('Enter')
+  await page.keyboard.press('Delete')
+  await clips.nth(1).waitFor({ state: 'detached' })
+  const result = await download()
+  const hit = header(result).song.tracks.flatMap((t) => t.clips)[0].sound.drums[4]
+  assert.equal(hit, source.sound.file + '@17640:8820')
+  assert.equal(header(result).index.length, 1)
+  const rendered = await wav()
+  assert(rendered.subarray(44, 44 + 4 * 4000).some(Boolean))
+  assert(!rendered.subarray(44 + 4 * 9000).some(Boolean))
+  await reopen(result)
+  assert(rendered.equals(await wav()))
+  assert.deepEqual(errors, [])
+  console.log('Exakt 1,25 s och trimmat slag utan bortklippt start eller slut efter återöppning OK')
   console.log(
     'Eget stereoljud offline, längdgräns, radering, klipp ut/klistra in, lokal omladdning och projektfil med identisk WAV OK',
   )

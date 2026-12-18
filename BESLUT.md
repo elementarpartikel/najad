@@ -64,3 +64,40 @@
 ### Publicering av 0.12.0
 
 Huvudsidan i `landing/` har ett eget Netlify-projekt med basmapp `landing`, kommando `node verify.mjs` och publiceringsmapp `site`. Appen ligger kvar på https://najad-studio.netlify.app/ med rotens bygginställningar. Hemsidan behöver varken mikrofon, PWA eller ljudbibliotek. Vid domänbyte måste appadressen i huvudsidan och dess verifiering uppdateras. Behåll åtkomst till den ursprungliga appadressen så att användarna kan exportera lokala projekt innan de flyttar till den nya.
+
+## 0.12.1 – lokal rättningsversion den 18 december 2026
+
+- **Trummor och inspelningar på samma spår.** Välj signalväg efter spårets innehåll så att ett byte av startpunkt inte ändrar nivån. På blandade trumspår korrigeras ingången för mono och trummix före den gemensamma effektkedjan. Vanlig stereo behåller sin nivå. Separata effektkedjor skulle kosta mer och ändra hur ljuden påverkar en gemensam kompressor. En kvarstående avvägning är att spårpanoreringen på blandade spår kan påverka klangen i distorsion och förstärkare.
+- **Egna slag.** Spara utsnittets start och längd i sampel. En kort ljudkälla delas mellan rader och klipp. Långa inspelningar måste beskäras i vågformseditorn först så att en rad inte behöver avkoda en hel lektion. Tidslinjetrimning är återställbar och hela originalfilen följer med vid delning. Äldre appar kan sakna stöd för nya utsnitt.
+- **Redigering.** Behåll egna radval vid kitbyte. Ångra bevarar mix, instrument och toner tillsammans. Ctrl+A för noter är begränsat till pianorullen. I ett delat trumklipp får ett färdigt beat bara ersätta den valda hela takten. Den uttryckliga knappen Rensa tömmer hela mönstret.
+- **MIDI.** Exportera spelade slag med radnivå och gemensamt utrymme för accenter på kanal 10. Normalisera bara om ett anslag överskrider maxvärdet. Lås avrundning av trumanslag till rätt takt. MIDI återger inte panorering per rad, ljudfiler eller effektkedjor.
+- **Testmetod.** Använd `waitUntil` för asynkrona villkor i webbläsaren. Radera aldrig innan låset är ledigt. Inga undantag införs i appens låshantering. Standardprovet inkluderar även den separata huvudsidan. Webbsidan ingår inte i appens offlinepaket.
+
+## 0.12.2 – omstartsprov inför klassrummet
+
+- Nästa steg enligt projektplanen är prov på skolans utrustning. Därför ligger det nya provet i Pilot. Det är frivilligt och ändrar inte elevens startyta. Riktig omstart och hörsel bekräftas av den som håller i provet. En webbsida kan även ha laddats om eller öppnats i en annan flik. Vi anger därför inga automatiska slutsatser om datorns strömförsörjning eller hörlurar.
+- En enda markör per profil gör att inga testprojekt samlas på enheten. En ogiltig eller för gammal markör kan ersättas eller rensas. Rapporten är en lokalt genererad textfil med fasta rubriker, version och resultat. Inga låtuppgifter, tidsstämplar, maskinidentifierare eller nätadresser följer med. Samla uppgift om utrustning separat i lärarens protokoll vid behov.
+- När filen på disk är nyare än det lokala projektet efter ett lagringsfel har skydd mot överskrivning högre prioritet än bekväm återkoppling vid omstart. Ett avbrott i skrivningen ska också ge ett synligt fel. Avbruten filväljare lämnar tidigare koppling orörd.
+
+## 0.12.3 · 18 december 2026
+
+- En elev som redan räddat aktuell redigering till fil får byta låt när kvoten är full. Vid bytet kontrolleras storlek och innehåll mot den skrivna filen. Om filen saknas, har ändrats eller inte kan läsas krävs ett uttryckligt val att lämna osparat arbete. Nästa ändring bryter en ännu obekräftad räddningskoppling. Det kan behövas ett extra filval, men en tidigare lokal låt kan då aldrig ärva den nya kontrollsumman genom Ångra.
+- Vid ett läsfel kan en fil fortfarande gå att läsa senare. Behåll filen medan ett nytt exemplar saknas. Läs om innehållet vid reparation även med alla nycklar på plats. Det kostar tid när användaren väljer Försök igen och undviker full avläsning vid varje start.
+- Ett slumpvärde per dokument kompletterar tid och version i det lokala omstartsprovet. Det ingår inte i rapporten och är inte knutet till datorn. Webbläsaren kan endast bekräfta en ny sidstart och sin egen nätstatus. Läraren står för kontroll av fysisk omstart och hörlurar.
+- På blandade spår ger separata effektkedjor rätt ordning mellan panorering, förstärkare och eko. En gemensam kompressor skulle reagera på summan. Nu komprimeras samtidigt ljud i respektive väg för sig och de två kedjorna kräver mer resurser. Vid vanlig mono eller stereo behövs ingen dubblering. Projektformatet och biblioteket är oförändrade.
+
+## 0.13.0 · Klassrumsprov den 18 december 2026
+
+- Nästa praktiska steg i projektplanen är prov på skolans utrustning. Därför fick denna version frivilliga verktyg för fil och mikrofon i den befintliga lärardialogen. Ingen ny startdialog eller behörighetsfråga läggs till när en elev öppnar studion.
+- Filprovet använder en särskild kort och spelbar provlåt. Det kan göras även när en annan låt är öppen. Kontroll av exakt innehåll hindrar en äldre lyckad hämtning från att godkänna ett nytt försök. Lokal hämtning och läsning säger inget om rättigheten att skriva över en fil eller flytta den till en annan enhet.
+- Mikrofonprovet mäter nivå utan uppspelning eller ljudfil. Därför ingår varken röstbedömning eller kontroll av inspelningens kvalitet. En annan ljudkälla i rummet kan ge utslag. Använd hörlurar och ett lugnt rum.
+- Provresultaten gäller den aktuella lärardialogen. Vid omstart behöver användaren göra om relevanta prov. Det begränsar sparade uppgifter och minskar risken att en ny användare får ett tidigare resultat.
+
+## 0.13.1 · Skydda räddningsfiler och gör proven möjliga att upprepa
+
+- Vid projektbyte släpps föregående filkoppling direkt. En fil som användaren just valt får följa med. Sparad koppling återställs först efter lyckad läsning för den aktuella öppningen. Om läsningen misslyckas behöver eleven välja fil på nytt. Detta är viktigare än att spara ett klick vid full kvot.
+- Jämför, ändra och läs tillbaka omstartsmarkören i en och samma transaktion. Visa resultatet när transaktionen är klar. Behåll senaste bekräftelsen vid avbrott. En senare skrivning i en annan flik upptäcks vid nästa marköråtgärd. Ingen löpande synkronisering behövs.
+- Behåll snabb kontroll av filnycklar vid vanlig start. Svara negativt medan reparation pågår och efter lagringsfel. Försök spara en kontrollmarkering även när den första öppningen av cachen misslyckas. Om lagringen är helt spärrad lever varningen bara i den aktiva service workern.
+- Mikrofonprov, stämapparat och inspelning ber om samma ljudinställningar. Provet mäter nivå med korta intervall bara medan det är aktivt. Det sparar inga ljud. En mätning kan inte avgöra vad som orsakade ett ljud. Låt läraren bedöma kvaliteten med en separat provtagning.
+- Filprovet slutar vänta vid avbrott eller efter 15 sekunder. En redan påbörjad läsning hos en extern filleverantör kan slutföras senare. Dess resultat ignoreras. Tidsgränsen gäller enbart den lilla provfilen.
+- Inga nya beroenden eller ändringar av projektformatet. 0.13.1 är ett lokalt rättningsbygge.

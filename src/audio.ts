@@ -9,12 +9,36 @@ import { voiceByName } from './bank'
 import { automate, type Segment } from './curves'
 import { rack } from './effects'
 import { barLength, transpose, struckAt, type Cycle } from './music'
+import { drumSource } from './drumSources'
 
 let context: AudioContext
-export function unlock() {
-  context ??= new AudioContext({ latencyHint: 'interactive' })
-  if (context.state !== 'running') void context.resume()
+function device() {
+  if (!context || context.state === 'closed') context = new AudioContext({ latencyHint: 'interactive' })
   return context
+}
+export function unlock() {
+  const ac = device()
+  if (ac.state !== 'running') void ac.resume().catch(() => {})
+  return ac
+}
+// A suspended device may reject resume(), never settle, or stay suspended.
+// In particular, starting a buffer source is not proof of working audio.
+async function runningDevice(ac = device()) {
+  if (ac.state !== 'running') {
+    let timer: number | undefined
+    try {
+      await Promise.race([
+        ac.resume(),
+        new Promise<void>((_, reject) => {
+          timer = window.setTimeout(() => reject(Error('Ljudenheten svarade inte.')), 6000)
+        }),
+      ])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+  if (ac.state !== 'running') throw Error('Ljudenheten är pausad.')
+  return ac
 }
 const decoder = new OfflineAudioContext(2, 1, 44100)
 // Keep previews of an entire library from occupying hundreds of MB of RAM.
@@ -171,9 +195,11 @@ export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBu
   let kitAssets = ''
   for (const id of s.drums ?? []) {
     if (!id.startsWith('user-')) continue
-    if (!p.assets[id]) return Promise.reject(Error('Eget trumljud saknas'))
-    kitAssets += assetKey(p.assets[id]) + '|'
+    const blob = p.assets[drumSource(id).file]
+    if (!blob) return Promise.reject(Error('Eget trumljud saknas'))
+    kitAssets += assetKey(blob) + '|'
   }
+  const barSteps = barLength(p) * 4
   const key =
     'sequence:' +
     p.bpm +
@@ -181,6 +207,7 @@ export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBu
     shift +
     ':' +
     (s.sampler ? assetKey(p.assets[s.sampler.file]) : '') +
+    (s.swing ? barSteps + ':' : '') +
     kitAssets +
     patternKey(s)
   return cached(
@@ -189,6 +216,7 @@ export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBu
       const buf = await sequence(
         shift ? { ...s, notes: s.notes!.map(([x, n, l, v]) => [x, n + shift, l, v]) } : s,
         p.bpm,
+        barSteps,
         p.assets,
         s.sampler ? await decode(p.assets[s.sampler.file]) : undefined,
         signal,
@@ -212,17 +240,19 @@ function drumSample(s: Sound, n: number) {
 }
 async function drumBuffer(s: Sound, n: number, assets: Song['assets']) {
   const { file, gain, offset } = drumSample(s, n)
-  const own = file.startsWith('user-') ? assets[file] : undefined
-  if (!own && file.startsWith('user-')) throw Error('Eget trumljud saknas')
+  const view = file.startsWith('user-') ? drumSource(file) : undefined
+  const own = view && assets[view.file]
+  if (!own && view) throw Error('Eget trumljud saknas')
   return cached(
-    'hit:' + (own ? assetKey(own) : file) + ':' + offset + ':' + gain + ':' + (s.tone ?? 1),
+    'hit:' + (own ? assetKey(own) + ':' : '') + file + ':' + offset + ':' + gain + ':' + (s.tone ?? 1),
     async () => {
       const buffer = own ? await decode(own) : await sample(file)
       const src = buffer.getChannelData(0)
       const right =
         (own || file.startsWith('sonic:')) && buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : null
-      const start = Math.round(offset * 44100)
-      const buf = decoder.createBuffer(1, Math.min(src.length - start, 55125), 44100)
+      const start = view?.start ?? Math.round(offset * 44100)
+      if (start >= src.length) throw Error('Trumljudet börjar efter ljudfilens slut')
+      const buf = decoder.createBuffer(1, Math.min(src.length - start, view?.frames ?? 55125), 44100)
       const data = buf.getChannelData(0)
       const a = toneCoefficient(s.tone)
       let y = 0
@@ -238,12 +268,13 @@ async function drumBuffer(s: Sound, n: number, assets: Song['assets']) {
 async function sequence(
   sound: Sound,
   bpm: number,
+  barSteps: number,
   assets: Song['assets'],
   user?: AudioBuffer,
   signal?: AbortSignal,
 ) {
   signal?.throwIfAborted()
-  const job: PatternJob = { sound, bpm, signals: [] }
+  const job: PatternJob = { sound, bpm, barSteps, signals: [] }
   if (user) job.signals.push(user.getChannelData(0))
   else if (sound.kind === 0) {
     const buffers = await Promise.all([0, 1, 2, 3, 4].map((n) => drumBuffer(sound, n, assets)))
@@ -305,10 +336,16 @@ function panHit(ac: AudioContext, source: AudioNode, gain: GainNode, pan = 0) {
 // Independent note sources allow chords and simultaneous touchscreen input.
 let keySession = 0
 export function press(sound: Sound, p: Song, n: number, fail: () => void, velocity = 1) {
-  const token = keySession,
-    ac = unlock(),
-    node = ac.createBufferSource(),
+  const token = keySession
+  let ac: AudioContext, node: AudioBufferSourceNode, gain: GainNode
+  try {
+    ac = device()
+    node = ac.createBufferSource()
     gain = ac.createGain()
+  } catch {
+    fail()
+    return () => {}
+  }
   let released = false,
     started = false
   const stop = () => {
@@ -330,7 +367,8 @@ export function press(sound: Sound, p: Song, n: number, fail: () => void, veloci
       : zone
         ? sample(zone.file)
         : source(key, p)
-  void buffer
+  const ready = ac.state === 'running' ? buffer : Promise.all([buffer, runningDevice(ac)]).then(([b]) => b)
+  void ready
     .then((buf) => {
       if (token !== keySession) return
       node.buffer = buf
@@ -361,9 +399,11 @@ export function press(sound: Sound, p: Song, n: number, fail: () => void, veloci
     stop()
   }
 }
-// A stereo panner sends a centred pair to one side with a different
-// gain than a mono panner. Correct the gain, not the stereo image, when
-// the kit's row pans are the only reason that this track became stereo.
+// The equal-power calculation in renderPattern sends a centred hit to
+// each speaker at 1/sqrt(2). Feed the rack at the original mono level.
+export const clipGain = (sound: Sound) => (stereoKit(sound) ? Math.SQRT2 : 1)
+// Stereo panning needs a position-dependent correction to match the mono
+// pan law. Recordings that are already stereo must never get that correction.
 const kitCurve = Float32Array.from(
   { length: 1025 },
   (_, i) => 0.5 / Math.cos(((1 - Math.abs(i / 512 - 1)) * Math.PI) / 4),
@@ -389,7 +429,7 @@ function trackPan(ac: BaseAudioContext, input: GainNode, liveMono: boolean, spli
     pan.connect(normalized).connect(dry).connect(output)
     pan.connect(stereo).connect(output)
     let active: boolean | undefined
-    function update(_room: boolean, next: boolean, now: number) {
+    function update(next: boolean, now: number) {
       if (next === active) return
       // Stereo effects already upmix mono. Keep the existing level there.
       if (active === undefined) {
@@ -401,7 +441,12 @@ function trackPan(ac: BaseAudioContext, input: GainNode, liveMono: boolean, spli
       }
       active = next
     }
-    return { output, params: [position.offset], update, clear: () => position.stop() }
+    return {
+      output,
+      params: [position.offset],
+      update,
+      clear: () => position.stop(),
+    }
   }
   const params = [pan.pan]
   if (!liveMono) return { output: pan, params }
@@ -409,9 +454,9 @@ function trackPan(ac: BaseAudioContext, input: GainNode, liveMono: boolean, spli
   pan.connect(output)
   let previous: boolean | undefined
   let blend: { mono: GainNode; stereo: GainNode; active: boolean } | undefined
-  function update(hasRoom: boolean, active: boolean, now: number) {
-    if (!blend && hasRoom) {
-      // Only a mono track with Reverb needs both pan laws. Downmix before
+  function update(active: boolean, now: number, hasStereo: boolean) {
+    if (!blend && hasStereo) {
+      // Reverb and compression can turn mono into stereo. Downmix before
       // panning, so the dry level follows the same curve even at the edges.
       const monoPan = ac.createStereoPanner()
       monoPan.channelCount = 1
@@ -438,23 +483,29 @@ function trackPan(ac: BaseAudioContext, input: GainNode, liveMono: boolean, spli
   return { output, params, update }
 }
 function clearChannel(ch: Channel) {
-  ch.fx.clear()
-  ch.pan.clear?.()
+  for (const path of ch.paths) {
+    path.fx.clear()
+    path.pan.clear?.()
+  }
 }
-type Channel = {
-  previous?: Track
+type SignalPath = {
   envelope: GainNode
-  analysers?: AnalyserNode[]
   input: GainNode
   fx: ReturnType<typeof rack>
   gain: GainNode
   pan: ReturnType<typeof trackPan>
 }
+type Channel = {
+  previous?: Track
+  analysers?: AnalyserNode[]
+  paths: SignalPath[]
+  output: AudioNode
+}
 // With three or more inputs Web Audio can change the order of addition
 // between renders. A compressor can amplify even the rounding difference.
 // Fix the order for exports only, keeping live playback's graph small.
 function connectMix(ac: BaseAudioContext, channels: Map<string, Channel>, master: GainNode) {
-  let buses: AudioNode[] = Array.from(channels.values(), (ch) => ch.pan.output)
+  let buses: AudioNode[] = Array.from(channels.values(), (ch) => ch.output)
   if (ac instanceof OfflineAudioContext) {
     while (buses.length > 2) {
       const next: AudioNode[] = []
@@ -474,9 +525,13 @@ function connectMix(ac: BaseAudioContext, channels: Map<string, Channel>, master
 }
 function mixer(ac: BaseAudioContext, p: Song, data: Awaited<ReturnType<typeof prepare>>) {
   const stereoTracks = new Set<string>(),
+    monoTracks = new Set<string>(),
     pannedKits = new Set<string>()
-  for (const { id, c, buf } of data)
-    if (buf.numberOfChannels > 1) (stereoKit(c.sound) ? pannedKits : stereoTracks).add(id)
+  for (const { id, c, buf } of data) {
+    if (buf.numberOfChannels === 1) monoTracks.add(id)
+    else if (stereoKit(c.sound)) pannedKits.add(id)
+    else stereoTracks.add(id)
+  }
   const master = ac.createGain()
   const bus = p.mastering ? masterBus(ac, master) : undefined
   const output = bus?.output ?? master
@@ -493,21 +548,36 @@ function mixer(ac: BaseAudioContext, p: Song, data: Awaited<ReturnType<typeof pr
     }
   }
   const channels = new Map<string, Channel>()
-  for (const t of p.tracks) {
-    const splitKit = pannedKits.has(t.id) && !stereoTracks.has(t.id)
-    const liveMono = ac instanceof AudioContext && !stereoTracks.has(t.id) && !splitKit
+  function path(t: Track, stereo: boolean, splitKit: boolean): SignalPath {
+    const liveMono = ac instanceof AudioContext && !stereo && !splitKit
     const gain = ac.createGain(),
       envelope = ac.createGain()
     gain.connect(envelope)
-    const pan = trackPan(ac, envelope, liveMono, splitKit)
     const input = ac.createGain()
+    const pan = trackPan(ac, envelope, liveMono, splitKit)
     const pre = t.amp ? ampChain(ac, input, t.amp).output : input
-    channels.set(t.id, { envelope, input, fx: rack(ac, pre, gain, p.bpm, liveMono), gain, pan })
+    return { envelope, input, fx: rack(ac, pre, gain, p.bpm, liveMono), gain, pan }
+  }
+  for (const t of p.tracks) {
+    const stereo = stereoTracks.has(t.id)
+    const kit = pannedKits.has(t.id)
+    const mixed = stereo && (monoTracks.has(t.id) || kit)
+    // Native stereo and equal-power sources need different pan laws AFTER
+    // distortion and delay. Only duplicate processors when both are audible.
+    const first = path(t, stereo && !mixed, kit)
+    const paths = [first]
+    let output: AudioNode = first.pan.output
+    if (mixed) {
+      paths.push(path(t, true, false))
+      output = ac.createGain()
+      for (const signal of paths) signal.pan.output.connect(output)
+    }
+    channels.set(t.id, { paths, output })
   }
   connectMix(ac, channels, master)
   let project = p
   let segments: Segment[] = []
-  function plan(t: Track, ch: Channel, part: Segment) {
+  function plan(t: Track, ch: SignalPath, part: Segment) {
     if (!t.automation) return
     automate(ch.envelope.gain, t.automation.Volym, part)
     for (const param of ch.pan.params) automate(param, t.automation.Panorering, part, (v) => 2 * v - 1)
@@ -518,7 +588,7 @@ function mixer(ac: BaseAudioContext, p: Song, data: Awaited<ReturnType<typeof pr
     segments.push(part)
     for (const t of project.tracks) {
       const ch = channels.get(t.id)
-      if (ch) plan(t, ch, part)
+      if (ch) for (const signal of ch.paths) plan(t, signal, part)
     }
   }
   function update(song: Song) {
@@ -532,24 +602,28 @@ function mixer(ac: BaseAudioContext, p: Song, data: Awaited<ReturnType<typeof pr
     bus?.update(song.mastering, now)
     master.gain.value = song.master * 0.6
     for (const t of song.tracks) {
-      const ch = channels.get(t.id)
-      if (!ch) continue
-      ch.gain.gain.value = muted(t, song) ? 0 : t.volume * (groupFor(t, song)?.volume ?? 1)
+      const channel = channels.get(t.id)
+      if (!channel) continue
+      const volume = muted(t, song) ? 0 : t.volume * (groupFor(t, song)?.volume ?? 1)
+      for (const ch of channel.paths) ch.gain.gain.value = volume
       // Fader and solo changes must leave already scheduled ramps intact.
-      const prev = ch.previous
-      ch.previous = t
+      const prev = channel.previous
+      channel.previous = t
       if (prev && prev.pan === t.pan && prev.automation === t.automation && prev.effects === t.effects)
         continue
       const curves = remaining.length ? t.automation : undefined
-      const stereo = ch.fx.update(t.effects, now, t.automation)
-      ch.pan.update?.(!!t.effects?.some((e) => e.type === 'Reverb'), stereo, now)
-      for (const param of ch.pan.params) {
-        param.cancelAndHoldAtTime(now)
-        if (!curves?.Panorering?.points.length || curves.Panorering.disabled) param.setValueAtTime(t.pan, now)
+      for (const ch of channel.paths) {
+        const stereo = ch.fx.update(t.effects, now, t.automation)
+        ch.pan.update?.(stereo, now, !!t.effects?.some((e) => e.type === 'Reverb' || e.type === 'Kompressor'))
+        for (const param of ch.pan.params) {
+          param.cancelAndHoldAtTime(now)
+          if (!curves?.Panorering?.points.length || curves.Panorering.disabled)
+            param.setValueAtTime(t.pan, now)
+        }
+        ch.envelope.gain.cancelScheduledValues(now)
+        if (!curves?.Volym?.points.length || curves.Volym.disabled) ch.envelope.gain.setValueAtTime(1, now)
+        for (const part of remaining) plan(t, ch, part)
       }
-      ch.envelope.gain.cancelScheduledValues(now)
-      if (!curves?.Volym?.points.length || curves.Volym.disabled) ch.envelope.gain.setValueAtTime(1, now)
-      for (const part of remaining) plan(t, ch, part)
     }
   }
   update(p)
@@ -620,9 +694,11 @@ function schedule(
     node.buffer = buf
     node.loop = !!c.sound.beats
     node.playbackRate.value = ratio
-    node.connect(gain).connect(mix.channels.get(id)!.input)
-    // At centre a mono source enters the FX rack at unity on both channels.
-    const level = buf.numberOfChannels === 2 && c.sound.kind === 0 && c.sound.notes ? Math.SQRT2 : 1
+    const channel = mix.channels.get(id)!
+    const level = clipGain(c.sound)
+    const mono = buf.numberOfChannels === 1 || level !== 1
+    const path = (!mono && channel.paths[1]) || channel.paths[0]
+    node.connect(gain).connect(path.input)
     const fade = Math.min(0.003, duration / 3)
     gain.gain
       .setValueAtTime(0, t)
@@ -653,7 +729,7 @@ export function channelPeak(id: string) {
   if (!channel) return 0
   if (!channel.analysers) {
     const split = context.createChannelSplitter(2)
-    channel.pan.output.connect(split)
+    channel.output.connect(split)
     channel.analysers = [0, 1].map((i) => {
       const analyser = context.createAnalyser()
       analyser.fftSize = samples.length
@@ -711,17 +787,19 @@ export async function play(
   region?: Cycle,
 ) {
   halt()
-  const token = serial,
-    ac = unlock()
+  const token = serial
   const request = (preparing = { controller: new AbortController(), song: p })
-  let data: Awaited<ReturnType<typeof prepare>>
+  let data: Awaited<ReturnType<typeof prepare>>, ac: AudioContext
   try {
-    // Neither decoding nor synthesis needs the live audio device.
-    const [ready] = await Promise.all([
+    // Queue independent cache and worker jobs before constructing the device.
+    // Both calls still start synchronously in the original user gesture.
+    const [ready, running] = await Promise.all([
       prepare(p, region?.start ?? from, region?.end, request.controller.signal),
-      ac.state === 'running' ? undefined : ac.resume(),
+      runningDevice(),
     ])
     data = ready
+    ac = running
+    if (ac.state !== 'running') throw Error('Ljudenheten är pausad.')
   } catch (e) {
     if (token !== serial) return false
     request.controller.abort()
@@ -811,21 +889,30 @@ export function quiet() {
 }
 export async function preview(sound: Sound | Sound[], p: Song, ended: () => void) {
   quiet()
-  const token = ticket,
-    ac = unlock(),
-    buf = Array.isArray(sound) ? await renderPack(sound, p) : await source(sound, p)
-  if (token !== ticket) return
-  const node = (previewNode = ac.createBufferSource()),
+  const token = ticket
+  const ready = await Promise.all([
+    runningDevice(),
+    Array.isArray(sound) ? renderPack(sound, p) : source(sound, p),
+  ]).catch((error) => {
+    // A previous preview must not clear a newer selection on a late failure.
+    if (token === ticket) throw error
+  })
+  if (!ready || token !== ticket) return false
+  const [ac, buf] = ready
+  if (ac.state !== 'running') throw Error('Ljudenheten är pausad.')
+  const node = ac.createBufferSource(),
     gain = ac.createGain()
   node.buffer = buf
   node.playbackRate.value =
     !Array.isArray(sound) && sound.beats ? (buf.duration * p.bpm) / 60 / sound.beats : 1
-  gain.gain.value = 0.5 * p.master
+  gain.gain.value = 0.5 * p.master * (Array.isArray(sound) ? 1 : clipGain(sound))
   node.connect(gain).connect(ac.destination)
   node.onended = () => {
     if (token === ticket) ended()
   }
   node.start()
+  previewNode = node
+  return true
 }
 async function renderPack(parts: Sound[], p: Song) {
   const ac = new OfflineAudioContext(1, Math.ceil((44100 * 60 * 8) / p.bpm), 44100)
@@ -852,7 +939,7 @@ export function editorTransport(
   fail: () => void,
   region?: { offset: number; length: number },
 ) {
-  const ac = unlock(),
+  const ac = device(),
     sound = read(),
     unit = 15 / p.bpm,
     patternSteps = sound.beats! * 4,
@@ -933,8 +1020,6 @@ export function editorTransport(
     if (!stopped) bank.set(n, { id, buffer })
   }
   async function start() {
-    if (ac.state !== 'running') await ac.resume()
-    if (stopped) return
     const drums = sound.kind === 0
     const [data, buf] = await Promise.all([
       recording ? prepare(p, at, at + total / 4, controller.signal) : Promise.resolve([]),
@@ -942,8 +1027,10 @@ export function editorTransport(
         ? source({ ...sound, tone: undefined, level: undefined }, p, controller.signal)
         : Promise.resolve(null),
       drums ? Promise.all([0, 1, 2, 3, 4].map((n) => load(sound, n))) : null,
+      runningDevice(ac),
     ])
     if (stopped) return
+    if (ac.state !== 'running') throw Error('Ljudenheten är pausad.')
     if (recording) backing = mixer(ac, p, data)
     const bar = barLength(p) * 4
     const lead = recording && countIn ? bar : 0
@@ -1016,7 +1103,7 @@ export function editorTransport(
         for (let i = 0; i < 5; i++) void load(s, i).catch(failed)
         for (const span of spans)
           for (const [x, n, , v] of s.notes!) {
-            const onset = struckAt(x, s)
+            const onset = struckAt(x, s, bar)
             if (onset >= span.to) continue
             const start = Math.max(onset, span.from)
             const local = span.local + (start - span.from)

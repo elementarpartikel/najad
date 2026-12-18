@@ -2,6 +2,7 @@ import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
+import { waitUntil } from './waitUntil.mjs'
 
 // Use actual file handles in Chrome's isolated storage. Emulate only the OS
 // picker and launch event. No file on the user's computer is selected.
@@ -133,7 +134,7 @@ try {
   await btn('Lägg till Boom Bap')
   await page.keyboard.press('Control+s')
   await page.getByText('Sparar projektfil…', { exact: true }).waitFor({ state: 'hidden' })
-  await page.waitForFunction(async () => (await window.disk()).tracks.length === 2)
+  await waitUntil(page, async () => (await window.disk()).tracks.length === 2)
   await page.evaluate(async () => {
     const file = await (await navigator.storage.getDirectory()).getFileHandle('test.najad')
     const stream = await file.createWritable()
@@ -229,7 +230,7 @@ try {
   await page.bringToFront()
   // Chrome can report a closed tab before releasing its Web Lock. Never
   // request deletion while the browser still reports another owner.
-  await page.waitForFunction(
+  await waitUntil(page,
     async (id) => !(await navigator.locks.query()).held.some((l) => l.name === 'najad-project-' + id),
     copyId,
     { timeout: 30000 },

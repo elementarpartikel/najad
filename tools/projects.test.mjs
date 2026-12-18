@@ -2,11 +2,12 @@ import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { readFileSync } from 'node:fs'
+import { waitUntil } from './waitUntil.mjs'
 
 // Exercise the real TypeScript archive codec in memory. Browser tests cover the database.
 const server = await createServer({
   configFile: false,
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, watch: null, ws: false },
   optimizeDeps: { noDiscovery: true },
 })
 after(() => server.close())
@@ -199,4 +200,129 @@ test('Eget ljud i flera trumrader följer urval och historik, felaktig mix och s
     await assert.rejects(roundtrip(song({ ...sound, drumPan })))
   }
   await assert.rejects(roundtrip({ ...part, assets: {} }))
+})
+
+test('MIDI respekterar tysta och dämpade rader, accenter och taktslut', async () => {
+  const { midi, timelineNotes } = await load('midiFile.tsx')
+  const { parseMidi } = await import('midi-file')
+  const kit = library.find((s) => s.name === 'Kit Tabla')
+  const make = (notes, levels = [1, 0.25, 1, 1, 0]) =>
+    track(0, [clip({ ...kit, beats: 4, notes, drumLevels: levels }, 0, 100)])
+  const drum = make([
+    [0, 4, 1, 1],
+    [2, 1, 1, 1],
+    [4, 2, 1],
+    [8, 2, 1, 1.4],
+    [15.999, 3, 1, 1],
+  ])
+  const p = { ...fresh(), tracks: [drum] }
+  const events = async (t) => {
+    const data = parseMidi(new Uint8Array(await midi(p, [t]).arrayBuffer()))
+    let tick = 0
+    return data.tracks[1].flatMap((e) => {
+      tick += e.deltaTime
+      return e.type === 'noteOn' ? [[tick, e.noteNumber, e.velocity]] : []
+    })
+  }
+  assert.deepEqual(
+    timelineNotes(drum, p, true).map((n) => n[3]),
+    [0.25, 1, 1.4, 1],
+  )
+  assert.deepEqual(await events(drum), [
+    [240, 42, 23],
+    [480, 39, 91],
+    [960, 39, 127],
+    [1919, 38, 91],
+  ])
+  assert.deepEqual(
+    await events(
+      make([
+        [0, 2, 1, 91 / 127],
+        [4, 1, 1],
+        [8, 2, 1, 0.6],
+        [8, 2, 1],
+      ]),
+    ),
+    [
+      [0, 39, 91],
+      [480, 42, 32],
+      [960, 39, 127],
+    ],
+  )
+  assert.throws(() => midi(p, [make([[0, 4, 1]])]), /Inga toner/)
+})
+test('Swing i alla taktarter följer samma kolumn i rutnät, ljud och MIDI', async () => {
+  const { timelineNotes } = await load('midiFile.tsx')
+  const { renderPattern, drumColumn } = await load('pattern.ts')
+  for (const [meter, steps] of Object.entries({ '4/4': 16, '3/4': 12, '6/8': 12, '2/4': 8, '5/4': 20 })) {
+    const sound = {
+      kind: 0,
+      swing: 1,
+      beats: steps / 2,
+      notes: [
+        [steps - 0.01, 0, 1],
+        [2 * steps - 0.01, 0, 1],
+      ],
+    }
+    const t = track(0, [clip(sound, 0, 100)])
+    const notes = timelineNotes(t, { ...fresh(), meter }, true)
+    const pcm = renderPattern({ sound, bpm: 100, barSteps: steps, signals: [Float32Array.of(1)] })
+    assert.equal(drumColumn(steps - 0.01, steps, 2 * steps), steps - 1)
+    assert.equal(drumColumn(steps, steps, 2 * steps), steps)
+    assert.equal(notes.length, 2)
+    for (const [i, target] of [steps + 0.49, 0.49].entries()) {
+      assert(Math.abs(notes[i][0] - target) < 1e-8)
+      assert(pcm[Math.round(target * 6615)] > 0)
+    }
+  }
+})
+test('Ett trimmat eget slag delar ljudfil, bevarar utsnitt och har ett särskiljbart namn', async () => {
+  const { personalNames, drumSource } = await load('drumSources.ts')
+  const { pads } = await load('music.ts')
+  const id = 'user-' + crypto.randomUUID(),
+    id2 = 'user-' + crypto.randomUUID()
+  const file = (file) => ({
+    kind: 6,
+    name: 'Inspelning',
+    category: 'Eget ljud',
+    seconds: 55126 / 44100,
+    file,
+  })
+  const ref = id + '@17640:22050'
+  const beat = { ...library.find((s) => s.name === 'Kit Tabla'), drums: [ref, id2, '', '', ''] }
+  const source = track(6, [{ ...clip(file(id), 0, 120), offset: 0.8, len: 1 }, clip(file(id2), 1, 120)])
+  const drums = track(0, [clip(beat, 0, 120)])
+  const song = {
+    ...fresh(),
+    bpm: 120,
+    assets: { [id]: new Blob(['a']), [id2]: new Blob(['b']) },
+    tracks: [drums, source],
+  }
+  assert.equal(personalNames(song, pads).get(ref), 'Inspelning · utsnitt')
+  assert.deepEqual([...personalNames(song, pads, true).values()], ['Inspelning', 'Inspelning (2)'])
+  const copy = await roundtrip(selectedTracks(song, new Set([drums.id]), new Map()))
+  assert.equal(Object.keys(copy.assets).length, 2)
+  assert.deepEqual(drumSource(copy.tracks[0].clips[0].sound.drums[0]), {
+    file: id,
+    start: 17640,
+    frames: 22050,
+  })
+  assert.deepEqual(
+    [...personalNames(copy, pads, true).values()],
+    ['Kit Tabla · Öppen hi-hat', 'Kit Tabla · Hi-hat'],
+  )
+  for (const invalid of ['@1:0', '@-1:5', '@30000:30000', '@1:99999', '@2:3:4']) {
+    beat.drums[0] = id + invalid
+    await assert.rejects(roundtrip(song))
+  }
+  beat.drums[0] = 'sonic:future'
+  await assert.rejects(roundtrip(song), /ljud som saknas/)
+})
+
+test('Filproven väntar på ett sant svar även när första svaret är falskt', async () => {
+  let times = 0
+  const page = { evaluate: (fn, arg) => fn(arg) }
+  await waitUntil(page, async (n) => ++times === n, 2)
+  assert.equal(times, 2)
+  await assert.rejects(waitUntil(page, async () => false, null, { timeout: 20 }), /Tidsgräns/)
 })

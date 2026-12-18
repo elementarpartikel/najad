@@ -21,6 +21,7 @@ const server = createServer((req, res) => {
     html: 'text/html',
     js: 'application/javascript',
     css: 'text/css',
+    svg: 'image/svg+xml',
     webmanifest: 'application/manifest+json',
   }[key.split('.').pop()]
   if (type) res.setHeader('Content-Type', type)

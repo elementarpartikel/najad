@@ -18,7 +18,10 @@ for (const link of links) {
     assert([app, app + 'pilot.html', 'https://github.com/elementarpartikel/najad'].includes(link), link)
   else assert(files.includes(link), link)
 }
-for (const [, font] of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+const fonts = [...css.matchAll(/url\(["']?([^"')]+)["']?\)/g)]
+assert.equal(fonts.length, 2)
+for (const [, font] of fonts) {
+  assert(font.endsWith('.woff2'), font)
   assert(files.includes(font), font)
   assert(files.includes(font.replace('.woff2', '-LICENSE.txt')))
 }

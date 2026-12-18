@@ -11,6 +11,8 @@ Najad ska ge kommunens elever en kostnadsfri, svenskspråkig musikstudio. En ele
 
 ## Nästa etapper
 
+- **Klassrumsprov i 0.13.1.** Förbered provet i Lärarverktyg → Pilot, stäng studion, stäng av wifi och prova i samma elevprofil. Prova att hämta och välja samma provfil. Prova mikrofonen om den ingår i lektionen. Hämta rapporten, rensa markören och prova separat att spara och öppna en övningsfil. Testa också efter utloggning om skolans profiler återställs.
+
 - **Beatmaker och ljudbibliotek i 0.12.0.** Prova att en elev kan skapa en rytm, återanvända den med ett nytt trumset och lämna in en låt med ett eget trumljud utan nät. Jämför på liten skärm och med stora knappar. Se [STATUS.md](STATUS.md) för lokalt testläge.
 
 - **Kvalitetsarbete från 0.11.9.** Följ [fyndregistret](FYND.md). Kör kombinationsproven med fasta startvärden, gör oberoende motprov och lägg till det kortaste kända exemplet på varje nytt fel enligt [kvalitetskraven](KVALITETSKRAV.md).

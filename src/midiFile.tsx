@@ -16,6 +16,7 @@ import {
   type Song,
 } from './music'
 import { voiceByName } from './bank'
+import { drumGain } from './pattern'
 import { download } from './storage'
 
 const families = [
@@ -57,14 +58,7 @@ function convert(l: Lane, p: Song, at: number) {
       if (groups.at(-1)!.length === 512) groups.push([])
       const to = Math.min(x + len, start + size)
       if (++count > 30000) throw Error('För många överlappande toner.')
-      groups
-        .at(-1)!
-        .push([
-          pos - start,
-          l.drums ? n : bound(n - transpose(p), 0, 127),
-          to - pos,
-          velocity,
-        ])
+      groups.at(-1)!.push([pos - start, l.drums ? n : bound(n - transpose(p), 0, 127), to - pos, velocity])
       if (l.drums) break
       pos = to
     }
@@ -92,13 +86,16 @@ function convert(l: Lane, p: Song, at: number) {
 // Flatten the audible portion of each loop, including trims through a held note.
 export function timelineNotes(t: Track, p: Song, drums = false) {
   const result: Note[] = []
+  const barSteps = barLength(p) * 4
   for (const c of t.clips) {
     const s = c.sound
     if (!s.notes?.length || !s.beats || (s.kind === 0) !== drums) continue
     const period = 4 * s.beats
+    const audible = drums ? s.notes.filter(([, n]) => drumGain(s, n) > 0) : s.notes
+    if (!audible.length) continue
     for (let base = -((4 * c.offset) % period); base < 4 * c.len; base += period) {
-      for (const [x, n, len, v] of s.notes) {
-        const pos = base + struckAt(x, s),
+      for (const [x, n, len, v] of audible) {
+        const pos = base + struckAt(x, s, barSteps),
           start = Math.max(0, pos),
           to = Math.min(4 * c.len, pos + len, base + period)
         if (to <= start || (drums && pos < 0)) continue
@@ -107,14 +104,14 @@ export function timelineNotes(t: Track, p: Song, drums = false) {
           4 * c.start + start,
           drums ? [46, 42, 39, 38, 36][n] : bound(n + transpose(p), 0, 127),
           to - start,
-          v,
+          drums ? drumGain(s, n, v) : v,
         ])
       }
     }
   }
   return result
 }
-function midi(p: Song, tracks: Track[]) {
+export function midi(p: Song, tracks: Track[]) {
   const name = (s: string): MidiEvent => ({
     type: 'trackName',
     text: String.fromCharCode(...new TextEncoder().encode(s.slice(0, 120))),
@@ -130,6 +127,8 @@ function midi(p: Song, tracks: Track[]) {
       end,
     ],
   ]
+  const barSteps = barLength(p) * 4
+  let drumPeak = 1
   let index = 0,
     total = 0
   for (const t of tracks)
@@ -156,28 +155,25 @@ function midi(p: Song, tracks: Track[]) {
       const ch = !drums && channel >= 9 ? channel + 1 : channel
       const events: MidiEvent[] = []
       // Retriggering the same pitch ends its previous note on this channel.
-      const last = new Map<number, { start: number; off: MidiEvent }>()
+      const last = new Map<number, { start: number; on: MidiEvent & { type: 'noteOn' }; off: MidiEvent }>()
       for (const [x, n, len, v] of notes.sort(([a], [b]) => a - b)) {
-        const start = Math.round(x * 120),
+        // A very late attack must not round into the following bar at 480 PPQ.
+        const nextBar = (Math.floor(x / barSteps) + 1) * barSteps * 120
+        const start = drums ? Math.min(Math.round(x * 120), nextBar - 1) : Math.round(x * 120),
           stop = Math.max(start + 1, Math.round((x + len) * 120))
+        const velocity = drums ? (v ?? 1) : bound(Math.round((v ?? 1) * 127), 1, 127)
+        if (drums) drumPeak = Math.max(drumPeak, velocity)
         const prev = last.get(n)
         if (prev?.start === start) {
           prev.off.deltaTime = Math.max(stop, prev.off.deltaTime)
+          if (drums) prev.on.velocity = Math.max(prev.on.velocity, velocity)
           continue
         }
         if (prev) prev.off.deltaTime = Math.min(prev.off.deltaTime, start)
         const off: MidiEvent = { type: 'noteOff', channel: ch, noteNumber: n, velocity: 0, deltaTime: stop }
-        last.set(n, { start, off })
-        events.push(
-          {
-            type: 'noteOn',
-            channel: ch,
-            noteNumber: n,
-            velocity: bound(Math.round((v ?? 1) * 127), 1, 127),
-            deltaTime: start,
-          },
-          off,
-        )
+        const on: MidiEvent = { type: 'noteOn', channel: ch, noteNumber: n, velocity, deltaTime: start }
+        last.set(n, { start, on, off })
+        events.push(on, off)
       }
       events.sort(
         (a, b) => a.deltaTime - b.deltaTime || Number(b.type === 'noteOff') - Number(a.type === 'noteOff'),
@@ -193,6 +189,12 @@ function midi(p: Song, tracks: Track[]) {
       data.push([...lane, ...events, end])
     }
   if (data.length === 1) throw Error('Inga toner att exportera.')
+  // Use one scale for the shared drum channel. Imported velocities round-trip
+  // unchanged unless an accent actually needs headroom.
+  for (const lane of data)
+    for (const event of lane)
+      if (event.type === 'noteOn' && event.channel === 9)
+        event.velocity = bound(Math.round((event.velocity * 127) / drumPeak), 1, 127)
   return new Blob(
     [
       new Uint8Array(
@@ -281,7 +283,8 @@ export function MidiFiles({
         <>
           <p>
             Typ 1 · 480 PPQ. Toner, trummor, anslag, spårnamn, tempo och taktart. Ljudfiler och effekter ingår
-            inte. Högst 15 melodispår och en gemensam trumkanal.
+            inte. Högst 15 melodispår och en gemensam trumkanal. Tysta trumrader utelämnas. Radvolym och
+            accenter följer med som anslagsstyrka. Panorering följer inte med.
           </p>
           <select aria-label="Exportera MIDI-spår" value={id} onChange={(e) => pick(e.target.value)}>
             <option value="">Alla notspår ({playable.length})</option>

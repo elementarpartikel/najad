@@ -1,6 +1,37 @@
-# Najad Studio 0.12.0
+# Najad Studio 0.13.1
 
 En svenskspråkig musikstudio för Chrome. Inga elevkonton, externa typsnitt, analysverktyg eller molntjänster behövs. Inspelat och importerat ljud stannar på enheten när du arbetar i studion.
+
+## Nytt i 0.13.1
+
+- När du byter låt och återvänder till en äldre lokal version skyddas din räddningsfil även om läsningen av filkopplingen dröjer eller misslyckas.
+- Pilot behåller provresultatet vid tillfälliga lagringsfel. Filprovet kan avbrytas. Mikrofonprovet använder inspelningens inställningar och ger mer tid för tal med pauser.
+- Grundkontrollen behåller tangentbordsfokus. Rapporten är lättare att läsa med stor text och hög kontrast. Snabbkontrollen visar inte grönt under reparation av offlinepaketet.
+
+## Nytt i 0.13.0
+
+- I **Arkiv → Lärarverktyg → Pilot** kan du prova en lokal projektfil och mikrofonen. Båda proven är frivilliga. Du kan göra dem utan nät och utan att byta ut den öppna låten.
+- **Provrapport** visar vilka moment du har gjort. Hämta textfilen innan du stänger lärarverktygen. Den innehåller inga låtnamn, filnamn, ljud, elevuppgifter eller enhetskoder.
+- Om två flikar använder Pilot samtidigt varnar studion när den andra fliken har ändrat omstartsprovet. Den senast sparade provmarkören finns kvar.
+
+## Nytt i 0.12.3
+
+- **Vid full lagring** kan du spara en projektfil och byta låt. Öppna den sparade filen för att fortsätta efter omstart. Om du ändrar eller ångrar något innan den lokala sparningen hunnit ikapp släpper studion kopplingen till räddningsfilen.
+- **Försök igen** kontrollerar nu innehållet i offlinepaketet. Ha nätet på om en skadad fil behöver hämtas på nytt. I Pilot finns provrapporten kvar när du växlar till Lektionsbank och tillbaka i samma dialog.
+- **Ljud och redigering** har fått mjukare effektbyten och korrigerade nivåer på spår med både trummor och inspelningar. Snabba tangenttryck i pianorullens steginmatning får egna steg. Välj kortare notlängd om klippet är för kort.
+
+## Nytt i 0.12.2
+
+- **Arkiv → Lärarverktyg → Pilot** har ett frivilligt omstartsprov för elevdatorer och en lokal provrapport. Ingen elev behöver skapa ett konto.
+- Om en ljudfil eller annan del av offlinepaketet försvinner under arbetet kan studion nu varna direkt när den behövs. Pilot upptäcker även felaktiga innehållstyper för skript, stilmallar och HTML.
+- Om det står **Ej sparat** men du lyckas spara i en projektfil är filen din säkerhetskopia. Öppna den via **Arkiv** efter omstart. Studion skyddar den nyare filen från att kopplas till en äldre lokal låt. Avbruten skrivning visar ett felmeddelande.
+
+## Nytt i 0.12.1
+
+- **Steginmatning** i Beatmaker följer kvantiseringen ner till en sextondel. Välj ett finare rutnät eller förläng klippet om två steg inte får plats. I ett delat klipp gäller **Färdiga beats** den valda hela takten. **Rensa** gäller fortfarande hela mönstret.
+- Du kan ångra ett byte av trumset, ett ljudval och ändringar i Trummix. **Mina beats** visar taktarten och föreslår ett beat som passar låten.
+- **Egna trumljud** kan använda den del du klippt fram på tidslinjen ur en kort ljudfil. Hela originalfilen följer med i projektet. Om ljud utanför utsnittet ska tas bort före delning, dubbelklicka och beskär ljudet innan du väljer det i Trummix. Ta bort eventuella andra klipp som använder originalet. Öppna projekt med sådana utsnitt i 0.12.1 eller senare.
+- Trummor och inspelat ljud på samma spår håller jämnare nivå vid spolning, loopar och export. Swing vid taktstreck följer samma steg som visas i Beatmaker.
 
 ## Nytt i 0.12.0
 
@@ -114,11 +145,28 @@ Sedan 0.10.3 kontrolleras varje fils innehåll vid installationen. Vid fel välj
 
 ### Uppdatera från tidigare versioner
 
-Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.12.0** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
+Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.13.1** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
 
 ## Klassrumspilot
 
-Packa upp **Najad-Studio-0.12.0-klassrum.zip** separat. Öppna **Pilotguide.html** i Chrome eller skriv ut på A4. Guiden innehåller förberedelser, tre tidssatta förslag, ett elevblad och ett protokoll för gruppen. Samma guide finns i appen under **Arkiv → Lärarverktyg → Pilot**. Här går det också att prova offlinepaket, lokal skrivning och läsning samt ljud. Bekräfta själv att ljudet hörs. Kör detta med wifi avstängt efter omstart i varje elevprofil.
+Packa upp **Najad-Studio-0.13.1-klassrum.zip** separat. Öppna **Pilotguide.html** i Chrome eller skriv ut på A4. Guiden innehåller förberedelser, tre tidssatta förslag, ett elevblad och ett protokoll för gruppen. Samma guide finns i appen under **Arkiv → Lärarverktyg → Pilot**. Här går det också att prova offlinepaket, lokal skrivning och läsning samt ljud. Bekräfta själv att ljudet hörs. Kör detta med wifi avstängt efter omstart i varje elevprofil.
+
+### Omstartsprov på Chromebook
+
+1. Vänta på **Redo offline**. Kör kontrollen i **Pilot** på låg volym. Bekräfta basen om du hör den. Välj **Förbered omstartsprov** och invänta beskedet att markören sparats.
+2. Spara arbetet, stäng alla Najad-fönster och stäng av wifi. Öppna studion igen i samma profil inom 24 timmar. Gå tillbaka till Pilot och kör kontrollen igen.
+3. Bekräfta att du själv startade om utan wifi. Chrome måste också ha rapporterat frånkopplat läge sedan sidan öppnades. En omladdning räcker för att skapa en ny sida, så det är du som intygar att fönstren verkligen stängdes.
+4. Gör de frivilliga proven nedan om du behöver dem för lektionen.
+5. Välj **Hämta provrapport** före **Rensa provmarkör**. Rapporten är en textfil med appversion och kontrollresultat, även vid fel. Den innehåller inga låtnamn eller inspelningar. Markören innehåller version, tid och ett slumpvärde för sidstarten. Värdet stannar i profilen och ingår aldrig i rapporten. Efter ett dygn behöver provet förberedas på nytt.
+6. Prova separat att en lektionsfil kan hämtas, öppnas och lämnas tillbaka utan nät. Omstartsprovet ersätter inte filbytet.
+
+### Prova en fil och mikrofonen utan nät
+
+**Projektfil**. Välj **Hämta provfil**. Spara filen på datorn. Tryck på **Välj provfil** och leta upp filen med samma kod som visas i Pilot. Den innehåller en ny liten melodi med tre toner. Najad kontrollerar att innehållet stämmer och att filen går att läsa som ett projekt. Den öppna låten ligger kvar. Om läsningen dröjer kan du välja **Avbryt filprov**. Efter 15 sekunder avbryts läsprovet automatiskt. Om du stänger dialogen behöver du hämta en ny provfil. Du kan ta bort provfilen efteråt. Prova separat att skriva över en fil och överföra en uppgift till en annan enhet.
+
+**Mikrofon**. Sätt på hörlurar och välj **Testa mikrofon**. Tillåt åtkomst om Chrome frågar. Var först tyst och räkna sedan till tre när du får uppmaningen. Provet känner av en ökning i ljudnivån. Även annat ljud i rummet kan ge utslag. Provet bedömer varken tal eller ljudkvalitet. Inget ljud spelas in, sparas eller skickas vidare. Mätningen stannar automatiskt. Du kan också avbryta med knappen eller stänga lärarverktygen.
+
+**Rapport**. Kör grundkontrollen även om du bara vill rapportera ett fil- eller mikrofonprov. Ett avbrutet frivilligt prov står som ej genomfört. En misslyckad kontroll går också att dokumentera. Resultaten finns kvar när du tittar i Lektionsbank och går tillbaka till Pilot i samma dialog. Hämta rapporten innan du rensar omstartsmarkören eller stänger lärarverktygen. När du stänger dialogen försvinner provresultaten.
 
 ### Sex lektionsfiler
 
@@ -193,7 +241,7 @@ Välj **Arkiv → Importera MIDI-fil**. Markera önskade spår och välj **Öppn
 
 Varje spår delas upp per kanal. Instrumentet vid första tonen matchas till ett lokalt ljud. Trummor på kanal 10 fördelas på fem trumljud. Anslag och sustainpedal läses in. Långa partier delas i klipp på högst åtta takter eller 32 fjärdedelar. En ton över en klippgräns kan få ett nytt anslag. Tempoväxlingar, pitch bend och övrig MIDI-automation följer inte med.
 
-I **Exportera → MIDI-fil** väljer du ett eller alla notspår. Typ 1 med 480 pulser per fjärdedel. Exporten tar med klippens placering, upprepningar, trummor, anslag och låtens transponering, även på tystade spår. Högst 15 melodistämmor kan exporteras tillsammans. Trummor delar kanal 10. För att behålla exakta ljud, inspelningar och effekter, spara även ett Najad-projekt eller en färdig WAV-mix.
+I **Exportera → MIDI-fil** väljer du ett eller alla notspår. Typ 1 med 480 pulser per fjärdedel. Exporten tar med klippens placering, upprepningar, trummor, anslag och låtens transponering, även på tystade spår. Högst 15 melodistämmor kan exporteras tillsammans. Trummor delar kanal 10. Enskilda trumrader på noll procent utelämnas. Övriga får anslagsstyrka efter radens nivå och accent. Om något slag överskrider MIDI-gränsen skalas trumslagen gemensamt. För att behålla exakta ljud, inspelningar och effekter, spara även ett Najad-projekt eller en färdig WAV-mix.
 
 ### Noter och utskrift
 
@@ -335,7 +383,7 @@ Klicka för att rita, dra för att flytta, dra i högerkant för att ändra län
 
 ### Bygg ett beat
 
-Välj **Lägg till spår → Trummaskin**. I Beatmaker kan du börja med ett färdigt beat eller en tom takt. Klicka på **Lyssna** och dra över rutorna medan loopen går. Använd **Accent** eller skiftklick för ett starkare slag. Justera swing, byt trumljud i radens meny eller tysta raden. **Kopiera till nästa takt** ersätter nästa takt. Prova att ändra de sista slagen i kopian. När du byter trumset återställs ljudvalen per rad.
+Välj **Lägg till spår → Trummaskin**. I Beatmaker kan du börja med ett färdigt beat eller en tom takt. Klicka på **Lyssna** och dra över rutorna medan loopen går. Använd **Accent** eller skiftklick för ett starkare slag. Justera swing, byt trumljud i radens meny eller tysta raden. **Kopiera till nästa takt** ersätter nästa takt. Prova att ändra de sista slagen i kopian. Valda radljud följer med när du byter trumset. Välj **Trumset** på en rad för att återgå till det nya setets ljud.
 
 ### Mixa
 
@@ -418,7 +466,7 @@ node tools/bench.mjs --large --production
 
 GitHub Actions är konfigurerat för två parallella jobb vid push till main och pull requests. Båda bygger med Node 24. Lokalt används Chrome med tillfälliga testprofiler. Kör mot det färdiga bygget.
 
-- `npm test` kör Node-proven `unit.test.mjs`, `projects.test.mjs`, `audio114.test.mjs`, `maintenance118.test.mjs` och `model119.test.mjs`. Chrome-proven under `tools/` är `test.mjs`, `regression.mjs`, `offline-test.mjs`, `workflow.mjs`, `stability.mjs`, `editor114.mjs`, `review115.mjs`, `audio115.mjs`, `updates116.mjs` med och utan `--rollback`, `studio116.mjs`, `files116.mjs`, `roll116.mjs`, `sound116.mjs`, `audio117.mjs`, `ui117.mjs`, `library117.mjs`, `projects118.mjs`, `audio118.mjs`, `notes118.mjs`, `memory118.mjs`, `sequence119.mjs`, `record119.mjs` och `reverb119.mjs`. Det första jobbet kör även `cold-start.mjs`, `stage.mjs` och `stretch.mjs`.
+- `npm test` kör de Node- och Chromeprov som anges i [package.json](package.json). Där finns hela listan i körordning. Bland de senare proven finns `beat120.test.mjs`, `pilot122.mjs`, `review123.mjs`, `file130.mjs`, `mic130.mjs`, `pilot130.mjs`, `save131.mjs` och `pilot131.mjs`. Det första jobbet kör även `cold-start.mjs`, `stage.mjs` och `stretch.mjs`.
 - `npm run test:studio` kör det andra jobbets klassrums-, studio- och belastningsprov. Se [kvalitetskraven](KVALITETSKRAV.md) för alla delprov. Uppgradering från tidigare version provas lokalt med det äldre bygget.
 
 Testet i `stage.mjs` provar MIDI-filer, notredigering och utskriftsvy, stämning med en testton, inspelning, förstärkare och elevläge. Testet i `stretch.mjs` mäter både tonhöjd och längd i WAV-filer och kontrollerar bortklippning och tystnad. Biblioteken midi-file, abcjs och Signalsmith Stretch distribueras lokalt. Licenser finns i `dist/licenses.txt`.
@@ -429,7 +477,7 @@ Testet i `pilot.mjs` använder två rapporterade processorer och ett fönster p�
 
 Skoltestet kontrollerar simulerad MIDI, låtdelar, text, mastering, elevsvar och återkoppling. Det skapar även uppgiften i `checks/Sista-bussen.najad`. Med `--production` provar belastningstestet dessutom aktiverad mastering, låtdelar och följande text med två rapporterade logiska processorer.
 
-Klassrumstestet kontrollerar sångbearbetning med en testton, mikrofon, ackord, alla sex mallar, flermarkering, gruppmix, sparande och återöppning offline. Belastningstestet använder upprepade mönster i en importerad låt med 64 eller 144 klipp i Chrome med fyrdubblad CPU-bromsning. Kör ett test i taget. Använd `node tools/bench.mjs --large --production --runs=3` för att mäta första uppspelningen och omspelning från början i tre separata profiler. Lägg till `--baseline` för att jämföra med 0.11.9 i `checks/version-0119`. För en äldre jämförelse med 0.5 i `checks/version-05` finns `--old`.
+Klassrumstestet kontrollerar sångbearbetning med en testton, mikrofon, ackord, alla sex mallar, flermarkering, gruppmix, sparande och återöppning offline. Belastningstestet använder upprepade mönster i en importerad låt med 64 eller 144 klipp i Chrome med fyrdubblad CPU-bromsning. Kör ett test i taget. Använd `node tools/bench.mjs --large --production --runs=3` för att mäta första uppspelningen och omspelning från början i tre separata profiler. Lägg till `--baseline` för att jämföra med 0.13.0 i `checks/version-0130`. För en äldre jämförelse med 0.5 i `checks/version-05` finns `--old`.
 
 `clickToStartMs` mäter från klick till att ljudmotorn ber den första ljudkällan starta. `clickToSignalMs` mäter till den första avläsningen med signal i studions stereomätare. `clickToPauseMs` mäter till att knappen byter namn. `playMs` inkluderar även testverktygets väntan. Ingen av tiderna mäter ljudfördröjningen fram till hörlurarna. Prova biblioteket separat med `node tools/library117.mjs --measure` och lägg till `--old` för samma prov på 0.11.6. För att jämföra vågformer och klippredigering med 0.11.7 kör du `node tools/memory118.mjs` med och utan `--old`.
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { AudioLines, Drum, Library, ListMusic, Save, Shuffle, SlidersHorizontal, Trash2 } from 'lucide-react'
 import type { Note } from './music'
 import {
@@ -37,7 +37,6 @@ export function BeatButtons({
         <button
           key={id}
           disabled={recording}
-          aria-expanded={panel === id}
           aria-pressed={panel === id}
           onClick={() => change(panel === id ? undefined : id)}
         >
@@ -169,7 +168,7 @@ function BeatIdeas({ hits, meter, apply, blocked }: BeatProps) {
           Levande anslag
         </button>
       </div>
-      <p>
+      <p role="status">
         {blocked ||
           'Nytt komp ersätter takten. Variera och Gör ett fill lägger till slag. Levande anslag ändrar bara styrkan.'}
       </p>
@@ -183,13 +182,38 @@ function BeatBank({ hits, meter, apply, blocked, message }: BeatProps & { messag
   const [id, select] = useState('')
   const [deleteId, confirm] = useState('')
   const [problem, error] = useState(false)
+  const hint = useId()
+  const nameInput = useRef<HTMLInputElement>(null)
+  const deleteButton = useRef<HTMLButtonElement>(null)
+  const keepButton = useRef<HTMLButtonElement>(null)
+  const savedList = useRef<HTMLSelectElement>(null)
+  const applyButton = useRef<HTMLButtonElement>(null)
   const current = items.find((b) => b.id === id)
   const mismatch = current && current.meter !== meter
+  const asking = !!current && deleteId === id
+  // If a second tab changes the bank, don't steal focus from the name field
+  // or another control the user has moved to while the question was open.
+  const wasAsking = useRef(false)
+  useLayoutEffect(() => {
+    if (asking) keepButton.current?.focus()
+    else if (wasAsking.current && document.activeElement === document.body)
+      (current ? deleteButton : nameInput).current?.focus()
+    wasAsking.current = asking
+  }, [asking])
   function refresh(next?: string) {
     try {
       const all = readBeats(localStorage)
+      const first = all.find((b) => b.meter === meter) ?? all[0]
+      // Another tab can remove the last usable beat while its controls have focus.
+      const active = document.activeElement
+      if (
+        !first &&
+        (active === savedList.current || active === deleteButton.current || active === applyButton.current)
+      )
+        nameInput.current?.focus()
+      else if (active === applyButton.current && first?.meter !== meter) savedList.current?.focus()
       list(all)
-      select((prev) => next ?? (all.some((b) => b.id === prev) ? prev : (all[0]?.id ?? '')))
+      select((prev) => next ?? (all.some((b) => b.id === prev) ? prev : (first?.id ?? '')))
       error(false)
     } catch {
       error(true)
@@ -203,11 +227,13 @@ function BeatBank({ hits, meter, apply, blocked, message }: BeatProps & { messag
     }
     window.addEventListener('storage', changed)
     return () => window.removeEventListener('storage', changed)
-  }, [])
+  }, [meter])
   function save() {
     try {
       const saved = saveBeat(localStorage, { name: name.trim(), meter, notes: hits })
       if (saved.error) return message(saved.error)
+      // Clearing the name disables the save button and would drop focus.
+      nameInput.current?.focus()
       refresh(saved.id)
       rename('')
       message('Sparade ' + name.trim() + ' i Mina beats på den här enheten.')
@@ -229,6 +255,7 @@ function BeatBank({ hits, meter, apply, blocked, message }: BeatProps & { messag
     <div className="beatBody">
       <div className="beatControls">
         <input
+          ref={nameInput}
           aria-label="Namn på beat"
           placeholder="Namn på beat"
           value={name}
@@ -244,7 +271,9 @@ function BeatBank({ hits, meter, apply, blocked, message }: BeatProps & { messag
           Spara takt
         </button>
         <select
+          ref={savedList}
           aria-label="Sparade beats"
+          aria-describedby={hint}
           value={id}
           disabled={problem || !items.length}
           onChange={(e) => {
@@ -255,34 +284,37 @@ function BeatBank({ hits, meter, apply, blocked, message }: BeatProps & { messag
           {!items.length && <option value="">Inga sparade beats</option>}
           {items.map((b) => (
             <option key={b.id} value={b.id}>
-              {b.name}
+              {b.meter} · {b.name}
             </option>
           ))}
         </select>
         <button
+          ref={applyButton}
           disabled={problem || !!blocked || !current || mismatch}
           onClick={() => current && apply(current.notes)}
         >
           Använd i takt
         </button>
-        {current && deleteId === id ? (
+        {asking ? (
           <>
-            <button className="beatRemove" onClick={remove}>
+            <button ref={keepButton} aria-describedby={hint} onClick={() => confirm('')}>
+              Behåll
+            </button>
+            <button className="beatRemove" aria-describedby={hint} onClick={remove}>
               Bekräfta radering
             </button>
-            <button onClick={() => confirm('')}>Behåll</button>
           </>
         ) : (
-          <button disabled={problem || !current} onClick={() => confirm(id)}>
+          <button ref={deleteButton} disabled={problem || !current} onClick={() => confirm(id)}>
             <Trash2 aria-hidden="true" />
             Radera beat
           </button>
         )}
       </div>
-      <p>
+      <p role="status" id={hint}>
         {problem
           ? 'Mina beats kräver att lokal lagring är tillåten.'
-          : current && deleteId === id
+          : asking
             ? 'Radera ”' + current.name + '” från den här enheten? Det går inte att ångra.'
             : blocked ||
               (mismatch

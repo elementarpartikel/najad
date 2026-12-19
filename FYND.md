@@ -178,3 +178,9 @@ Sju nya fynd, inga återöppnade. Samtliga påvisades i 0.14.0. Ett namn som öv
 | N-080 | Arkitekturproblem | Verifierat | Korta klipp saknar utrymme för tonartsknapp. Elevläget gömde samtidigt verktygsradens alternativ i 0.14.0. | `ui141.mjs` delar vid första slaget. Öppna med tangentbordet i elevläge och jämför med normalt läge. |
 | N-081 | Arkitekturproblem | Verifierat | Klippdialogen använde bibliotekets förlyssning av hela ljudet utan klippets start och längd. | `ui141.mjs` mäter Web Audio-anrop för 1 och 15 slag och ett förlängt klipp med förskjuten start. Bibliotekets hela loop finns kvar. |
 | N-082 | Latent fel | Verifierat | Vid ett oktavsteg och exakt motsvarande tempokvot kunde en snabbare väg förbi tidssträckningen hoppa över kanttoningen och ge ett klick. | `audio140.mjs` mäter övergången i WAV och kontrollerar att noll halvtoner lämnar originalet i fred. |
+
+## Publicering av 0.14.1 · 20 december 2026
+
+| Id | Huvudklass | Status | Orsak och konsekvens | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-008 | Testproblem | Återöppnat och rättat | [GitHub Actions](https://github.com/elementarpartikel/najad/actions/runs/50552298360) väntade förgäves på Rain Neon. Det nya ackordprovet kunde fylla i sökfältet i det gamla biblioteket före avslutat projektbyte. | Vid 450 ms fördröjt projektlås var dialogen öppen och den nya sökrutan tom. Med befintliga `newProject(page)` var dialogen stängd och sökningen kvar. Samma prov utan fördröjning och de två efterföljande proven passerade lokalt. |

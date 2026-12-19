@@ -2,6 +2,7 @@ import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import { readFile, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import { newProject } from './newProject.mjs'
 
 const old = process.argv.includes('--old')
 const example = process.argv.includes('--example')
@@ -71,9 +72,7 @@ try {
     await page.keyboard.press('Escape')
     await key('C dur')
     assert.equal(await title.innerText(), names)
-    await click('Arkiv')
-    await click('Nytt projekt')
-    await click('Skapa nytt')
+    await newProject(page)
     await page.getByLabel('Sök loopar och ljud').fill('Rain Neon')
     await click('Lägg till Rain Neon')
     await openChords()

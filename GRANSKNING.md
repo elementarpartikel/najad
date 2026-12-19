@@ -591,3 +591,9 @@ En frekvensanalys av Rain Neon i biblioteket gav stöd för Dm – B♭ – Gm �
 - `chords141.mjs --example` exporterade ett projekt med två spår, spelade in resultatet i en WAV på 9,6 sekunder och kontrollerade återimport offline. Båda filerna ligger lokalt i checks. Separata prov för tonartsbyte, ångra, sparning, återställning, fortsatt redigering och förlyssning godkända.
 - Uppgradering 0.14.0 → 0.14.1 med 16 klipp, kallstart med stängd server och avstängt nät, `stage.mjs`, `stretch.mjs` och `key140.mjs --slow --screens` godkända. I tonartsprovet rapporterade Chrome två kärnor och CPU-bromsen sattes till fyra. Ljudet höjdes fem halvtoner och längden var fortsatt 9,6 s. Webbpaketets 848 filer och klassrumspaketets 7 filer motsvarade källorna enligt SHA-256.
 - Inga öppna fel bland de sju verifierade fynden. Fysisk Chromebook, verklig ljudutgång och hur eleverna uppfattar harmoniken återstår att pröva. Inget publicerat.
+
+### Publicering av 0.14.1
+
+GitHub och Netlify uppdaterades med 77fc76c. Publik huvudsida, demospelare, länk, PWA-manifest och 847 cacheposter verifierades i separat Chrome-profil. Efter omstart offline öppnades det sparade Rain Neon-projektet. Pilotprovet hittade sin markör och Poly Pluck kunde läggas till och spelas upp. Netlifys kontrollsummor för 846 filer var identiska med det lokala bygget. I licenses.txt skilde enbart kommentarmarkeringarna runt abcjs-licensen.
+
+Efter de sju produktfynden återöppnades testproblemet N-008 i GitHub Actions. Ett fördröjt lås i Chrome visade att provet skrev i det gamla sökfältet. Ackordprovet använder nu samma väntan på avslutat projektbyte som de tidigare rättade proven. Fördröjt och normalt byte passerade lokalt. Ingen ändring av appen.

@@ -13,6 +13,12 @@
 
 ## Ljud och undervisning
 
+### Tonart för loopar i 0.14.0
+
+`src/loopKey.ts` tolkar bibliotekets metadata. Automatiken väljer minsta förskjutning till projektets skala med bevarat dur eller moll. Vid sex halvtoner väljs nedåt. `Song.tonality` utan värde tillåter ett första automatiskt val i en tom låt eller med enbart trummor. Det uttryckliga valet `Ingen tonart` hindrar detta. `Song.autoLoops` styr nya ljudloopar och bibliotekets förhandslyssning. `Sound.loopPitch` kan vara `auto`, ett heltal från −12 till +12 eller saknas på äldre ljud. Vid ändring byts ljudbeskrivningen endast i det valda klippet. Import hämtar originalet från katalogen och bevarar det validerade valet.
+
+`loopPlan` i `audio.ts` ger förhandslyssning, uppspelning, redigering och export samma ljudkälla. Originalfil, mållängd och halvtoner styr återanvändning i förberedelser och ljudcache. `stretch.worker.ts` sköter omsampling och tidsanpassning i samma kö. Huvudtråden kan använda samma beräkning om arbetstråden inte är tillgänglig. Äldre effektloopar utan val följer tidigare uppspelningshastighet. Märkta effektloopar med ett nytt val håller tonhöjd och tempo åtskilda.
+
 `audio.ts` samordnar Web Audio, förlyssning, uppspelning och WAV. `pattern.ts` och syntesarbetaren skapar instrumentljud. `stretch.ts` anpassar tempo och `vocal.worker.ts` bearbetar sång. `effects.ts`, `amp.ts`, `master.ts` och `curves.ts` hanterar signalvägen. Använd ljudklockan för musikaliska händelser. Vid förberedelse delar kopior av samma ljud på ett jobb. Högst fyra sådana jobb körs samtidigt och filavkodning kan överlappa syntes. Klippordningen bevaras när resultatet sätts samman.
 
 `editor.tsx`, `score.tsx` och MIDI-importen delar tondata. Ändringar ska kunna återöppnas även efter omvandling mellan vyer. `teacher.tsx`, `classPilot.tsx`, `plans.ts`, `composition.tsx` och `academy.tsx` delar projektformatet med studion. Lägg till övningar utan att flytta sparade övningsindex.
@@ -70,3 +76,9 @@ Vite bygger `dist`. `tools/assets.mjs` skapar bland annat ikoner och lokala synt
 - `pilotFile.tsx` skapar en separat låt med tre toner och använder `archive` och `openArchive`. Den förväntade filen ligger tillfälligt i komponenten. Filstorleken jämförs före läsning och alla byte före tolkning. Nya klipp-id och spår-id skiljer provomgångarna åt. En annan lokal kopia av samma fil accepteras. Den normala vägen som aktiverar, kopplar och sparar ett projekt används aldrig. Ett sekvensnummer ogiltigförklarar sena läsningar vid avbrott, flikbyte eller efter 15 sekunder.
 - `pilotMic.tsx` begär åtkomst först vid knapptryckning. Den använder en egen AudioContext och en analysnod utan koppling till högtalare. Sedan 0.13.1 använder provet samma mikrofoninställningar som inspelning och stämapparat. Efter 300 ms uppvärmning används medianen av 20 bakgrundsmätningar. Fyra mätningar inom en sekund måste överstiga både dubbla medianen och 0,008. Nivån visas i decibel. Åtkomst har 15 sekunders tidsgräns. Efter beviljad åtkomst får ljudet fyra sekunder att starta. Taltiden är tio sekunder från uppmaningen. Vid döljning, avbrott, avslut eller byte av lärarflik stoppas spåren och ljudkontexten stängs. Om åtkomst beviljas senare stoppas även den strömmen.
 - `pilotCheck.tsx` skapar rapporten av fasta textval och appversion. Enbart grundkontrollen krävs för att kunna dokumentera även ett misslyckat prov. De frivilliga proven lagras aldrig i IndexedDB. I `storage.ts` jämförs markörens tid, start-id och version med det senast lästa värdet före rensning eller ersättning i samma skrivtransaktion. Även återläsningen ingår i samma transaktion. Vid konflikt visas det aktuella värdet. Om transaktionen avbryts behålls det senast kända läget. Andra flikar uppdateras när de själva gör ett provsteg.
+
+## Ackord och tonartsinformation i 0.14.1
+
+`composition.tsx` subtraherar projektets transponering när en följd skapas. `patternTitle.ts` jämför de lagrade symbolernas intervall och bastoner med noterna per takt och visar dem i den klingande tonarten. Tidslinje, klipprubrik, pianorulle och noteditor använder samma beräkning. Vid sparning använder de båda editorerna `editedPattern`. En ändrad ordning på samma toner tar inte bort en tonartsuppgift.
+
+`audio.preview` kan ta klippets längd och förskjutning i slag. Källans start och längd beräknas i buffertsekunder, nivåkurvan i uppspelad tid. `stretch.ts` tonar även kanterna när tonhöjdsändringen i sig ger exakt begärd längd. Råbufferten förblir orörd.

@@ -1,6 +1,27 @@
-# Najad Studio 0.13.1
+# Najad Studio 0.14.1
 
 En svenskspråkig musikstudio för Chrome. Inga elevkonton, externa typsnitt, analysverktyg eller molntjänster behövs. Inspelat och importerat ljud stannar på enheten när du arbetar i studion.
+
+## Prova Poly Pluck med Rain Neon
+
+1. Börja med en tom låt i 4/4 och lägg till **Rain Neon**. Kontrollera att låten står i **D moll** och att klippet visar **Dm**.
+2. Öppna **Ackordverktyg** och välj **D moll**, **Poly Pluck**, **Brutet ackord** och **Grundläge**. Låt **Fyrklanger** vara av.
+3. Välj **Dm – B♭ – Gm – A** under **Prova en följd** och tryck på **Lägg till ackordspår**. Lägg båda klippens början vid samma taktstreck. Spela de fyra takterna i en slinga.
+
+Lyssna efter ciss i sista takten. Den tonen i A-dur leder vidare till D i början. I andra takten innehåller G-dur ett B som ligger en halvton från B♭ i loopen. Prova att jämföra. Tonartsanpassningen flyttar hela ljudet lika många halvtoner. Den kan därför inte byta ett enskilt ackord i en ljudinspelning.
+
+Vid tonartsbyte följer automatiska ackordnamn de klingande tonerna. Om du redigerar tonerna så att namnet inte längre stämmer kan du ge klippet ett eget namn.
+
+## Tonartsanpassning i 0.14.0
+
+1. Lägg till **Rain Neon** i en tom låt. Låten får då tonarten D-moll. Det fungerar också om du redan har lagt trummor. Du kan själv välja **Tonart** i biblioteket eller vid spelkontrollerna. Välj **Ingen tonart** om du vill förhindra det första automatiska valet.
+2. Sök efter **Marimba Groove**. Med **Auto på** visas **C → F**. Förhandslyssna och klicka på namnet eller dra in loopen. Den höjs fem halvtoner med oförändrat tempo. F-dur är parallelltonart till D-moll. De delar toner, men ackord och frasering kan ändå krocka. Prova att lyssna tillsammans.
+3. Välj **Passar direkt** för att bara se märkta loopar vars ursprungliga tonart eller parallelltonart passar utan anpassning. Stäng av filtret för att hitta andra loopar igen.
+4. Klicka på tonarten i ljudklippet eller markera klippet och välj **Transponera loop** i verktygsraden. Prova **Auto**, **0 · originaltonart** eller ett eget värde mellan −12 och +12 halvtoner. **Provlyssna** spelar loopen. **Använd** sparar valet för det klippet. Ctrl+Z ångrar. Inga nya ljudfiler skapas.
+
+Auto för nya ljudloopar ändras i projektinställningarna. Befintliga Auto-klipp fortsätter att följa låtens tonart. Manuella värden ligger kvar. Välj **Låt även äldre tonartsmärkta loopar följa låten** om du vill anpassa tidigare projekt. På vissa äldre effektloopar följer tonhöjden tempot. En stjärna vid tonarten markerar dessa klipp.
+
+123 ljudloopar i biblioteket har tonart. Trummor, egna inspelningar och ljud utan tonartsuppgift får ingen automatisk förskjutning. Notklipp följer projektets tonart som tidigare. Stora ändringar kan påverka klangen. Använd 0.14.0 eller senare när du delar låtar med anpassade loopar. Äldre appar kan ignorera inställningen.
 
 ## Nytt i 0.13.1
 
@@ -145,11 +166,11 @@ Sedan 0.10.3 kontrolleras varje fils innehåll vid installationen. Vid fel välj
 
 ### Uppdatera från tidigare versioner
 
-Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.13.1** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
+Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.14.1** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
 
 ## Klassrumspilot
 
-Packa upp **Najad-Studio-0.13.1-klassrum.zip** separat. Öppna **Pilotguide.html** i Chrome eller skriv ut på A4. Guiden innehåller förberedelser, tre tidssatta förslag, ett elevblad och ett protokoll för gruppen. Samma guide finns i appen under **Arkiv → Lärarverktyg → Pilot**. Här går det också att prova offlinepaket, lokal skrivning och läsning samt ljud. Bekräfta själv att ljudet hörs. Kör detta med wifi avstängt efter omstart i varje elevprofil.
+Packa upp **Najad-Studio-0.14.1-klassrum.zip** separat. Öppna **Pilotguide.html** i Chrome eller skriv ut på A4. Guiden innehåller förberedelser, tre tidssatta förslag, ett elevblad och ett protokoll för gruppen. Samma guide finns i appen under **Arkiv → Lärarverktyg → Pilot**. Här går det också att prova offlinepaket, lokal skrivning och läsning samt ljud. Bekräfta själv att ljudet hörs. Kör detta med wifi avstängt efter omstart i varje elevprofil.
 
 ### Omstartsprov på Chromebook
 

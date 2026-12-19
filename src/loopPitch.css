@@ -1,0 +1,60 @@
+.lane button.clipKey {
+  position: absolute;
+  top: 7px;
+  padding: 0 3px;
+  height: 21px;
+  width: 42px;
+  border-radius: 5px;
+  background: #102035;
+  color: #fff;
+  font:
+    700 11px Inter,
+    sans-serif;
+  letter-spacing: 0;
+  border: 1px solid #ffffff55;
+}
+.lane button.clipKey:hover,
+.lane button.clipKey:focus-visible {
+  background: #263f54;
+  border-color: white;
+}
+.lane button.markedKey {
+  z-index: 3;
+}
+.splitting .clipKey {
+  pointer-events: none;
+}
+.tools button.tuneLoop {
+  font-size: 11px;
+  font-weight: 720;
+  padding: 0 3px;
+  color: var(--foam);
+}
+.loopPitchSelect {
+  display: grid;
+  gap: 8px;
+}
+.loopPitchSelect select {
+  width: 100%;
+  min-width: 0;
+}
+.pitchSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--raised);
+  padding: 14px;
+  gap: 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  margin: 16px 0;
+  flex-wrap: wrap;
+}
+.pitchSummary b {
+  display: block;
+  color: var(--foam);
+  font-size: 22px;
+}
+.pitchSummary span:last-child {
+  text-align: right;
+}

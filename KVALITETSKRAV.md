@@ -29,6 +29,8 @@ Följ [FYND.md](FYND.md). Låt en annan granskare pröva en alternativ förklari
 
 ## Vid ett nytt webbpaket
 
+I 0.14.0 ingår `tools/keys140.test.mjs`, `tools/audio140.mjs` och `tools/key140.mjs` i `npm test`. Kör även `node tools/key140.mjs --slow --screens` mot slutbygget. Provet mäter tonhöjd i ljuddata, jämför med originalet och kontrollerar både ett manuellt och ett automatiskt exemplar av samma ljud. Prova uppgradering med `node tools/upgrade.mjs 0.13.1` efter uppackning av 0.13.1 i `checks/version-0131`.
+
 Utgå från projektroten med Node 24 eller senare, installerade beroenden och lokal Chrome. Kör mot det färdiga bygget. Använd separata testprofiler. Stäng en testserver före ett nytt prov på samma port.
 
 | Prov | Godkänt resultat |
@@ -43,3 +45,5 @@ Utgå från projektroten med Node 24 eller senare, installerade beroenden och lo
 Kör `npm run test:studio` för belastnings- och klassrumsproven samt studioproven utom `stage.mjs` och `stretch.mjs` som körs separat. Bekräfta att klassrumspaketet innehåller precis samma sex lektionsfiler och guide som `pilot/` och att guideversionen stämmer med `dist/pilot.html`. Kontrollera före en framtida incheckning att alla nya källfiler och prov finns med. Bygg och kör testerna i en ren kopia före publicering.
 
 Kontrollera att testprofilen inte använder användarens projekt. Kontrollera webbpaketets sökvägar och SHA-256 mot det byggda innehållet. Skilj på lokal verifiering, fjärrkörning och fysisk pilot. Använd [Pilotguiden](pilot/Pilotguide.html) för den sista delen.
+
+Från 0.14.1 ingår `tools/chords141.mjs`, `tools/data141.mjs` och `tools/ui141.mjs` i `npm test`. De kan jämföra med ett sparat bygge i `checks/version-0140` via `--old`. `node tools/chords141.mjs --example` sparar även projekt och WAV i checks. Prova uppgradering med `node tools/upgrade.mjs 0.14.0`. På Chromebook, lyssna på Rain Neon och Poly Pluck tillsammans, dela en takt, kontrollera start och stopp i elevläge och öppna projektet igen utan nät.

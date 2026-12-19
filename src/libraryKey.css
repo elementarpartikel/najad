@@ -1,0 +1,74 @@
+.libraryKey {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 9px;
+  gap: 6px;
+  font-size: 11px;
+}
+.libraryKey > span {
+  flex: 1;
+  text-align: right;
+  color: var(--soft);
+  text-wrap: balance;
+}
+.libraryKey button {
+  font-size: inherit;
+  flex: none;
+  height: 29px;
+  gap: 5px;
+  border: 1px solid var(--line);
+  padding-inline: 8px;
+  color: #c1d6e5;
+}
+.libraryKey button:first-child {
+  color: var(--foam);
+}
+.libraryKey .lucide {
+  width: 14px;
+  height: 14px;
+}
+.app .libraryKey button[aria-pressed='true'] {
+  background: var(--foam);
+  color: var(--ink);
+}
+.app .libraryKey button[aria-pressed='true']:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -4px;
+}
+.soundName .soundInfo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.soundName .soundInfo > span {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.soundInfo strong {
+  font-weight: 580;
+  flex: none;
+}
+.soundInfo .keyChanged {
+  color: var(--foam);
+}
+.moreContrast .app .soundName .soundInfo,
+.moreContrast .libraryKey button:not([aria-pressed='true']) {
+  color: white;
+}
+@media (max-height: 570px) {
+  .libTop:has(.libraryKey) {
+    padding-bottom: 5px;
+  }
+  .libTop:has(.libraryKey) .tabs {
+    margin-bottom: 5px;
+  }
+  .libTop:has(.libraryKey) :is(.filters, .libraryKey) {
+    margin-top: 5px;
+  }
+  .libTop:has(.libraryKey) ~ .libFoot {
+    display: none;
+  }
+}

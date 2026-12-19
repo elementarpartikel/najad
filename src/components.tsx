@@ -33,11 +33,14 @@ import {
   Wind,
   UsersRound,
   KeyboardMusic,
+  ListFilter,
 } from 'lucide-react'
 import { arrangements } from './bank'
 import { library, colors, names, type Song, type Sound, type Clip, noteName, transpose, pads } from './music'
 import { preview, quiet, press } from './audio'
 import { requestWaveform } from './waveforms'
+import { compatibleLoop, firstLoopSetsKey, librarySound, loopLabel, projectKey } from './loopKey'
+import './libraryKey.css'
 
 export const icons = [
   Drum,
@@ -360,16 +363,21 @@ type SoundActions = {
 const SoundRow = memo(function SoundRow({
   s,
   bpm,
+  heardKey,
   liked,
   on,
   actions,
 }: {
   s: Sound
   bpm: number
+  heardKey: string
   liked: boolean
   on: boolean
   actions: RefObject<SoundActions>
 }) {
+  const original = s.kind !== 0 && s.key ? loopLabel(s, {}) || s.key : ''
+  const shifted = !!heardKey && original !== heardKey
+  const keyInfo = shifted ? `Från ${original} till ${heardKey}` : original || undefined
   return (
     <div
       className={'sound ' + (on ? 'audition' : '')}
@@ -383,6 +391,7 @@ const SoundRow = memo(function SoundRow({
       <Btn
         className="hear"
         label={(on ? 'Stoppa ' : 'Lyssna på ') + s.name}
+        aria-description={keyInfo}
         onClick={() => actions.current.listen(s)}
       >
         {on ? <Square fill="currentColor" /> : <Play fill="currentColor" />}
@@ -390,14 +399,22 @@ const SoundRow = memo(function SoundRow({
       <Btn
         className="soundName"
         label={(s.preset ? 'Spela med ' : 'Lägg till ') + s.name}
+        aria-description={keyInfo}
         onClick={() => actions.current.chooseSound(s)}
       >
         <span>
           <b>{s.name}</b>
-          <small>
-            {s.preset ? s.category + ' · Spelbar' : s.voice ? s.voice : s.category}
-            {!s.preset && (s.beats ? ' · ' + (s.bpm ?? bpm) + ' BPM' : ' · ' + s.seconds!.toFixed(1) + ' s')}
-            {s.key ? ' · ' + s.key : ''}
+          <small className="soundInfo">
+            <span>
+              {s.preset ? s.category + ' · Spelbar' : s.voice ? s.voice : s.category}
+              {!s.preset &&
+                (s.beats ? ' · ' + (s.bpm ?? bpm) + ' BPM' : ' · ' + s.seconds!.toFixed(1) + ' s')}
+            </span>
+            {keyInfo && (
+              <strong title={keyInfo} className={shifted ? 'keyChanged' : undefined}>
+                {shifted ? `${original} → ${heardKey}` : keyInfo}
+              </strong>
+            )}
           </small>
         </span>
         {s.preset ? <Piano className="presetIcon" /> : <Mini s={s} />}
@@ -422,6 +439,7 @@ export function Library({
   instrument,
   initialGroup,
   addPack,
+  onKeySettings,
 }: {
   p: Song
   add: (s: Sound) => void
@@ -430,24 +448,35 @@ export function Library({
   instrument: (s: Sound) => void
   initialGroup: string
   addPack: (parts: Sound[]) => void
+  onKeySettings?: () => void
 }) {
   const [packs, tabs] = useState(false)
   const [query, search] = useState(''),
     [category, filter] = useState('Alla'),
     [group, choose] = useState(initialGroup),
     [limit, more] = useState(40),
-    [only, starred] = useState(false)
+    [only, starred] = useState(false),
+    [compatible, matchKey] = useState(false)
+  const targetKey = projectKey(p)
+  const keyName = targetKey ? `${targetKey} · Auto ${p.autoLoops === false ? 'av' : 'på'}` : 'Välj tonart'
+  const loopTab = !packs && (group === 'Alla' || group === 'Loopar')
+  const keyFilter = loopTab && compatible ? targetKey : undefined
+  const inferKey = useMemo(() => !targetKey && firstLoopSetsKey(p), [p.tracks, p.tonality, p.autoLoops])
   const results = useRef<HTMLDivElement>(null)
   useEffect(() => {
     results.current?.scrollTo(0, 0)
     more(40)
-  }, [group, category, query, only])
+  }, [group, category, query, only, keyFilter])
   const [favorites, updateFavorites] = useProfileList(
     'hearts',
     (item): item is string => typeof item === 'string',
   )
   const [active, show] = useState('')
-  useEffect(() => () => quiet(), [])
+  // An old preview, even one still preparing, must not play under a new key.
+  useLayoutEffect(() => {
+    show('')
+    return () => quiet()
+  }, [p.tonality, p.autoLoops, p.bpm])
   useEffect(() => {
     const clear = () => show('')
     window.addEventListener('silence', clear)
@@ -460,7 +489,7 @@ export function Library({
       return
     }
     show(s.name)
-    preview('parts' in s ? s.parts : s, p, () => show('')).catch(() => {
+    preview('parts' in s ? s.parts : librarySound(s, p), p, () => show('')).catch(() => {
       error('Ljudet kunde inte spelas.')
       show('')
     })
@@ -503,13 +532,26 @@ export function Library({
             ({ s, text }) =>
               (group === 'Alla' || group === typeOf(s)) &&
               (!required || required.has(s.name)) &&
+              (!keyFilter || compatibleLoop(s, p)) &&
               tokens.every((x) => text.includes(x)),
           )
           .map((x) => x.s)
     const cats = Array.from(new Set(matching.map((s) => s.category))).sort((a, b) => a.localeCompare(b, 'sv'))
     const list = matching.filter((s) => category === 'Alla' || category === s.category)
     return { cats, list }
-  }, [packs, group, category, tokens, required])
+  }, [packs, group, category, tokens, required, keyFilter])
+  // A filtered-out preview has no Stop button. This also covers a changed
+  // favourite list in another tab and a shrinking window of rendered rows.
+  useLayoutEffect(() => {
+    if (!active) return
+    const visible = packs
+      ? filteredPacks.some((pack) => pack.name === active)
+      : list.some((s, i) => i < limit && s.name === active)
+    if (!visible) {
+      quiet()
+      show('')
+    }
+  }, [active, packs, filteredPacks, list, limit])
   return (
     <aside>
       <div className="libTop">
@@ -566,6 +608,45 @@ export function Library({
             ))}
           </div>
         )}
+        {loopTab && (
+          <div className="libraryKey">
+            <Btn
+              label={targetKey ? `${keyName}. Ändra tonart och automatisk anpassning` : keyName}
+              aria-description={
+                p.autoLoops === false
+                  ? 'Nya ljudloopar behåller tonarten'
+                  : 'Nya ljudloopar anpassas automatiskt'
+              }
+              aria-haspopup="dialog"
+              disabled={!onKeySettings}
+              onClick={onKeySettings}
+            >
+              <Music2 />
+              {keyName}
+              <ChevronDown />
+            </Btn>
+            {targetKey ? (
+              <Btn
+                label="Visa bara kompatibla loopar"
+                title="Visa loopar i låtens tonart eller parallelltonart före anpassning"
+                aria-description="Passar direkt i låtens tonart eller parallelltonart före anpassning"
+                aria-pressed={compatible}
+                onClick={() => {
+                  if (active) {
+                    quiet()
+                    show('')
+                  }
+                  matchKey(!compatible)
+                }}
+              >
+                <ListFilter />
+                Passar direkt
+              </Btn>
+            ) : (
+              <span>{inferKey ? 'Första ljudloopen med tonart styr' : 'Välj tonart för att filtrera'}</span>
+            )}
+          </div>
+        )}
       </div>
       {packs ? (
         <>
@@ -591,6 +672,7 @@ export function Library({
                     choose('Loopar')
                     filter('Alla')
                     starred(false)
+                    matchKey(false)
                   }}
                 >
                   <b>
@@ -639,6 +721,7 @@ export function Library({
                 key={s.name}
                 s={s}
                 bpm={p.bpm}
+                heardKey={s.key ? loopLabel(librarySound(s, p), p) : ''}
                 liked={liked.has(s.name)}
                 on={active === s.name}
                 actions={actions}
@@ -657,6 +740,7 @@ export function Library({
                     search('')
                     filter('Alla')
                     starred(false)
+                    matchKey(false)
                     choose('Alla')
                   }}
                 >

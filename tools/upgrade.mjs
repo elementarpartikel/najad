@@ -32,6 +32,8 @@ const previous = [
   '0.12.2',
   '0.12.3',
   '0.13.0',
+  '0.13.1',
+  '0.14.0',
 ].includes(process.argv[2])
   ? process.argv[2]
   : '0.9'
@@ -55,6 +57,8 @@ const startsEmpty = [
   '0.12.2',
   '0.12.3',
   '0.13.0',
+  '0.13.1',
+  '0.14.0',
 ].includes(previous)
 const port = 4192,
   url = 'http://127.0.0.1:' + port + '/'
@@ -170,6 +174,8 @@ try {
       '0.12.2',
       '0.12.3',
       '0.13.0',
+      '0.13.1',
+      '0.14.0',
     ].includes(previous)
   ) {
     const project = before.find((key) => key.startsWith('project:'))
@@ -203,7 +209,7 @@ try {
   await page.getByRole('button', { name: 'Arkiv', exact: true }).click()
   await page.getByRole('button', { name: 'Tillgänglighet', exact: true }).waitFor()
   console.log('Verifierade migrering och radering i testprofilen utan kvarvarande kopia.')
-  console.log(previous + ' → 0.13.1 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
+  console.log(previous + ' → 0.14.1 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
 } finally {
   await browser.close()
   await server.close()

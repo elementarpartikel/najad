@@ -41,10 +41,10 @@ const choices = [
   'Marimba',
 ]
 type Chord = { name: string; notes: number[] }
-function palette(key: string, seventh: boolean, inversion: number) {
+function palette(key: string, seventh: boolean, inversion: number, harmonic = false) {
   const index = Math.max(1, keyNames.indexOf(key)),
     root = (index - 1) % 12
-  const scale = index <= 12 ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, 10]
+  const scale = index <= 12 ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, harmonic ? 11 : 10]
   const tone = (n: number) => scale[n % 7] + 12 * Math.floor(n / 7)
   return scale.map((x, i): Chord => {
     const notes = Array.from({ length: seventh ? 4 : 3 }, (_, j) => 48 + root + tone(i + j * 2))
@@ -98,6 +98,14 @@ export function Chords({ p, add }: { p: Song; add: (s: Sound) => void }) {
     [error, warn] = useState('')
   const chords = palette(key, seventh, inversion),
     max = Math.min(8, Math.floor(32 / barLength(p)))
+  const suggestions = [
+    [0, 4, 5, 3],
+    [0, 3, 4, 0],
+    [5, 3, 0, 4],
+  ].map((list) => list.map((n) => chords[n]))
+  // The major dominant leads back to the tonic in minor. Keep the natural minor palette available.
+  if (keyNames.indexOf(key) > 12)
+    suggestions.push([chords[0], chords[5], chords[3], palette(key, seventh, inversion, true)[4]])
   useEffect(() => () => quiet(), [])
   function stop() {
     quiet()
@@ -239,13 +247,9 @@ export function Chords({ p, add }: { p: Song; add: (s: Sound) => void }) {
       </div>
       <div className="suggest">
         Prova en följd{' '}
-        {[
-          [0, 4, 5, 3],
-          [0, 3, 4, 0],
-          [5, 3, 0, 4],
-        ].map((list, i) => (
-          <button key={i} onClick={() => update(list.map((n) => chords[n]))}>
-            {list.map((n) => chords[n].name).join(' – ')}
+        {suggestions.map((list, i) => (
+          <button key={i} onClick={() => update(list)}>
+            {list.map((c) => c.name).join(' – ')}
           </button>
         ))}
       </div>

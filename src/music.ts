@@ -6,7 +6,7 @@ export const meters = ['4/4', '3/4', '6/8', '2/4', '5/4'] as const
 export const barLength = (p: Song) => (p.meter === '6/8' ? 3 : Number((p.meter ?? '4/4')[0]))
 export const roots = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
 export const keyNames = ['Ingen tonart', ...roots.map((n) => n + ' dur'), ...roots.map((n) => n + ' moll')]
-export function transpose(p: Song) {
+export function transpose(p: Pick<Song, 'tonality'>) {
   const index = keyNames.indexOf(p.tonality ?? '')
   if (index <= 0) return 0
   return ((index - 1 + (index > 12 ? 3 : 0) + 6) % 12) - 6
@@ -49,6 +49,8 @@ export type Sound = {
   pack?: string
   fx?: boolean
   key?: string
+  // Absent on legacy audio loops. A number is always relative to the original recording.
+  loopPitch?: 'auto' | number
   bpm?: number
 }
 export type Clip = { id: string; sound: Sound; start: number; offset: number; len: number }
@@ -102,6 +104,7 @@ export type Song = {
   bpm: number
   meter?: (typeof meters)[number]
   tonality?: string
+  autoLoops?: boolean
   cycle?: Cycle
   master: number
   tracks: Track[]

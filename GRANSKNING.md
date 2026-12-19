@@ -551,3 +551,43 @@ Windows och Chrome med syntetisk låt, 144 klipp, två rapporterade kärnor, fyr
 | 0.13.1 | 1734, 1298, 764 | 1298 | 251, 127, 136 | 136 |
 
 I studiosvitens enskilda mätning fick 0.13.1 först 1366 ms och sedan 143 ms. Med blandade spår och 25 kompressorer gav 0.13.0 i ett prov 1806 respektive 273 ms och 0.13.1 gav 1881 respektive 306 ms. De nya proven av båda versionerna varierar avsevärt och är långsammare än den äldre engångsmätningen. Inget tydligt stöd för en generell versionsskillnad. Mätaren är beroende av bildrutor. Hörbar latens, mikrofon, hörlurar, faktisk filbehörighet, ChromeVox och kallstart på en fysisk skol-Chromebook återstår.
+
+## 0.14.0 · Tonartsanpassning, 19 december 2026
+
+Utgångspunkt var 0.13.1 (874ede0). Tre underagenter arbetade separat med ljudvägen, biblioteket och verifiering. Huvudagenten ansvarade för tonartsregler, infogning, klipp, inställningar, lagring och slutbygge. Inga elevfiler eller användarprofiler användes.
+
+### Prov och motprov
+
+- En oberoende granskare provade alla 24 × 24 kombinationer av dur och moll. De fasta proven i `tools/keys140.test.mjs` räknar separat på varje märkt ljudloop i alla 24 tonarter. 123 ljudloopar omfattas. 61 har inbyggda effekter. Okända tonarter, enstaka ljud och trummor undantas. Import och sparning med de 26 lägena för respektive ljud provades separat i minnet, totalt 3 198 fall. Äldre klipp och manuella nollvärden hålls isär. Förfalskad tonartsmetadata får inte ersätta katalogens uppgift.
+- `tools/key140.mjs --slow --screens` med stängd server och avstängt nät gav D-moll från Rain Neon, och F-dur vid dragning av Marimba Groove. Ångra återställde det tomma läget. Ljudmätning gav fem halvtoners höjning och samma längd 9,6 s vid 100 BPM. Förlyssning, uppspelning och källorna som skickas till WAV stämde överens. Vi kontrollerade även olika inställningar för samma ljud, omstart, byte från en äldre fil och aktiv anpassning av den. Projektet innehöll inga nya ljudfiler.
+- `tools/audio140.mjs` mätte den färdiga stereofilen med en syntetisk 220 Hz-ton. Resultatet var 294 Hz, 165 Hz, 294 Hz och 220 Hz samt 183,5 Hz för en äldre effektloop med hastighetsanpassning från 120 till 100 BPM. Arbetstråd och reservväg gav samma data. Avbrott och återanvändning fungerade.
+- En underagent provade tangentbord, byte av tonart med aktivt filter, 1024 × 568 samt 480 × 720 med stora knappar och hög kontrast i utvecklingsläget. Huvudagenten granskade det färdiga biblioteket och klippens märkning i 1366 × 768. Ett lokalt lyssningsprov i `checks/Tonartsprov-0.14.0.najad` använder samma två ljud i originaltonart och med automatisk anpassning. Startanropet för dess fyra klipp kom efter cirka 448 ms första gången och 11 ms andra gången i en enskild körning med två rapporterade kärnor och fyrdubblad CPU-broms. Mätningen avser anrop i Web Audio, inte ljud ut till hörlurarna.
+- `npm run build` och `npm test` passerade, inklusive 42 Node-prov och 100 steg med frö 119 offline. 822 ljudfiler avkodades. Uppgradering från 0.13.1 bevarade testprojektet med 16 klipp. Kallstart med både Chrome och servern avstängda före omstarten fungerade utan nät. 847 poster i offlinepaketet och båda zip-arkiven verifierades med SHA-256. Inget publicerat.
+
+### Fynd
+
+Två nya id i [fyndregistret](FYND.md). N-074 berör automatval och N-075 testets öppningsbekräftelse. Båda är verifierade. Inga återöppnade, övertagna öppna eller kvarstående fynd i de berörda flödena. Äldre effektloopar med avvikande tempo har behållit tidigare uppspelning. Deras märkning visar att angiven tonart är originalets. Verklig ChromeOS-maskin, hörlurslatens, ljudkvalitet vid stora förskjutningar och många samtidiga unika loopar behöver prövas i skolan.
+
+### Slutprov på bygget
+
+Även `npm run test:studio`, `node tools/stretch.mjs`, `node tools/stage.mjs` och omproven för uppgradering och kallstart passerade. I belastningsprovet med 144 klipp kom första signalen på mätaren efter 356 ms vid första starten och 82 ms vid nästa. Ett separat lokalt prov med 12 spår à 12 klipp kördes offline i tvåkärnig profil med 4× CPU-broms. Rain Neon och Marimba Groove användes växelvis, först i Auto och sedan med −4, −3, −2, −1, +6, +1, +2, +3, +4 och −5 halvtoner. Första anropet till ljudkällan kom efter 1 156 respektive 781 ms. Spelklockan gick och inga sidfel rapporterades. De två proven har olika innehåll och mätpunkter. Båda är enstaka mätningar, inga garantier för en fysisk dator.
+
+## 0.14.1 · Oberoende granskning av lokala 0.14.0, 20 december 2026
+
+Utgångspunkt var det sparade bygget i `checks/version-0140`, med motsvarande källor i `checks/base141`. Tre underagenter undersökte separat ljud, lagring och gränssnitt. Huvudagenten undersökte ackorden, granskade ändringarna och körde slutproven. Chrome på Windows med tillfälliga profiler, syntetiska projekt och lokala biblioteksljud. Inga elevfiler. Sju nya fynd N-076–N-082 i [fyndregistret](FYND.md), inga återöppnade.
+
+### Poly Pluck och Rain Neon
+
+En frekvensanalys av Rain Neon i biblioteket gav stöd för Dm – B♭ – Gm – A under fyra takter. En annan färgning av sista ackordet är A7. Detta är en musikalisk tolkning. Bilden visar ett klippnamn men räcker inte för att avgöra vilken projekttonart som var vald. I en separat rekonstruktion av bildens följd byttes C-dur till D-moll. 0.14.0 visade C trots att de första klingande tonerna motsvarade F, A och C. På det nya bygget visar samma följd F · C · Dm · B♭ · F · B♭ · C · F. Bytet är reversibelt.
+
+- Underagenterna prövade namnen med andra metoder än webbläsarprovet. Huvudagenten upprepade funktionsprovet med 144 000 kombinationer i Node, inklusive omvändningar, tre- och fyrklanger, fem taktarter, fyra spelsätt, sparning och återgång. Det är ingen uppmätning av 144 000 ljudfiler.
+- Motprov under utveckling visade att manuellt sänkt ters kunde lämna kvar en dursymbol. Det ger nu ett neutralt namn när den gamla följden inte kan verifieras. Omkastade toner kunde även tappa märkningen. Sparningen räknar nu tonerna oberoende av ordning. Fasta prov finns i `keys140.test.mjs`.
+- Samma princip användes för ljud och gränssnitt. En sökning som behåller stoppknappen ska fortsätta spela. Ett förlängt klipp med förskjuten början ska kunna gå över loopgränsen. Ett oförändrat original ska inte tonas om. Vid exakt oktav och motsvarande tempo uppmättes hopp på cirka 0,127 och 0,267 av full skala i det syntetiska WAV-provet före rättning och noll efter.
+- En separat utvecklingsserver upptog först provport 4323. Efter stängning kunde samma test starta. Paketprovet observerar hörbar AudioContext separat från förrendering. En parallell förlyssning som avbröts under förberedelse av låten påverkade inte låtens uppspelning i ljudagentens motprov.
+
+### Slutprov
+
+- Bygge med typkontroll, `npm test` (43 enhetstester samt webbläsarprov) och `npm run test:studio` godkända. I det stora provet med 144 klipp uppmättes 309 ms till signal vid första start och 89 ms vid nästa. Enstaka mätning på testdatorn.
+- `chords141.mjs --example` exporterade ett projekt med två spår, spelade in resultatet i en WAV på 9,6 sekunder och kontrollerade återimport offline. Båda filerna ligger lokalt i checks. Separata prov för tonartsbyte, ångra, sparning, återställning, fortsatt redigering och förlyssning godkända.
+- Uppgradering 0.14.0 → 0.14.1 med 16 klipp, kallstart med stängd server och avstängt nät, `stage.mjs`, `stretch.mjs` och `key140.mjs --slow --screens` godkända. I tonartsprovet rapporterade Chrome två kärnor och CPU-bromsen sattes till fyra. Ljudet höjdes fem halvtoner och längden var fortsatt 9,6 s. Webbpaketets 848 filer och klassrumspaketets 7 filer motsvarade källorna enligt SHA-256.
+- Inga öppna fel bland de sju verifierade fynden. Fysisk Chromebook, verklig ljudutgång och hur eleverna uppfattar harmoniken återstår att pröva. Inget publicerat.

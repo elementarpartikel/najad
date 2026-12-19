@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent, type CSSProperties } from 'react'
 import { Play, Square, Undo2, Redo2, Copy, Trash2, Metronome, Repeat2, Volume2, VolumeX } from 'lucide-react'
 import { Btn, Range, tint, Keyboard } from './components'
+import { patternTitle } from './patternTitle'
 import {
   type Note,
   type Sound,
@@ -114,7 +115,9 @@ export function Pattern({
   const [voice, pick] = useState(initial?.voice || preset?.voice || '')
   const kind = voiceByName.get(voice)?.kind ?? defaultKind,
     drum = kind === 0
-  const [name, rename] = useState(initial?.name || preset?.name || names[kind] + ' 01')
+  const [name, rename] = useState(
+    () => (initial && patternTitle(initial, p)) || preset?.name || names[kind] + ' 01',
+  )
   const [level, volume] = useState(initial?.level ?? 1),
     [tone, filter] = useState(initial?.tone ?? 1)
   const [swing, groove] = useState(initial?.swing ?? 0)
@@ -419,7 +422,16 @@ export function Pattern({
     }
     let session: Session
     try {
-      session = editorTransport(backing, () => latest.current, at, take, countIn, take && click, failed, region)
+      session = editorTransport(
+        backing,
+        () => latest.current,
+        at,
+        take,
+        countIn,
+        take && click,
+        failed,
+        region,
+      )
     } catch {
       // Creating the audio device itself can fail before the async start.
       failed()

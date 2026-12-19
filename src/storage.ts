@@ -1,4 +1,5 @@
 import { compact, fitCycle } from './projectState'
+import { loopKey, validPitch } from './loopKey'
 import { drumSource } from './drumSources'
 import {
   normalizeStored,
@@ -435,6 +436,7 @@ export async function openArchive(file: Blob): Promise<Song> {
   )
   if (p.meter !== undefined) check(meters.includes(p.meter))
   if (p.tonality !== undefined) check(keyNames.includes(p.tonality))
+  if (p.autoLoops !== undefined) check(typeof p.autoLoops === 'boolean')
   if (p.cycle !== undefined) {
     check(range(p.cycle.start, 0, 99999.75) && range(p.cycle.end, p.cycle.start + 0.25 - 1e-9))
     p.cycle = fitCycle(p.cycle)
@@ -518,6 +520,8 @@ export async function openArchive(file: Blob): Promise<Song> {
         continue
       }
       const s = c.sound
+      if (s.loopPitch !== undefined)
+        check(validPitch(s.loopPitch) && !!s.file && !Object.hasOwn(p.assets, s.file))
       check(label(s.name) && range(s.kind, 0, names.length - 1) && Number.isInteger(s.kind))
       check(label(s.category))
       if (s.bars !== undefined)
@@ -576,7 +580,8 @@ export async function openArchive(file: Blob): Promise<Song> {
         else {
           const known = library.find((l) => l.file === s.file)
           if (!known) throw missingSound()
-          c.sound = known
+          if (s.loopPitch !== undefined) check(!!loopKey(known))
+          c.sound = s.loopPitch === undefined ? known : { ...known, loopPitch: s.loopPitch }
         }
       } else {
         // In 0.9 an omitted velocity in an exercise could be serialized as JSON null.

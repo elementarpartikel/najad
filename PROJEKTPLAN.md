@@ -11,6 +11,8 @@ Najad ska ge kommunens elever en kostnadsfri, svenskspråkig musikstudio. En ele
 
 ## Nästa etapper
 
+- **Tonartsanpassning i 0.14.0.** Prova Rain Neon följt av Marimba Groove utan nät på skolans enklaste Chromebook. Växla mellan Auto och originaltonart, lyssna på skarvar och kontrollera att samma inställningar finns kvar när låten öppnas på nytt. Prova även en äldre låt innan ni väljer att anpassa den.
+
 - **Klassrumsprov i 0.13.1.** Förbered provet i Lärarverktyg → Pilot, stäng studion, stäng av wifi och prova i samma elevprofil. Prova att hämta och välja samma provfil. Prova mikrofonen om den ingår i lektionen. Hämta rapporten, rensa markören och prova separat att spara och öppna en övningsfil. Testa också efter utloggning om skolans profiler återställs.
 
 - **Beatmaker och ljudbibliotek i 0.12.0.** Prova att en elev kan skapa en rytm, återanvända den med ett nytt trumset och lämna in en låt med ett eget trumljud utan nät. Jämför på liten skärm och med stora knappar. Se [STATUS.md](STATUS.md) för lokalt testläge.

@@ -338,7 +338,7 @@ dialog.large:has(.stage) {
     .tools > i,
     .toolsLeft > button:not(.addTrack)
   ),
-.student .tools button:not([aria-label^='Duplicera'], [aria-label='Ta bort klipp']),
+.student .tools button:not(.tuneLoop, [aria-label^='Duplicera'], [aria-label='Ta bort klipp']),
 .student
   .dock
   button:not(

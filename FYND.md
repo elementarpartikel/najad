@@ -157,3 +157,24 @@ Två nya id, inga återöppnade, övertagna öppna eller kvarstående bekräftad
 | N-073 | Latent fel | Verifierat | Tangenttryck och gitarrens referenston kunde kasta synkront när ljudenheten saknades. Annan anropsväg än N-056. | `review123.mjs` och `pilot131.mjs` simulerar en saknad ljudenhet, fångar sidfel och återställer ljudet. Gitarr och pianorulle kan användas igen. |
 
 Tio nya id, varav tre följdfel. Inga återöppnade id. Dataskyddet i provrapporten och de tidigare rättningarna för blandade ljudspår har inte krävt ändringar.
+
+## 0.14.0 · 19 december 2026
+
+| Id | Huvudklass | Status | Orsak och konsekvens | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-074 | Arkitekturproblem | Verifierat | I den första lokala 0.14.0-koden behandlades en ännu inte vald tonart och uttryckligt vald Ingen tonart lika när projektinställningar sparades. En elev som sparat inställningarna före första loopen kunde förlora automatvalet. | Två oberoende kodgranskare identifierade detta. Separata fältvärden bevarar avsikten. `key140.mjs` sparar, lägger in Rain Neon och drar in Marimba. `keys140.test.mjs` kontrollerar uttryckligt val och redan insatta toner. Den första varianten prövades genom kodläsning. |
+| N-075 | Testproblem | Verifierat | Det nya provet väntade på ett importerat projekt utan att besvara bekräftelsen vid byte från en låt med spår. | Väntan löpte ut vid titeln. Efter klick på Öppna kontrolleras titeln, originaltonhöjden och elevens aktiva val att anpassa tidigare klipp. Ingen bekräftelse togs bort ur produkten. |
+
+## 0.14.1 · 20 december 2026
+
+Sju nya fynd, inga återöppnade. Samtliga påvisades i 0.14.0. Ett namn som överlever en för hand ändrad ters är ett motprov inom N-076.
+
+| Id | Huvudklass | Status | Orsak och konsekvens | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-076 | Latent fel | Verifierat | Ackordverktyget lagrade namnen i skapandets tonart. Efter C-dur → D-moll stod C kvar fast F, A och C spelades. | `chords141.mjs --old` och omprov. Kontrollera tonerna mot symbolerna, inklusive bas i omvändningar. Eget namn, ändrad ters och återgång i `keys140.test.mjs`. |
+| N-077 | Arkitekturproblem | Verifierat | Pianorullen byggde om ett biblioteksljud utan tonart och paket. Noteditorn kopierade uppgifter även efter ändring. | `data141.mjs --old` och omprov med Strandlinje · Melodi. Gemensam sparregel, tonerna får ligga i annan ordning men en ändrad ton släpper tonartsuppgiften. |
+| N-078 | Latent fel | Verifierat | Ett första byte av tonart kunde se ut som ett taktbyte när 4/4 var implicit. Snabba nya byten saknade egen version. | `data141.mjs` jämför 0.14.0 och slutbygget. Tre tonartsbyten och separat ändring av Auto för nya loopar inom en minut. |
+| N-079 | Latent fel | Verifierat | Sökning kunde dölja stoppknappen medan ljudet fortsatte. | `ui141.mjs` visar skillnaden för en loop och ett paket. Förlyssningen fortsätter om träffen är kvar. |
+| N-080 | Arkitekturproblem | Verifierat | Korta klipp saknar utrymme för tonartsknapp. Elevläget gömde samtidigt verktygsradens alternativ i 0.14.0. | `ui141.mjs` delar vid första slaget. Öppna med tangentbordet i elevläge och jämför med normalt läge. |
+| N-081 | Arkitekturproblem | Verifierat | Klippdialogen använde bibliotekets förlyssning av hela ljudet utan klippets start och längd. | `ui141.mjs` mäter Web Audio-anrop för 1 och 15 slag och ett förlängt klipp med förskjuten start. Bibliotekets hela loop finns kvar. |
+| N-082 | Latent fel | Verifierat | Vid ett oktavsteg och exakt motsvarande tempokvot kunde en snabbare väg förbi tidssträckningen hoppa över kanttoningen och ge ett klick. | `audio140.mjs` mäter övergången i WAV och kontrollerar att noll halvtoner lämnar originalet i fred. |

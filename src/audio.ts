@@ -3,13 +3,14 @@ import { tailFrames, tailSeconds } from './levels'
 import { drumGain, stereoKit, toneCoefficient, type PatternJob } from './pattern'
 import { renderQueued, stretchQueued } from './patternQueue'
 import { generatePeaks } from '@waveform-playlist/core'
-import { type Song, type Sound, type Track, groupFor, muted, drumKit, end, bound } from './music'
+import { type Clip, type Song, type Sound, type Track, groupFor, muted, drumKit, end, bound } from './music'
 import { ampChain } from './amp'
 import { voiceByName } from './bank'
 import { automate, type Segment } from './curves'
 import { rack } from './effects'
 import { barLength, transpose, struckAt, type Cycle } from './music'
 import { drumSource } from './drumSources'
+import { loopKey, loopShift } from './loopKey'
 
 let context: AudioContext
 function device() {
@@ -175,19 +176,23 @@ function patternKey(s: Sound) {
   }
   return signature
 }
-function stretchSeconds(s: Sound, p: Song) {
-  return s.beats && s.bpm && s.bpm !== p.bpm && s.kind !== 0 && !s.fx ? (60 * s.beats) / p.bpm : 0
+// Both prepare() and source() must group the same versions of a loop.
+// Older projects used speed for FX, including wet takes of pitched loops.
+function loopPlan(s: Sound, p: Song) {
+  const keyed = s.loopPitch !== undefined && !!loopKey(s)
+  const pitch = keyed ? loopShift(s, p) : 0
+  const seconds =
+    s.beats && (pitch || (s.bpm && s.bpm !== p.bpm && s.kind !== 0 && (!s.fx || keyed)))
+      ? (60 * s.beats) / p.bpm
+      : 0
+  return { seconds, pitch, key: seconds ? s.file + ':' + seconds + ':' + pitch : s.file! }
 }
 export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBuffer> {
   if (s.file) {
     if (p.assets[s.file]) return decode(p.assets[s.file])
-    const seconds = stretchSeconds(s, p)
+    const { seconds, pitch, key } = loopPlan(s, p)
     if (seconds)
-      return cached(
-        s.file + ':' + seconds,
-        async () => stretchQueued(await sample(s.file!), seconds, signal),
-        signal,
-      )
+      return cached(key, async () => stretchQueued(await sample(s.file!), seconds, signal, pitch), signal)
     return sample(s.file)
   }
   if (s.sampler && !p.assets[s.sampler.file]) return Promise.reject(Error('Sampling saknas'))
@@ -639,9 +644,7 @@ export async function prepare(p: Song, from = 0, to = Infinity, signal?: AbortSi
   const patterns = new Map<string | Blob, Job>()
   function job(sound: Sound) {
     const queue = sound.file ? files : patterns
-    const key = sound.file
-      ? (p.assets[sound.file] ?? sound.file + ':' + stretchSeconds(sound, p))
-      : patternKey(sound)
+    const key = sound.file ? (p.assets[sound.file] ?? loopPlan(sound, p).key) : patternKey(sound)
     const existing = queue.get(key)
     if (existing) return existing
     const task: Job = { sound }
@@ -671,6 +674,14 @@ export async function prepare(p: Song, from = 0, to = Infinity, signal?: AbortSi
   )
   return entries.map(({ id, c, task }) => ({ id, c, buf: task.buf! }))
 }
+function fadeClip(gain: AudioParam, level: number, when: number, duration: number) {
+  const fade = Math.min(0.003, duration / 3)
+  gain
+    .setValueAtTime(0, when)
+    .linearRampToValueAtTime(level, when + fade)
+    .setValueAtTime(level, when + duration - fade)
+    .linearRampToValueAtTime(0, when + duration)
+}
 function schedule(
   ac: BaseAudioContext,
   mix: Mix,
@@ -699,12 +710,7 @@ function schedule(
     const mono = buf.numberOfChannels === 1 || level !== 1
     const path = (!mono && channel.paths[1]) || channel.paths[0]
     node.connect(gain).connect(path.input)
-    const fade = Math.min(0.003, duration / 3)
-    gain.gain
-      .setValueAtTime(0, t)
-      .linearRampToValueAtTime(level, t + fade)
-      .setValueAtTime(level, t + duration - fade)
-      .linearRampToValueAtTime(0, t + duration)
+    fadeClip(gain.gain, level, t, duration)
     const offset = (c.offset + skip) * beat * ratio
     node.start(t, node.loop ? offset % buf.duration : offset)
     node.stop(t + duration)
@@ -880,19 +886,28 @@ export async function play(
   return true
 }
 let previewNode: AudioBufferSourceNode | undefined,
+  previewJob: AbortController | undefined,
   ticket = 0
 export function quiet() {
   keySession++
   ticket++
+  previewJob?.abort()
+  previewJob = undefined
   previewNode?.stop()
   previewNode = undefined
 }
-export async function preview(sound: Sound | Sound[], p: Song, ended: () => void) {
+export async function preview(
+  sound: Sound | Sound[],
+  p: Song,
+  ended: () => void,
+  clip?: Pick<Clip, 'offset' | 'len'>,
+) {
   quiet()
   const token = ticket
+  const signal = (previewJob = new AbortController()).signal
   const ready = await Promise.all([
     runningDevice(),
-    Array.isArray(sound) ? renderPack(sound, p) : source(sound, p),
+    Array.isArray(sound) ? renderPack(sound, p, signal) : source(sound, p, signal),
   ]).catch((error) => {
     // A previous preview must not clear a newer selection on a late failure.
     if (token === ticket) throw error
@@ -910,13 +925,23 @@ export async function preview(sound: Sound | Sound[], p: Song, ended: () => void
   node.onended = () => {
     if (token === ticket) ended()
   }
-  node.start()
+  if (clip && !Array.isArray(sound) && sound.beats) {
+    // Clip positions are beats. start() takes offset and duration in
+    // buffer seconds, while the gain envelope uses playback seconds.
+    const unit = buf.duration / sound.beats
+    const beats = Math.min(clip.len, sound.beats)
+    const when = ac.currentTime + 0.005
+    fadeClip(gain.gain, gain.gain.value, when, (beats * 60) / p.bpm)
+    node.loop = true
+    node.start(when, (clip.offset % sound.beats) * unit, beats * unit)
+  } else node.start()
   previewNode = node
   return true
 }
-async function renderPack(parts: Sound[], p: Song) {
+async function renderPack(parts: Sound[], p: Song, signal: AbortSignal) {
   const ac = new OfflineAudioContext(1, Math.ceil((44100 * 60 * 8) / p.bpm), 44100)
-  const data = await Promise.all(parts.map((s) => source(s, p)))
+  const data = await Promise.all(parts.map((s) => source(s, p, signal)))
+  signal.throwIfAborted()
   for (const buf of data) {
     const node = ac.createBufferSource(),
       gain = ac.createGain()

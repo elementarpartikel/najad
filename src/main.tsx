@@ -94,6 +94,9 @@ import {
 } from './music'
 import { Btn, Range, Library, Modal, tint, icons, ErrorBoundary } from './components'
 import { BarNumbers, TrackClips, useClipActions } from './timeline'
+import { adaptLegacy, librarySound, loopKey, loopLabel, withFirstKey } from './loopKey'
+import { LoopPitchDialog, LoopSettings } from './loopPitch'
+import { patternTitle, editedPattern } from './patternTitle'
 import * as audio from './audio'
 import {
   downloadProject,
@@ -747,7 +750,7 @@ function Studio({
     delay = 0,
   ) {
     if (record || !canAdd(t)) return false
-    const c = clip(sound, at, p.bpm)
+    const c = clip(librarySound(sound, p), at, p.bpm)
     const trim = (delay * p.bpm) / 60
     if (trim < 0) c.start -= trim
     if (trim > 0 && c.len > trim + 0.01) {
@@ -768,7 +771,7 @@ function Studio({
     const edited = { ...dest, ...guitar, clips: [...dest.clips, c] }
     if (
       !commit({
-        ...p,
+        ...withFirstKey(p, sound),
         tracks: t ? p.tracks.map((a) => (a === t ? edited : a)) : [...p.tracks, edited],
         assets: asset ? { ...p.assets, [sound.sampler?.file ?? sound.file!]: asset } : p.assets,
       })
@@ -953,9 +956,13 @@ function Studio({
       } catch {
         const rescued = !signal?.aborted && (await files.hasRescue())
         if (signal?.aborted || localId.current !== previousId || currentSong.current !== p) return
-        if (!rescued && !window.confirm(
-          'Kunde inte spara lokalt. Byt bara om du har en aktuell projektfil eller vill kasta dina osparade ändringar. Vill du byta låt ändå?',
-        )) return
+        if (
+          !rescued &&
+          !window.confirm(
+            'Kunde inte spara lokalt. Byt bara om du har en aktuell projektfil eller vill kasta dina osparade ändringar. Vill du byta låt ändå?',
+          )
+        )
+          return
       }
     }
     let song = source
@@ -1297,11 +1304,17 @@ function Studio({
     },
     onDragLeave: (e: DragEvent<HTMLDivElement>) => e.currentTarget.classList.remove('over'),
   }
-  const selectedHeading = chosen?.sound.name
+  const selectedHeading = chosen && patternTitle(chosen.sound, p)
   const moving = ghost?.delta ?? 0
   const actions = useClipActions({
     track: (id) => p.tracks.find((t) => t.id === id)!,
     drag,
+    tune(t, c) {
+      if (blocked) return
+      focus(t.id)
+      select(c.id)
+      dialog('tune')
+    },
     edit(t, c) {
       if (blocked) return
       focus(t.id)
@@ -1365,7 +1378,7 @@ function Studio({
       </nav>
       <span className="srStatus" role="status" aria-atomic="true">
         {chosen && target
-          ? chosen.sound.name +
+          ? selectedHeading +
             ' på ' +
             target.name +
             ', start vid slag ' +
@@ -1752,6 +1765,16 @@ function Studio({
                 <option value="1">1/4</option>
                 <option value="2">1/2</option>
               </select>
+              {chosen && loopKey(chosen.sound) && (
+                <Btn
+                  label="Transponera loop"
+                  className="tuneLoop"
+                  disabled={blocked}
+                  onClick={() => dialog('tune')}
+                >
+                  {loopLabel(chosen.sound, p)}
+                </Btn>
+              )}
               {chosen?.sound.file && (
                 <Btn label="Redigera ljudklipp" disabled={blocked} onClick={() => dialog('wave')}>
                   <AudioWaveform />
@@ -1976,6 +1999,7 @@ function Studio({
                               name={t.name}
                               clips={t.clips}
                               bpm={p.bpm}
+                              tonality={p.tonality}
                               assets={p.assets}
                               px={px}
                               selectedIds={selectedIds}
@@ -2142,6 +2166,7 @@ function Studio({
         {panel && !guide && !book && !fx && (
           <Library
             key={libraryStart.request}
+            onKeySettings={blocked ? undefined : () => dialog('settings')}
             addPack={addPack}
             initialGroup={libraryStart.group}
             instrument={(s) => {
@@ -2629,6 +2654,17 @@ function Studio({
           </div>
         </Modal>
       )}
+      {mode === 'tune' && chosen && target && loopKey(chosen.sound) && (
+        <LoopPitchDialog
+          p={p}
+          clip={chosen}
+          sound={chosen.sound}
+          close={close}
+          apply={(sound) => {
+            if (replace(target, chosen, [{ ...chosen, sound }])) close()
+          }}
+        />
+      )}
       {mode === 'settings' && (
         <Modal title="Projektinställningar" close={close}>
           <button onClick={() => dialog('access')}>
@@ -2643,23 +2679,30 @@ function Studio({
               const offset = Number(fields.get('offset'))
               if (offset !== adjustment() && !setAdjustment(offset))
                 notify('Kunde inte spara inspelningsförskjutningen i webbläsaren.')
-              if (meter !== (p.meter ?? '4/4') || fields.get('key') !== (p.tonality ?? keyNames[0]))
-                commit({ ...p, meter, tonality: String(fields.get('key')) })
+              const tonality = String(fields.get('key')) || undefined
+              const autoLoops = fields.has('autoLoops')
+              const legacy = fields.has('adaptLegacy')
+              if (
+                meter !== (p.meter ?? '4/4') ||
+                tonality !== p.tonality ||
+                autoLoops !== (p.autoLoops !== false) ||
+                legacy
+              ) {
+                if (!commit({ ...(legacy ? adaptLegacy(p) : p), meter, tonality, autoLoops })) return
+              }
               close()
             }}
           >
             <label>
               Tonart
-              <select name="key" defaultValue={p.tonality ?? keyNames[0]}>
+              <select name="key" defaultValue={p.tonality ?? ''}>
+                {p.tonality === undefined && <option value="">Ännu inte vald</option>}
                 {keyNames.map((k) => (
                   <option key={k}>{k}</option>
                 ))}
               </select>
             </label>
-            <p>
-              Notklipp och instrument transponeras från C-dur eller A-moll. Trummor, inspelningar och färdiga
-              ljudfiler behåller sin tonhöjd.
-            </p>
+            <LoopSettings p={p} />
             <label>
               Taktart
               <select name="meter" defaultValue={p.meter ?? '4/4'}>
@@ -2829,7 +2872,7 @@ function Studio({
                       c.id === edit.old!.id
                         ? {
                             ...c,
-                            sound: s,
+                            sound: editedPattern(c.sound, s, p),
                             len: c.offset === 0 && c.len === c.sound.beats ? s.beats! : c.len,
                           }
                         : c,
@@ -3023,7 +3066,7 @@ function Studio({
             save={(sound, source) => {
               if (!source) return add(sound)
               const { t, c } = source
-              if (!replace(t, c, [{ ...c, sound }])) return
+              if (!replace(t, c, [{ ...c, sound: editedPattern(c.sound, sound, p) }])) return
               select(c.id)
               focus(t.id)
               close()
@@ -3155,6 +3198,13 @@ function Studio({
           <p>
             Välj Gitarr för att stämma, spela in eller lägga till förstärkare. Dubbelklicka på ett ljudklipp
             för att ändra längd och tonhöjd var för sig.
+          </p>
+          <p>
+            Välj tonart i ljudbiblioteket eller lägg in en ljudloop med tonart först. Auto anpassar nya
+            loopar. I D-moll blir till exempel en loop i C-dur till F-dur. Passar direkt visar loopar som
+            redan har samma skala. Klicka på klippets tonart för att provlyssna och ändra i halvtoner utan
+            att skapa en ny ljudfil. En stjärna vid tonarten betyder att ett äldre klipp följer tempot i
+            tonhöjd.
           </p>
           <p>
             Öppna ett instrument och välj MIDI för att spela med ett anslutet USB-keyboard. Tillåt MIDI i

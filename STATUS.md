@@ -1,8 +1,23 @@
-# Najad Studio 0.13.1
+# Najad Studio 0.14.1
 
-**Pilotversion 0.13.1, 18 december 2026.** [Öppna Najad Studio](https://najad-studio.netlify.app/) i Chrome. Kontrollera versionen under Arkiv → Installera appen. Vänta på **Redo offline** innan wifi stängs av. Om en uppdatering väntar, spara arbetet, stäng alla Najad-fönster och öppna studion igen.
+**Version 0.14.1, 20 december 2026.** Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome och kontrollera versionen under Arkiv → Installera appen. Vänta på **Redo offline** innan wifi stängs av. Om en uppdatering väntar, stäng alla Najad-fönster och flikar och öppna studion igen.
 
-## Klart
+## Klart i 0.14.1
+
+- [Prova Poly Pluck ihop med Rain Neon](README.md). I D-moll finns Dm – B♭ – Gm – A bland förslagen. Automatiska ackordnamn följer tonartsbyte när tonerna styrker namnen.
+- Sju fynd i [granskningen](GRANSKNING.md) är åtgärdade. De berörde ackordnamn, sparade tonartsuppgifter, versionshistorik, förlyssning, korta klipp i elevläge och klick vid oktavtransponering.
+- Bygge, `npm test` med 43 enhetstester, uppgradering från 0.14.0 med 16 klipp, full omstart offline, scen och tidssträckning godkända. Tonartsprovet passerade offline i Chrome på Windows med två rapporterade kärnor och fyrdubblad CPU-broms. Fysisk Chromebook återstår.
+- `Najad-Studio-0.14.1-webb.zip` och `Najad-Studio-0.14.1-klassrum.zip` är verifierade lokalt mot 848 respektive 7 filer. Exempelprojektet och WAV i checks ingår inte i paketen.
+
+## Tidigare prov i 0.14.0
+
+- 123 tonartsmärkta ljudloopar kan följa projektet eller transponeras individuellt ±12 halvtoner. Första ljudloopen med tonart kan sätta tonarten. Biblioteket visar förflyttningen, spelar upp i rätt tonart och kan begränsas till loopar som passar direkt. [Prova Rain Neon och Marimba Groove](README.md).
+- Äldre ljudloopar behåller sitt ljud tills användaren väljer anpassning. Tonartsvalet lagras i klippet. Samma original kan spelas i flera tonarter utan nya filer. Projekt som använder den nya funktionen bör öppnas i minst 0.14.0.
+- Tre underagenter arbetade med ljudmotorn, biblioteket och verifiering. I Chrome på Windows fungerade offlineprovet med två rapporterade kärnor och fyrdubblad CPU-broms. 123 ljudloopar provades mot 24 tonarter. Se [granskningen](GRANSKNING.md) för omfattning och begränsningar.
+- Webbpaketet `Najad-Studio-0.14.0-webb.zip` med 848 filer och `Najad-Studio-0.14.0-klassrum.zip` med guide och sex lektionsfiler är verifierade lokalt med SHA-256.
+- `npm test`, `npm run test:studio`, scen, tidssträckning, uppgradering från 0.13.1 och kallstart offline passerade i Chrome på Windows. Vid prov med 144 klipp i 12 tonhöjdslägen gick spelklockan utan sidfel. Prova på en fysisk Chromebook före klassrumsstart.
+
+## Tidigare prov i 0.13.1
 
 - 0.13.1 skyddar räddningsfilen när eleven återgår till en tidigare låt efter nekad eller fördröjd läsning av filkopplingen. Vid ett misslyckat försök får eleven välja fil på nytt. Provet bekräftar att de två spåren i räddningsfilen finns kvar.
 - Pilot behåller bekräftelsen vid ett misslyckat rensningsförsök. Vid en samtidig ändring av provmarkören visas en varning. Filprovet kan avbrytas. Mikrofonprovet använder inspelningens inställningar, tar hänsyn till startljud och pauser och visar mätvärden i decibel.

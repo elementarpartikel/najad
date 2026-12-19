@@ -12,6 +12,7 @@ import {
   noteName,
 } from './music'
 import { presets } from './bank'
+import { patternTitle } from './patternTitle'
 import * as audio from './audio'
 import { timelineNotes } from './midiFile'
 import type { TuneObject } from 'abcjs'
@@ -113,7 +114,7 @@ export function Score(props: Props) {
         <option value="">＋ Ny melodi på eget spår</option>
         {choices.map(({ c, t }) => (
           <option key={c.id} value={c.id}>
-            {t.name} · {c.sound.name} · takt {1 + Math.floor(c.start / barLength(props.p))}
+            {t.name} · {patternTitle(c.sound, props.p)} · takt {1 + Math.floor(c.start / barLength(props.p))}
           </option>
         ))}
       </select>
@@ -328,7 +329,7 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
         <div className="scorePage" ref={paper}>
           <b>{p.title}</b>
           <span>
-            {source?.t.name ?? sound.voice} · {p.bpm} BPM · {full ? 'Hela spåret' : sound.name}
+            {source?.t.name ?? sound.voice} · {p.bpm} BPM · {full ? 'Hela spåret' : patternTitle(sound, p)}
           </span>
           <div ref={staff} />
         </div>

@@ -19,7 +19,10 @@ function description(before: Song, after: Song) {
   if (before.title !== after.title) return 'Före namnbyte'
   if (before.tracks.length !== after.tracks.length)
     return before.tracks.length > after.tracks.length ? 'Före borttaget spår' : 'Före nytt spår'
-  if (before.bpm !== after.bpm || before.meter !== after.meter) return 'Före tempo- eller taktbyte'
+  if (before.tonality !== after.tonality) return 'Före tonartsbyte'
+  if (before.bpm !== after.bpm || (before.meter ?? '4/4') !== (after.meter ?? '4/4'))
+    return 'Före tempo- eller taktbyte'
+  if ((before.autoLoops ?? true) !== (after.autoLoops ?? true)) return 'Före ändrad loopanpassning'
   if (before.sections !== after.sections && before.sections?.length !== after.sections?.length)
     return 'Före ändrad låtform'
   for (let i = 0; i < before.tracks.length; i++) {

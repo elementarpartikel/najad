@@ -64,21 +64,23 @@ export async function renderQueued(job: PatternJob, signal?: AbortSignal) {
   if (job.signals.reduce((size, s) => size + s.byteLength, 0) > copyLimit) return renderPattern(job)
   return (await synth(() => job, signal)) ?? renderPattern(job)
 }
-export async function stretchQueued(input: AudioBuffer, seconds: number, signal?: AbortSignal) {
+export async function stretchQueued(input: AudioBuffer, seconds: number, signal?: AbortSignal, pitch = 0) {
   signal?.throwIfAborted()
   const { sampleRate: rate, numberOfChannels } = input
   const size = Math.round(seconds * rate)
-  if (Math.abs(size - input.length) < 8) return input
-  if (Math.max(size, input.length) * numberOfChannels * 4 > copyLimit) return matchTempo(input, seconds)
+  if (!pitch && Math.abs(size - input.length) < 8) return input
+  if (Math.max(size, input.length) * numberOfChannels * 4 > copyLimit)
+    return matchTempo(input, seconds, pitch)
   const channels = await stretch(
     () => ({
       src: Array.from({ length: numberOfChannels }, (_, ch) => input.getChannelData(ch)),
       size,
       rate,
+      pitch,
     }),
     signal,
   )
-  if (!channels) return matchTempo(input, seconds)
+  if (!channels) return matchTempo(input, seconds, pitch)
   const output = new AudioBuffer({ length: size, sampleRate: rate, numberOfChannels })
   channels.forEach((channel, ch) => output.copyToChannel(channel, ch))
   return output

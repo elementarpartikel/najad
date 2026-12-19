@@ -101,3 +101,18 @@ Huvudsidan i `landing/` har ett eget Netlify-projekt med basmapp `landing`, komm
 - Mikrofonprov, stämapparat och inspelning ber om samma ljudinställningar. Provet mäter nivå med korta intervall bara medan det är aktivt. Det sparar inga ljud. En mätning kan inte avgöra vad som orsakade ett ljud. Låt läraren bedöma kvaliteten med en separat provtagning.
 - Filprovet slutar vänta vid avbrott eller efter 15 sekunder. En redan påbörjad läsning hos en extern filleverantör kan slutföras senare. Dess resultat ignoreras. Tidsgränsen gäller enbart den lilla provfilen.
 - Inga nya beroenden eller ändringar av projektformatet. 0.13.1 är ett lokalt rättningsbygge.
+
+## 0.14.0 · Tonartsanpassning, 19 december 2026
+
+- Bibliotekets tonartsuppgift är källa. Ingen gissning görs för omärkta ljud. Dur och moll behålls och kopplas via parallelltonarten. Det förklarar varför C-dur blir F-dur i ett D-mollprojekt. Samma skala garanterar inte samma ackordföljd.
+- Det första tonartsmärkta ljudet får välja tonart om automatiken är på, användaren ännu inte valt något och övriga klipp är trummor. Infogning och tonart utgör ett ångrasteg. Inställningen för nya ljudloopar skriver aldrig om befintliga val. Äldre klipp får ett separat erbjudande om anpassning.
+- En oföränderlig ljudbeskrivning per klipp behåller originalets filreferens. Auto beräknas vid uppspelning. Ett manuellt stegantal utgår alltid från originalet, även efter kopiering och upprepade byten. Gamla filer saknar fältet och spelar som tidigare. En äldre läsare kan tappa det nya valet.
+- Samma lokala arbetstråd sköter tempo och tonhöjd i ett jobb. Nya varianter delar den befintliga begränsade ljudcachen. Inga nya nätberoenden, modellfiler, ljudpaket eller beständiga kopior av bearbetat ljud krävs.
+
+## 0.14.1 · Ackordnamn och förlyssning
+
+En transponering flyttar alla toner med samma intervall. Två loopar med samma tonart kan fortfarande ha olika harmonik. I moll erbjuds därför även i–VI–iv–V med durdominant. I D-moll är det Dm, B♭, Gm och A. Valet ersätter inga befintliga ackord. Det finns ingen automatisk omharmonisering av en inspelning.
+
+Äldre ackordklipp har namnen och tonerna men saknar uppgift om projektets tonart när klippet skapades. Räkna bara om symboler när tonerna, inklusive eventuell baston, styrker en gemensam förskjutning för hela följden. Behåll annars det lagrade namnet. Om eleven själv ändrar ett verifierat ackord så att symbolerna inte längre stämmer, använd ett neutralt namn vid sparning. Inget nytt filformat. Ett eget namn som ser ut precis som en verifierbar följd går inte säkert att skilja från ett automatiskt namn i gamla filer.
+
+Förlyssning i tonartsdialogen utgår från markeringen och spelar högst ett varv. Bibliotekets lyssning fortsätter att spela hela ljudet. Båda använder samma befintliga buffertar. Inga nya ljudpaket, tjänster eller driftberoenden.

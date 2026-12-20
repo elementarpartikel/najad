@@ -388,7 +388,7 @@ try {
     ]),
   ]
   await open(pack(score))
-  await click('Noteditor')
+  await click('Noter – Noteditor')
   await p.locator('.abcjs-note').first().waitFor()
   const cursor = p.getByLabel('Notposition')
   await cursor.fill('4')

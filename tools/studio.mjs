@@ -118,7 +118,7 @@ try {
     await btn('Spela instrument')
     await shot('smallKeys')
     await btn('Stäng')
-    await btn('Öppna trummaskin')
+    await btn('Beat – Öppna trummaskin')
     await btn('Steginmatning')
     await page.keyboard.press('a')
     await btn('Lägg till i låten')

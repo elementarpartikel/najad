@@ -556,6 +556,9 @@ export function press(sound: Sound, p: Song, n: number, fail: () => void, veloci
     report()
   }
   return () => {
+    // Pad release never silences a one-shot, even while decoding. Explicit
+    // stop, instrument changes and row replacements still invalidate current().
+    if (drums) return
     released = true
     release?.()
   }

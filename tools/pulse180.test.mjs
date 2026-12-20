@@ -115,3 +115,61 @@ test('90 sekunder med korta impulser och en tyst stereokanal', () => {
 test('När avrundat tempo ger hörbar förskjutning markeras förslaget som osäkert', () => {
   assert(checkPulse([clicks(116.3, 0.07, 72)], 116, 0.07).uncertain)
 })
+
+function tripleAccents(bpm, meter, weak = 0.2) {
+  const six = meter === '6/8'
+  const data = clicks(six ? 2 * bpm : bpm, 0.192, six ? 48 : 24)
+  for (let i = 0; i < data.length; i++) {
+    const step = Math.round(((i / rate - 0.192) * bpm) / (six ? 30 : 60))
+    if (step % 3) data[i] *= weak
+  }
+  return data
+}
+
+test('Betoning på 1 och 4 i 6/8 ger fjärdedelar per minut utan avrundning av punkterad puls', () => {
+  const meter = '6/8'
+  for (const bpm of [50, 65, 75, 105, 120, 125, 150, 200]) {
+    const samples = tripleAccents(bpm, meter)
+    const result = detectPulse([samples], rate, { bpm, meter })
+    assert.equal(result.bpm, bpm)
+    assert(Math.abs(result.offset - 0.192) < 0.012)
+  }
+  const changed = detectPulse([tripleAccents(120, meter)], rate, { bpm: 100, meter })
+  assert.equal(changed.bpm, 120)
+  assert.equal(changed.uncertain, false)
+})
+
+test('Jämna åttondelar och enbart två slag per 6/8-takt räcker inte för automatiskt tempobyte', () => {
+  const meter = '6/8'
+  for (const bpm of [50, 90, 120, 180, 200]) {
+    for (const weak of [0, 1]) {
+      const result = detectPulse([tripleAccents(bpm, meter, weak)], rate, { bpm: 100, meter })
+      assert(result.uncertain)
+      assert(Math.abs(result.offset - 0.192) < 0.012)
+    }
+  }
+})
+
+test('Snabb 3/4 med betoning på ettan ska inte ge säkert förslag i tredjedelstempo', () => {
+  const meter = '3/4'
+  for (const bpm of [150, 165, 180, 200]) {
+    const samples = tripleAccents(bpm, meter, 0.15)
+    for (const project of [100, bpm]) {
+      const result = detectPulse([samples], rate, { meter, bpm: project })
+      assert(result.uncertain)
+      assert(Math.abs(result.bpm - bpm) <= 1)
+    }
+  }
+  const slow = detectPulse([clicks(60, 0.1)], rate, { meter, bpm: 100 })
+  assert.equal(slow.bpm, 60)
+  assert.equal(slow.uncertain, false)
+})
+
+test('Alternativa indelningar av projektets tempo markeras, vanlig ny kvartspuls i 4/4 bevaras', () => {
+  for (const [project, bpm] of [[180, 60], [120, 60], [120, 80], [75, 150], [60, 180]]) {
+    const result = detectPulse([clicks(bpm, 0.12)], rate, { bpm: project, meter: '4/4' })
+    assert.equal(result.bpm, bpm)
+    assert(result.uncertain)
+  }
+  assert.equal(detectPulse([clicks(120, 0)], rate, { bpm: 100 }).uncertain, false)
+})

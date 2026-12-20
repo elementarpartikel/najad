@@ -52,16 +52,16 @@ try {
     'Spela instrument',
     'Ackordverktyg',
     'Sångstudio',
-    'Noteditor',
+    'Noter – Noteditor',
     'Musikmallar',
     'Ljudbibliotek',
-    'Öppna trummaskin',
+    'Beat – Öppna trummaskin',
   ])
     assert(await button(name).isVisible(), name)
   assert.equal(await button('Mixer').isVisible(), false)
   await page.reload()
   await ready()
-  await button('Avsluta enkelt läge').waitFor()
+  await page.getByRole('button', { name: 'Enkelt läge', pressed: true }).waitFor()
   await checkStudio()
   await click('Musikmallar')
   await shot('templates')
@@ -71,7 +71,7 @@ try {
   await page.locator('.clip').first().waitFor()
   const clips = await page.locator('.clip').allTextContents()
   assert.equal(clips.length, 2)
-  await click('Avsluta enkelt läge')
+  await click('Enkelt läge')
   await button('Mixer').waitFor()
   await click('Enkelt läge')
   assert.deepEqual(await page.locator('.clip').allTextContents(), clips)

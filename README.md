@@ -1,4 +1,4 @@
-# Najad Studio 0.18.2
+# Najad Studio 0.18.3
 
 Spela in, redigera och mixa musik i Chrome. Najad fungerar offline efter installationen, utan konto. Dina låtar sparas lokalt i webbläsarprofilen.
 
@@ -21,7 +21,7 @@ Vid 128 spår kan du fortfarande lyssna. Frigör ett spår innan du börjar arbe
 
 Välj minst en kvarts sekund ljud. En sista del av en takt kan ge ett förslag från 100 ms om det finns tillräckligt med ljud. Lyssna extra noga på korta förslag. Hela källfilen får vara högst 90 sekunder och 24 MiB i mono eller stereo. För längre filer kan du använda ljudredigeraren för att skapa ett nytt kortare ljud. Att dela på tidslinjen behåller hela källfilen.
 
-Najad letar efter en jämn puls på 50–200 BPM och använder låtens taktart. Tempot kan bli dubbelt eller hälften så snabbt. Det första hörbara slaget är inte alltid ettan i takten. Dur och moll med samma toner kan vara svåra att skilja åt. Lyssna särskilt noga på musik som växlar tempo eller har flera ackord i samma takt.
+Najad letar efter en jämn puls på 50–200 BPM och använder låtens taktart. I 6/8 räknas BPM i fjärdedelar. De tunna strecken visar åttondelar. Två betonade grupper per takt vid 120 BPM kan låta som 80 pulsslag per minut. Vid osäker puls behåller assistenten låtens tempo tills du själv väljer ett annat. Det första hörbara slaget är inte alltid ettan i takten. Dur och moll med samma toner kan vara svåra att skilja åt. Lyssna särskilt noga på musik som växlar tempo eller har flera ackord i samma takt.
 
 ## Ackordassistenten · prova Rain Neon med Poly Pluck
 
@@ -40,6 +40,8 @@ Om assistenten saknas efter ett fel i offlinepaketet kan du fortsätta i **Bygg 
 Kompet är vanliga noter som följer projektets tonart. Om du senare ändrar en enskild loops tonhöjd eller byter ut den kan du öppna assistenten igen och jämföra. Dina redan sparade noter skrivs aldrig om av en ny analys.
 
 ## Enkelt läge och äldre låtar
+
+Öppna **Redigera** för att kopiera, klippa ut eller klistra in klipp. På smala skärmar finns menyn under de tre punkterna bredvid **Spår**.
 
 - I Enkelt läge kan du markera ett klipp och välja **Redigera toner** eller **Redigera ljudklipp**. Rutnätet fäster vid åttondelar och zoom återgår till normal storlek. Dina egna inställningar kommer tillbaka när du lämnar läget.
 - När en äldre låt öppnas som musikkopia vid start skyddas originalet i Mina projekt. Gör en ändring och vänta på **Sparat lokalt** om du vill behålla kopian i Najad. Kontrollera kopian innan du raderar originalet.
@@ -99,7 +101,7 @@ Den lokala adressen fungerar bara på datorn som kör servern. Använd samma adr
 
 ## Installera på Chromebook
 
-Kontrollera att **Arkiv → Installera appen** visar **0.18.2** och att det står **Redo offline** innan du stänger av wifi. Om du redan använder Najad, spara först en projektfil och följ anvisningarna för uppdatering nedan.
+Kontrollera att **Arkiv → Installera appen** visar **0.18.3** och att det står **Redo offline** innan du stänger av wifi. Om du redan använder Najad, spara först en projektfil och följ anvisningarna för uppdatering nedan.
 
 1. Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome med nätverket på. Vid egen drift kan du i stället lägga innehållet i `dist` på en statisk HTTPS-webbserver som enheten når. Använd en stabil adress som slutar med snedstreck och behåll mappstrukturen.
 2. Kontrollera att servern levererar `sw.js` som JavaScript och `manifest.webmanifest` som `application/manifest+json`. Låt webbläsaren kontrollera om `sw.js` och `index.html` har ändrats. En inloggningssida eller omdirigering som ersätter en ljudfil eller ett skript kan förstöra offlinefunktionen. Zip-filen och dubbelklick på index.html kan inte installera en PWA.
@@ -110,7 +112,7 @@ Vid fel väljer du **Kontrollera offline → Försök igen** när du har nät. N
 
 ### Uppdatera från tidigare versioner
 
-Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.18.2** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
+Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.18.3** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
 
 ### Prova utan wifi
 

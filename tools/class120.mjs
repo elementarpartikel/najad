@@ -122,7 +122,7 @@ try {
   console.log('Sonic Pi i offlinebiblioteket, sökning och identisk WAV efter filimport OK')
 
   await newProject(page)
-  await click('Öppna trummaskin')
+  await click('Beat – Öppna trummaskin')
   const kit = page.locator('.editor select[aria-label="Instrument"]')
   await kit.selectOption({ label: 'Kit Tabla' })
   await click('Bastrumma, steg 1')
@@ -239,7 +239,7 @@ try {
   for (const box of await page.locator('dialog input[type=checkbox]').all()) await box.check()
   await page.keyboard.press('Escape')
   await page.locator('html.largeRead.moreContrast').waitFor()
-  await click('Öppna trummaskin')
+  await click('Beat – Öppna trummaskin')
   const defaultKit = await kit.inputValue()
   await page.setViewportSize({ width: 768, height: 600 })
   await click('Trummix')

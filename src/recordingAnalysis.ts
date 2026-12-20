@@ -89,7 +89,7 @@ export async function scanRecording(
       worker.onerror = fail
       worker.onmessageerror = fail
       worker.postMessage(
-        { channels, rate },
+        { channels, rate, project: { bpm: p.bpm, meter: p.meter } },
         channels.map((ch) => ch.buffer),
       )
     })

@@ -33,6 +33,7 @@ Numren anger föreslagen ordning. Behoven i verklig användning styr omfattninge
 | 0.18.0 | Lokal musikanalys | På begäran uppskatta tempo, slag, tonart och ackord hos egna inspelningar och importerade ljud. Kunna avbryta analysen och rätta förslag. |
 | 0.18.1 | Granskning av tonarter och analys | Söka på visade tonartsnamn, arbeta med analysen på små skärmar och använda rättade tonarter utan att ändra ljudet i äldre projekt. |
 | 0.18.2 | Granskning av ackord och äldre arbetsflöden | Prova flera taktindelningar med egna ackord, hitta alla melodiska notmönster och få tydliga besked om spårgräns, sampler och ljudstart. |
+| 0.18.3 | Trumslag, tempo och tangentbordsfokus | Spela snabba slag på egna trumljud, analysera 6/8 och nå Redigera även i Enkelt läge på breda skärmar. |
 | 0.19.0 | Komposition och arrangering | Utveckla en låtidé till flera delar, variera bas, komp och melodier samt återanvända ackorden i pianorulle och Textstudio. |
 | 0.20.0 | Syntstudio och ljudbibliotek | Forma och spara egna klanger. Prioritera syntes och kompakta förinställningar. Utvärdera valfria ljudpaket med tydliga licenser och lokal installation. |
 | 0.21.0 | Ljudredigering och sångstudio | Redigera tagningar, nivåer och toningar med bevarade original. Jämföra och kombinera flera tagningar. |

@@ -119,7 +119,7 @@ try {
   assert(changed.every(([x]) => Number.isInteger(x)))
   console.log('Pianorulle, drag, ändrad längd, kvantisering, styrka, duplicering OK')
   await page.setViewportSize({ width: 1024, height: 690 })
-  await btn('Öppna trummaskin')
+  await btn('Beat – Öppna trummaskin')
   await field('Välj trummönster').selectOption({ label: 'House' })
   await field('Ljud för Klappar').selectOption({ index: 2 })
   await field('Swing').press('ArrowRight')

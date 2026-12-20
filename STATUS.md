@@ -1,6 +1,14 @@
-# Najad Studio 0.18.2
+# Najad Studio 0.18.3
 
-**Version 0.18.2, 20 december 2026.** Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome på Chromebook. För lokal körning i Windows, dubbelklicka på Starta Najad Studio.bat och öppna http://127.0.0.1:4173/ i Chrome. Kontrollera 0.18.2 i Arkiv → Installera appen. Vänta på Redo offline. Om en uppdatering väntar, stäng alla fönster på samma adress efter nedladdningen och öppna igen.
+**Version 0.18.3, 20 december 2026.** Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome på Chromebook. För lokal körning i Windows, dubbelklicka på Starta Najad Studio.bat och öppna http://127.0.0.1:4173/ i Chrome. Kontrollera 0.18.3 i Arkiv → Installera appen. Vänta på Redo offline. Om en uppdatering väntar, stäng alla fönster på samma adress efter nedladdningen och öppna igen.
+
+## Klart i 0.18.3
+
+- Snabba trumslag kan nu höras även om fingret hunnit lämna paden innan ljudet har laddats. Stopp och byte av trumljud avbryter fortfarande inaktuella slag.
+- Ackordassistenten tar hänsyn till taktarten. I 6/8 visas åttondelar och tempot räknas i fjärdedelar. Vid osäker puls behålls låtens tempo som utgångspunkt.
+- I Enkelt läge finns Redigera även på breda skärmar. Fokus stannar i effektbiblioteket efter ändringar och får en ny plats efter Delete och sista Ångra. Dockans knappnamn inkluderar den synliga texten.
+- Ett äldre original som öppnas via Mina projekt skyddas även om första sparningen av musikkopian misslyckas. Skyddet gäller i flera flikar medan kopian är öppen och ännu inte har sparats lokalt.
+- Testa gärna snabba anslag på egna trumljud och egna inspelningar i 6/8 efter omstart utan wifi på en fysisk Chromebook.
 
 ## Klart i 0.18.2
 

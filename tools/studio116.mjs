@@ -49,7 +49,7 @@ try {
       buffer: Buffer.concat([prefix, data]),
     })
   await page.locator('.clip').waitFor()
-  await btn('Noteditor').click()
+  await btn(old ? 'Noteditor' : 'Noter – Noteditor').click()
   const expand = btn('Visa hela spåret')
   assert(await expand.isEnabled())
   await btn('C4').click()

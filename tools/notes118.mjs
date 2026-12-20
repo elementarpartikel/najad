@@ -187,7 +187,7 @@ try {
     assert.match(await note.getAttribute('aria-label'), /steg 6\.00/)
   }
   await save()
-  await btn('Noteditor').click()
+  await btn(old ? 'Noteditor' : 'Noter – Noteditor').click()
   await page.getByLabel('Notklipp', { exact: true }).selectOption('')
   assert.equal(await page.getByLabel('Antal takter').inputValue(), '4')
   await page.getByLabel('Notinstrument').selectOption('Pulsbas')

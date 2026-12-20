@@ -279,7 +279,7 @@ try {
   assert.equal(tail.sound.name, '– · A7')
   await key('C dur')
   assert.equal(await page.locator('.clipTitle span').last().innerText(), '– · E7')
-  await click('Avsluta enkelt läge')
+  await click(process.argv.includes('--old') ? 'Avsluta enkelt läge' : 'Enkelt läge')
   await click('Redigera')
   await click('Ackordassistent')
   await page.locator('.barChoices').waitFor()

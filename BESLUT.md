@@ -199,3 +199,10 @@ Vid konvertering av äldre arkiv får skydd av automatiskt ärvda rubriker före
 - Samma tidskrav i millisekunder gäller alla inspelningar oavsett tempo. Bibliotekets grövre profiler behåller sin egen halvslagsgräns. Filtret Passar direkt följer hur mönstren spelas. Det kräver inga nya källtonarter för mönster som saknar märkning.
 - Vid 128 spår behåll möjligheten att lyssna och visa före redigering att inget nytt spår får plats. Ingen automatisk radering eller överskrivning. Egna val i dialogen försvinner vid stängning.
 - Visa ett saknat äldre projektindex genom att läsa originalet i samma transaktion. Läsning ska varken byta startprojekt eller skriva om ett äldre original. Vi vet inte hur vanligt det kombinerade databasfallet är.
+
+## 0.18.3 · Trumslag och tolkning av puls
+
+- Ett trumslag spelas färdigt även vid mycket kort kontakt med paden. Släpp av vanliga toner gäller även innan avkodningen är färdig. Ett aktivt stopp, avslutad instrumentsession eller nytt radljud ska fortfarande hindra inaktuella slag.
+- Temposiffran i Najad utgår från fjärdedelar även i 6/8. Bedöm två grupper med tre åttondelar och sök direkt bland möjliga projekttempon för att undvika avrundningsfel. Räkna inte okritiskt om en jämn klickpuls. När flera indelningar är rimliga ska användaren få välja och kunna behålla nuvarande tempo.
+- Skydda den äldre lokala låten även när en musikkopia öppnas från projektlistan. Sätt skyddet innan läslåset på originalet släpps. Ta bort det först vid bekräftad lokal sparning, projektbyte eller stängning. Projektformatet och tidigare sparade låtar ändras inte.
+- Enkelt läge behåller Redigera så att klippbordet går att använda med mus och pekskärm. Behåll samma namn på lägesknappen och förmedla tillståndet med aria-pressed.

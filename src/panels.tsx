@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { useDragReset } from './drag'
 import { usePanelFocus } from './panelFocus'
 import {
@@ -47,6 +47,23 @@ export function Effects({
   add: () => void
 }) {
   const panel = usePanelFocus('effect', close, request)
+  const searchField = useRef<HTMLInputElement>(null)
+  const focusEffect = useRef<HTMLElement | null>(null)
+  // An edit (including Undo) can disable or unmount the focused control.
+  // Follow its effect only when the browser has actually lost that focus.
+  useLayoutEffect(() => {
+    const previous = focusEffect.current
+    if (!previous || (previous.isConnected && !previous.matches(':disabled'))) return
+    focusEffect.current = null
+    const active = document.activeElement
+    if (active !== document.body && active !== previous) return
+    const type = previous.closest<HTMLElement>('[data-effect]')?.dataset.effect
+    const target = panel.ref.current?.querySelector<HTMLButtonElement>(
+      `button[data-effect="${type}"]:enabled`,
+    )
+    if (target) target.focus()
+    else searchField.current?.focus()
+  })
   const [query, search] = useState(''),
     [category, filter] = useState('Alla')
   const chain = current?.effects ?? []
@@ -80,7 +97,15 @@ export function Effects({
           </button>
         )}
       </div>
-      <div className="fxScroll">
+      <div
+        className="fxScroll"
+        onFocusCapture={(e) => {
+          focusEffect.current = e.target.closest('[data-effect]') ? e.target : null
+        }}
+        onBlurCapture={(e) => {
+          if (e.target.isConnected && !e.target.matches(':disabled')) focusEffect.current = null
+        }}
+      >
         {current && (
           <div className="chain">
             {chain.length === 0 && <p>Välj en effekt nedan för att höra den på spåret.</p>}
@@ -92,9 +117,10 @@ export function Effects({
                   key,
                 )
               return (
-                <div key={fx.type} className="processor">
+                <div key={fx.type} className="processor" data-effect={fx.type}>
                   <Btn
                     label={'Aktivera ' + fx.type}
+                    data-effect={fx.type}
                     aria-pressed={!fx.bypass}
                     onClick={() => patch({ bypass: !fx.bypass })}
                   >
@@ -151,13 +177,20 @@ export function Effects({
         <label className="search">
           <Search />
           <input
+            ref={searchField}
             placeholder="Sök effekter"
             aria-label="Sök effekter"
             value={query}
             onChange={(e) => search(e.target.value)}
           />
           {query && (
-            <Btn label="Rensa effektsökning" onClick={() => search('')}>
+            <Btn
+              label="Rensa effektsökning"
+              onClick={() => {
+                searchField.current?.focus()
+                search('')
+              }}
+            >
               <X />
             </Btn>
           )}
@@ -177,6 +210,7 @@ export function Effects({
             <Btn
               key={type}
               className="fxOption"
+              data-effect={type}
               style={tint(i)}
               label={'Lägg till ' + type}
               disabled={added || !current}

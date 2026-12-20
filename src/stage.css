@@ -316,7 +316,7 @@ dialog.large:has(.stage) {
 }
 .simple
   :is(
-    .menuItem,
+    .settingsMenu,
     .division,
     .showCurves,
     .meter,

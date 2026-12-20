@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 // Use the same Web Audio graph as the application, but hold the audio clock,
 // network and completion of each decode independently. No wall clock timings.
 const old = process.argv.includes('--old')
-const engine = old ? '/checks/src-0160/audio.ts' : '/src/audio.ts'
+const before183 = process.argv.includes('--before183')
+const engine = old ? '/checks/src-0160/audio.ts' : before183 ? '/checks/src-0182/audio.ts' : '/src/audio.ts'
 const entry = 'virtual:test-voices'
 const { output } = await build({
   configFile: false,
@@ -44,7 +45,7 @@ try {
     if (part) return route.fulfill({ contentType: 'text/javascript', body: part.code ?? part.source })
     return route.abort()
   })
-  await page.goto('http://127.0.0.1:4462/')
+  await page.goto('http://127.0.0.1:4519/')
   const result = await page.evaluate(async () => {
     let time = 0,
       tick
@@ -159,6 +160,42 @@ try {
     }
     const back = await burst('return', true)
     const repeat = await burst('repeat', false)
+    // Let go before decoding finishes. A drum is a one-shot, but a melodic
+    // sample still obeys note-off. Changing the selection or closing the
+    // editor must invalidate old requests even when their pads were released.
+    async function delayed(name, action) {
+      const file = 'user-' + name
+      song.assets[file] = new Blob([name], { type: 'audio/ogg' })
+      const gate = Promise.withResolvers()
+      const decode = OfflineAudioContext.prototype.decodeAudioData
+      OfflineAudioContext.prototype.decodeAudioData = () => gate.promise
+      const pad = kit(file)
+      const hit = () => press(pad, song, 0, fail)()
+      action({ file, hit })
+      const before = starts.length
+      await settle()
+      gate.resolve(sample)
+      await settle()
+      OfflineAudioContext.prototype.decodeAudioData = decode
+      return starts.length - before
+    }
+    const short = await delayed('short', ({ hit }) => hit())
+    const note = await delayed('note', ({ file }) =>
+      press({ kind: 3, sampler: { file, root: 60 } }, song, 60, fail)(),
+    )
+    const cancelled = await delayed('cancelled', ({ hit }) => {
+      hit()
+      quiet()
+    })
+    const reselected = await delayed('reselected', ({ hit }) => {
+      hit()
+      press(kit('user-ok'), song, 0, fail)()
+      hit()
+    })
+    const retriggered = await delayed('retriggered', ({ hit }) => {
+      hit()
+      hit()
+    })
     starts.length = 0
     // The backing track and the editor must start together and use the same
     // cached file, including the two notes at the start of the second bar.
@@ -208,6 +245,11 @@ try {
       staleKit,
       back,
       repeat,
+      short,
+      note,
+      cancelled,
+      reselected,
+      retriggered,
       firstPair,
       secondPair,
       activeErrors,
@@ -229,6 +271,11 @@ try {
   assert.equal(result.decodes, 6)
   assert.equal(result.repeat, 2)
   assert.equal(result.back, old ? 2 : 1)
+  assert.equal(result.short, old || before183 ? 0 : 1)
+  assert.equal(result.note, 0)
+  assert.equal(result.cancelled, 0)
+  assert.equal(result.reselected, old || before183 ? 0 : 1)
+  assert.equal(result.retriggered, old || before183 ? 0 : 2)
 } finally {
   await browser.close()
 }

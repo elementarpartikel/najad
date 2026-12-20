@@ -92,7 +92,7 @@ try {
   await pointer(add)
   if (!old) {
     // Drop the original opener without closing the effects panel.
-    await button('Avsluta enkelt läge').click()
+    await button('Enkelt läge').click()
     await dock('mix').press('Enter')
     assert(await enterPanel(fromMix.first()))
     await dock('mix').press('Enter')

@@ -105,7 +105,7 @@ try {
   await btn('Stäng effektbibliotek').press('Escape')
   assert.equal(await selected.isVisible(), !old)
   if (old) await click('Stäng effektbibliotek')
-  await click('Noteditor')
+  await click(old ? 'Noteditor' : 'Noter – Noteditor')
   const title = page.locator('.scorePage > span')
   assert.match(await title.innerText(), /F · C · Dm · B♭/)
   await click('Paus')

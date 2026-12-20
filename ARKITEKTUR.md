@@ -149,3 +149,10 @@ Vite bygger `dist`. `tools/assets.mjs` skapar bland annat ikoner och lokala synt
 - `clipKeyLabel` samlar tidslinjens och verktygsradens märkning. `compatibleLoop` skiljer automatiskt transponerade melodimönster från ljud med fast källtonart. `maxTracks` tillämpas vid redigering och slutlig infogning.
 - `runningDevice` kontrollerar att ljudklockan har startat. Ljudredigering, sång och gitarr måste dessutom kontrollera att begäran ännu är aktuell efter väntan. `usePanelFocus` sparar verklig öppnare vid varje ny effektbegäran. Avbruten dragning i noteditorn fångas på fönsternivå så ett vanligt fokusbyte mellan reglage kan ske inom samma ångrasteg.
 - `overview` kompletterar listan vid saknat info:legacy med en tillfällig sammanfattning av posten song. Tidsstämpeln 0 visas som Äldre projekt. Ursprungsposten och active lämnas ifred.
+
+## 0.18.3 · Anslag, tempo och kopior
+
+- `press` i audio.ts skiljer tangentsläpp från avbrott. Engångsslag kontrollerar fortfarande instrumentets och trumradens identitet efter avkodning. Äldre oschemalagda slag ogiltigförklaras av explicit stopp.
+- `recordingAnalysis.ts` skickar bara tempo och taktart som extra projektuppgifter till analysens befintliga arbetstråd. `detectPulse` använder 90/BPM sekunder mellan huvudbetoningar i 6/8, annars 60/BPM. Svag rytmisk evidens och möjliga alternativa indelningar ger osäkert förslag. `BeatStrip` visar sex åttondelar per takt i 6/8. Befintlig modell för komp och inspelning räknar fortsatt tre fjärdedelar per sådan takt.
+- Vid öppning av äldre lokalt projekt via `switchProject` tas det delade raderingsskyddet inne i `lockProject` före byte till kopians id. Vid avbrott frigörs det tillfälliga skyddet i finally. Efter byte följer skyddet samma livscykel som vid start. `persisted` kontrollerar både projekt och aktuell ändring.
+- Effektpanelen följer den berörda effekten om en fokuserad kontroll tas bort eller spärras. När det saknas ett synligt alternativ används sökfältet. På tidslinjen flyttas förlorat fokus till ett klipp på samma spår eller Lägg till spår. I historiken används kvarvarande tillgänglig knapp.

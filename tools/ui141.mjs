@@ -96,7 +96,7 @@ try {
     assert.equal((await latest()).stopped, true)
   }
   await checkRegion('Transponera loop', 0, 0.6)
-  if (!old) await click('Avsluta enkelt läge')
+  if (!old) await click('Enkelt läge')
   await checkRegion('Tonart för Rain Neon', 0.6, 9)
   const right = await clips.last().locator('.extend:not(.trim)').boundingBox()
   await page.mouse.move(right.x + 2, right.y + 33)

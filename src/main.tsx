@@ -625,8 +625,34 @@ function Studio({
     }
     draw(start, true)
   }
+  // Only restore focus when the command removed or disabled the focused control.
+  const commandFocus = useRef<{ previous: HTMLElement; lane: Element | null } | null>(null)
+  useLayoutEffect(() => {
+    const pending = commandFocus.current
+    commandFocus.current = null
+    if (!pending) return
+    const { previous, lane } = pending
+    if (document.activeElement !== document.body && document.activeElement !== previous) return
+    if (previous.isConnected && !previous.matches(':disabled')) return
+    if (previous.closest('.quick')) {
+      document.querySelector<HTMLElement>('.quick button:enabled')?.focus()
+    } else {
+      const next = lane?.isConnected ? lane.querySelector<HTMLElement>('.clip') : null
+      const fallback = next ?? document.querySelector<HTMLElement>('.addTrack')
+      fallback?.focus()
+    }
+  }, [p])
+  function rememberCommandFocus() {
+    const active = document.activeElement
+    if (
+      active instanceof HTMLElement &&
+      active.matches('.clip, .clipKey, .simpleTool, .quick button, .selectionBtn')
+    )
+      commandFocus.current = { previous: active, lane: active.closest('.lane') }
+  }
   function history(back = true) {
     if (blocked || !(back ? project.past : project.future).length) return
+    rememberCommandFocus()
     halt()
     cancelSwitch()
     dispatch({ type: back ? 'undo' : 'redo' })
@@ -744,10 +770,9 @@ function Studio({
       notify(items.length + ' klipp i urklipp. Placera markören och tryck Ctrl + V.')
     }
     if (action === 'delete' || action === 'cut') {
-      commit({
-        ...p,
-        tracks: p.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => !selectedIds.has(c.id)) })),
-      })
+      const tracks = p.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => !selectedIds.has(c.id)) }))
+      if (!commit({ ...p, tracks })) return
+      rememberCommandFocus()
       select('')
     }
     if (action === 'copy') paste(selectedClips(), true)
@@ -1006,25 +1031,36 @@ function Studio({
       }
     }
     let song = source
+    let nextSource: Awaited<ReturnType<typeof protectSource>> | undefined
     try {
       if (signal?.aborted) return
       const accepted = await lockProject(id, async () => {
         if (signal?.aborted) return false
         if (source) return true
         song = await localSong(id)
-        if (signal?.aborted || hasLegacy(song)) return false
+        if (signal?.aborted) return false
         if (needsRecovery(song)) {
           recover(song)
           return false
         }
+        if (hasLegacy(song)) {
+          // Take the deletion guard before dropping the original's edit lock.
+          if (window.confirm(legacyNotice)) nextSource = await protectSource(id)
+          return false
+        }
         return withinLimits(song)
       })
-      // Only switch to a fresh identity after lockProject has released the original.
-      if (!accepted && song && hasLegacy(song) && !signal?.aborted) {
-        await switchProject(song, uid(), undefined, signal)
-        return
+      if (!song) return
+      if (!accepted) {
+        if (!nextSource || signal?.aborted) return
+        source = song = musicCopy(song)
+        id = uid()
+        linked = undefined
+        if (!withinLimits(song) || !(await lockProject(id, async () => !signal?.aborted))) return
       }
-      if (!accepted || !song) return
+      releaseSource()
+      setProtection(nextSource)
+      nextSource = undefined
     } catch (e) {
       if (signal?.aborted) return
       close()
@@ -1032,8 +1068,9 @@ function Studio({
         e instanceof ProjectInUse ? e.message : 'Kunde inte öppna projektet. Kontrollera att det finns kvar.',
       )
       return
+    } finally {
+      nextSource?.release()
     }
-    releaseSource()
     localId.current = id
     background.current = false
     if (!source) {
@@ -1570,7 +1607,7 @@ function Studio({
         <button className="menuItem" onClick={() => dialog('edit')}>
           Redigera
         </button>
-        <button className="menuItem" onClick={() => dialog('settings')}>
+        <button className="menuItem settingsMenu" onClick={() => dialog('settings')}>
           Inställningar
         </button>
         <div className="quick">
@@ -1589,7 +1626,7 @@ function Studio({
         </Btn>
         <div className="headerEnd">
           <Btn
-            label={simple ? 'Avsluta enkelt läge' : 'Enkelt läge'}
+            label="Enkelt läge"
             className="simpleMode"
             disabled={blocked}
             aria-pressed={simple}

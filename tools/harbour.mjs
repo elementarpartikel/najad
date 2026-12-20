@@ -107,7 +107,7 @@ try {
   await btn('Spela synth')
   await by('Steginmatning').waitFor()
   await btn('Stäng')
-  await btn('Öppna trummaskin')
+  await btn('Beat – Öppna trummaskin')
   await by('Steginmatning').waitFor()
   await btn('Stäng')
   await page

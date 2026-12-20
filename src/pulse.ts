@@ -1,3 +1,5 @@
+import type { Song } from './music'
+
 type Attack = { time: number; strength: number }
 type Pulse = { bpm?: number; offset?: number; uncertain: boolean }
 
@@ -83,18 +85,22 @@ const tolerance = 0.045
 
 // Fold attacks onto one beat. A strong match needs both regular attacks
 // and few vacant beats, otherwise double tempo would always score as well.
-function bestGrid(hits: Attack[]) {
+function bestGrid(hits: Attack[], compound: boolean) {
   const span = hits[hits.length - 1].time - hits[0].time
   const energy = hits.reduce((sum, hit) => sum + hit.strength ** 2, 0)
   // Use fractional candidates on longer selections to limit phase drift.
   const steps = Math.ceil(span / 3)
-  const phases = new Float64Array(120)
+  // BPM in Najad counts quarter notes. The two accents in 6/8 are three
+  // eighth notes apart. Search in project BPM before rounding, so e.g.
+  // 125 BPM survives a dotted-quarter pulse of 83 1/3 per minute.
+  const unit = compound ? 90 : 60
+  const phases = new Float64Array(unit * 2)
   const scores = new Float64Array(201)
-  let best = { score: 0, bpm: 0, phase: 0 }
+  let best = { score: 0, bpm: 0, phase: 0, period: 0, weak: false, even: false }
   for (let n = 50 * steps; n <= 200 * steps; n++) {
     const bpm = n / steps
-    const period = 60 / bpm
-    const bins = Math.round(period / 0.01)
+    const period = unit / bpm
+    const bins = compound ? 3 * Math.round(period / 0.03) : Math.round(period / 0.01)
     const width = period / bins
     phases.fill(0)
     for (const { time, strength } of hits) {
@@ -104,10 +110,19 @@ function bestGrid(hits: Attack[]) {
         phases[(j + bins) % bins] += strength * (1 - distance * distance)
       }
     }
-    const norm = Math.sqrt((1 + span / period) * energy)
+    // Match [accent, weak, weak] against each possible eighth-note phase.
+    // Equal subdivisions or isolated clicks alone don't establish the meter.
+    const weight = compound ? 0.35 : 0
+    const norm = Math.sqrt((1 + span / period) * energy * (1 + 2 * weight ** 2))
     for (let j = 0; j < bins; j++) {
-      const score = phases[j] / norm
-      if (score > best.score) best = { score, bpm, phase: j * width }
+      const a = phases[j]
+      const b = compound ? phases[(j + bins / 3) % bins] : 0
+      const c = compound ? phases[(j + (2 * bins) / 3) % bins] : 0
+      const score = (a + weight * (b + c)) / norm
+      if (score > best.score) {
+        const weak = compound && (Math.min(b, c) < a * 0.08 || Math.max(b, c) > a * 0.8)
+        best = { score, bpm, phase: j * width, period, weak, even: Math.min(b, c) > a * 0.8 }
+      }
       scores[Math.round(bpm)] = Math.max(scores[Math.round(bpm)], score)
     }
   }
@@ -119,23 +134,53 @@ function bestGrid(hits: Attack[]) {
 
 // Offset is the first supported pulse in seconds from the selection start.
 // Neither the meter nor the location of a bar line can be inferred here.
-export function detectPulse(channels: Float32Array[], rate: number): Pulse {
+export function detectPulse(
+  channels: Float32Array[],
+  rate: number,
+  project?: Pick<Song, 'meter' | 'bpm'>,
+): Pulse {
   const none = { uncertain: true }
   if (!channels.length || !Number.isFinite(rate) || rate < 1000) return none
   const hits = attacks(channels, rate)
   if (hits.length < 4) return none
-  const grid = bestGrid(hits)
+  const grid = bestGrid(hits, project?.meter === '6/8')
   if (grid.score < 0.5) return none
-  const period = 60 / grid.bpm
+  const period = grid.period
   const matched = hits.filter(({ time }) => {
     const beat = Math.round((time - grid.phase) / period)
     return Math.abs(time - grid.phase - beat * period) < tolerance
   })
   if (matched.length < 4 || (matched.length < 7 && grid.score < 0.68)) return none
-  const bpm = Math.round(grid.bpm)
-  const offset = matched[0].time
+  // In a fast waltz the loudest pulse may be one downbeat per bar. Only
+  // offer triple tempo if both intervening quarters recur in the recording.
+  let waltz = false
+  if (project?.meter === '3/4' && Math.round(grid.bpm * 3) <= 200) {
+    const subdivisions = [0, 0, 0]
+    for (const { time } of hits) {
+      const step = Math.round(((time - grid.phase) * 3) / period)
+      if (Math.abs(time - grid.phase - (step * period) / 3) < tolerance)
+        subdivisions[(step + 3) % 3]++
+    }
+    waltz = Math.min(subdivisions[1], subdivisions[2]) >= matched.length / 2
+  }
+  const exact = waltz ? grid.bpm * 3 : grid.bpm
+  const bpm = Math.round(exact)
+  // With even eighths the tiny difference between phase scores is arbitrary.
+  // Keep the first aligned attack rather than skipping one or two eighths.
+  const offset = grid.even
+    ? hits.find(({ time }) => {
+        const eighth = Math.round(((time - grid.phase) * 3) / period)
+        return Math.abs(time - grid.phase - (eighth * period) / 3) < tolerance
+      })!.time
+    : matched[0].time
   const span = matched[matched.length - 1].time - offset
-  const drift = (Math.abs(bpm - grid.bpm) * span) / bpm
-  const uncertain = grid.ambiguous || grid.score < 0.75 || matched.length < 7 || drift > tolerance
+  const drift = (Math.abs(bpm - exact) * span) / bpm
+  // A strong periodic signal can also be the downbeat or a subdivision of
+  // the existing tempo. Keep it available for audition without preselecting it.
+  const alias = project && [1 / 3, 1 / 2, 2 / 3, 3 / 2, 2, 3].some(
+    (factor) => Math.abs(grid.bpm - project.bpm * factor) <= grid.bpm * 0.01,
+  )
+  const uncertain =
+    !!alias || waltz || grid.weak || grid.ambiguous || grid.score < 0.75 || matched.length < 7 || drift > tolerance
   return { bpm, offset, uncertain }
 }

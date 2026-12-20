@@ -149,7 +149,7 @@ try {
     await page.locator('dialog[open]').waitFor()
     await page.keyboard.press('Escape')
     await page.locator('dialog').waitFor({ state: 'detached' })
-    await click('Avsluta enkelt läge')
+    await click('Enkelt läge')
     assert.deepEqual(await grid(), advanced)
     assert.equal(await button('Fäst mot rutnätet').getAttribute('aria-pressed'), 'false')
     const search = page.getByLabel('Sök loopar och ljud')

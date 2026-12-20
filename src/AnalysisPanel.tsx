@@ -100,11 +100,13 @@ export function gridError(grid: Grid, duration: number) {
   return bpm ?? ms
 }
 
-function BeatStrip({ profile, grid, bar }: { profile: Profile; grid: Grid; bar: number }) {
+function BeatStrip({ profile, grid, p }: { profile: Profile; grid: Grid; p: Song }) {
   const { duration, peaks } = profile
-  const gap = 60 / Number(grid.bpm)
+  const bar = barLength(p)
+  const division = p.meter === '6/8' ? 2 : 1
+  const gap = 60 / (Number(grid.bpm) * division)
   const start = Number(grid.ms) / 1000
-  const count = Math.ceil(recordingBeats(duration, start, Number(grid.bpm), bar) - 1e-7)
+  const count = Math.ceil(recordingBeats(duration, start, Number(grid.bpm), bar) * division - 1e-7)
   const peak = Math.max(0.001, ...peaks)
   const wave = peaks
     .map((value, i) => {
@@ -115,7 +117,7 @@ function BeatStrip({ profile, grid, bar }: { profile: Profile; grid: Grid; bar: 
   const lines = ['', '']
   for (let i = 0; i < count; i++) {
     const x = ((start + i * gap) * 720) / duration
-    lines[i % bar === 0 ? 0 : 1] += 'M' + x + ' 0v46'
+    lines[i % (bar * division) === 0 ? 0 : 1] += 'M' + x + ' 0v46'
   }
   return (
     <svg
@@ -123,7 +125,7 @@ function BeatStrip({ profile, grid, bar }: { profile: Profile; grid: Grid; bar: 
       viewBox="0 0 720 46"
       preserveAspectRatio="none"
       role="img"
-      aria-label={count + ' slag med första slaget ' + grid.ms + ' millisekunder från klippets start'}
+      aria-label={count + (division === 2 ? ' åttondelar' : ' slag') + ' med första slaget ' + grid.ms + ' millisekunder från klippets start'}
     >
       <path d={wave} strokeWidth="2" stroke="#52b5bc" />
       <path d={lines[1]} stroke="#f6feff" strokeOpacity=".4" />
@@ -174,7 +176,7 @@ export function RecordingGrid({
         <span>{key ? (uncertain ? 'Möjlig tonart' : 'Tonart') + ' · ' + key : 'Ingen tydlig tonart'}</span>
         {pulse.bpm && <span>Första slaget nära {detected} ms</span>}
       </div>
-      {!error && <BeatStrip profile={profile} grid={grid} bar={barLength(p)} />}
+      {!error && <BeatStrip profile={profile} grid={grid} p={p} />}
       <div className="scanFields">
         <label>
           Tempo (BPM)
@@ -234,6 +236,7 @@ export function RecordingGrid({
       ) : (
         <p>
           Gula streck visar taktstarter. Justera första slaget vid upptakt. Tonarten påverkar bara förslagen.
+          {p.meter === '6/8' && ' I 6/8 visar de tunna strecken åttondelar. BPM räknas i fjärdedelar.'}
         </p>
       )}
     </div>

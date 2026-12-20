@@ -1,9 +1,11 @@
 import { detectPulse } from './pulse'
 import { chroma, frameSeconds } from './chroma'
+import type { Song } from './music'
 
-self.onmessage = ({ data }: MessageEvent<{ channels: Float32Array[]; rate: number }>) => {
-  const { channels, rate } = data
-  const pulse = detectPulse(channels, rate)
+type Request = { channels: Float32Array[]; rate: number; project: Pick<Song, 'meter' | 'bpm'> }
+self.onmessage = ({ data }: MessageEvent<Request>) => {
+  const { channels, rate, project } = data
+  const pulse = detectPulse(channels, rate, project)
   postMessage('Söker tonart och ackord…')
   const profile = chroma(channels, rate)
   const peaks = Array.from({ length: 240 }, (_, i) => {

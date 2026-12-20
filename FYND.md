@@ -338,3 +338,17 @@ Utgångsläge för samtliga jämförelser nedan är den lokala 0.18.1. N-143 byg
 | N-152 | Latent fel | Verifierat | Assistenten följde insättningsordningen fast klipplistan var i tidsordning. | `analysis180.mjs` provar omvänd klippordning. Aktiv markering får fortsatt företräde. |
 | N-153 | Latent fel | Verifierat | Första slag hade missvisande decimalfel, ogiltiga värden saknade maskinläsbar markering och tonartslistan saknade förstärkt kontrast. | `analysis180.mjs` provar decimaler, ogiltigt tempo, rättning och kontrast i rullistan. ChromeVox på fysisk enhet återstår. |
 | N-154 | Latent fel | Verifierat | Versionsnamnet dolde att ett nytt kompspår även ändrade låtens tempo. | `analysis180.mjs` granskar versionsnamn, sparat tempo och Ångra. Gemensam ögonblicksbild behålls. |
+
+## 0.18.3 · 20 december 2026
+
+Utgångsversion för omproven är 0.18.2. Samtliga webbläsarprov använder syntetiskt innehåll.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-110 | Följdfel | Återöppnat och verifierat | Skyddet vid appstart saknades vid öppning via Mina projekt. Om första sparningen misslyckades gick originalet att radera. | `commands183.mjs` simulerar avbruten skrivning och radering från två flikar. Radering går igen efter bekräftad sparning. `review162.mjs` täcker startvägen. |
+| N-155 | Följdfel | Verifierat | N-091 hindrade även trummor som släpptes innan ljudet avkodats. Bekräftat i 0.16.0 och 0.18.2. | `sound161.mjs` fördröjer avkodning. Ett snabbt slag ska höras, släppt sampler och uttryckligt stopp ska vara tysta. N-108 provas med A → B → A och A → A. |
+| N-156 | Arkitekturproblem | Verifierat | Pulsen saknade taktart och projekttempo. Betoning på 1 och 4 i 6/8 gav 80 i stället för 120 BPM. Snabb 3/4 kunde tolkas i tredjedelstempo. | `pulse180.test.mjs` prövar betonade och jämna serier, svag evidens, olika projekt, normal 4/4 och långsam 3/4. `pulse183.mjs` jämför antal takter och knappen för kompspår före och efter. Verkliga inspelningar kan behöva manuell justering. |
+| N-157 | Latent fel | Verifierat | N-116 gällde öppning och stängning. Här försvann eller spärrades den aktiva kontrollen medan panelen var öppen och Escape gick till tidslinjen. | `focus183.mjs` ändrar effektkedjan, rensar sökning, provar ångra och gör om samt filtrering. Escape stänger panelen med bevarad klippmarkering efter effektändring. |
+| N-158 | Latent fel | Verifierat | När ett fokuserat klipp försvann eller sista historiksteget spärrade knappen förlorade sidan tangentbordsfokus. | `commands183.mjs` provar Delete med och utan kvarvarande klipp samt sista Ångra och Gör om. |
+| N-159 | Latent fel | Verifierat | Vid ett enskilt markerat klipp i Enkelt läge över 990 px saknades Redigera. Flermarkering hade en separat länk. | `commands183.mjs` provar 990, 991, 1 024 och 1 366 px samt kopiering och inklistring med pekskärm. |
+| N-160 | Latent fel | Verifierat | Knappnamnen för Beat, Noter och Form saknade synlig text. Enkelt läge bytte namn och angav tillstånd samtidigt. | `focus183.mjs` jämför synlig text och tillgängliga namn och kontrollerar båda lägen. ChromeVox på fysisk Chromebook återstår. |

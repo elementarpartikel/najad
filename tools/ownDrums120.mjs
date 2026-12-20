@@ -64,7 +64,7 @@ try {
       .setInputFiles({ name, buffer: i ? tone(1.26) : sample, mimeType: 'audio/wav' })
     await clips.nth(i).waitFor()
   }
-  await click('Öppna trummaskin')
+  await click('Beat – Öppna trummaskin')
   const row = page.getByLabel('Ljud för Bastrumma', { exact: true })
   await row.selectOption({ label: 'Handklapp.wav' })
   assert.equal(await row.locator('option').filter({ hasText: 'För lång.wav' }).count(), 0)
@@ -111,7 +111,7 @@ try {
   await click('Använd på klipp')
   const trimmed = header(await download()).song.tracks[0].clips[0]
   assert.equal(trimmed.sound.seconds, 1.25)
-  await click('Öppna trummaskin')
+  await click('Beat – Öppna trummaskin')
   await row.selectOption({ label: 'Exakt' })
   await click('Bastrumma, steg 1')
   await click('Lägg till i låten')
@@ -140,7 +140,7 @@ try {
     await clips.first().waitFor()
   }
   await reopen(Buffer.concat([prefix, json, input]))
-  await click('Öppna trummaskin')
+  await click('Beat – Öppna trummaskin')
   await row.selectOption({ label: 'Kort.wav · utsnitt' })
   await click('Bastrumma, steg 1')
   await click('Lägg till i låten')

@@ -1,3 +1,4 @@
+import { openDevice } from './openDevice.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -21,9 +22,7 @@ try {
   const status = (text) => page.locator('.pilotPanel').getByText(text).waitFor()
   const pilot = async () => {
     await ready()
-    await click('Arkiv')
-    await page.locator('.dropdown').getByText('Lärarverktyg').click()
-    await click('Pilot')
+    await openDevice(page, old)
   }
   const check = async () => {
     const run = button('Kör kontroll med ljud')
@@ -73,7 +72,7 @@ try {
     const css = (s) => getComputedStyle(document.querySelector(s))
     const primary = css('.pilotReport button').backgroundColor
     root.classList.add('largeRead', 'moreContrast', 'still')
-    const heights = Array.from(document.querySelectorAll('.teacher .studyTabs button'), (b) => b.offsetHeight)
+    const heights = Array.from(document.querySelectorAll('.pilotPanel button'), (b) => b.offsetHeight)
     return {
       primary,
       heights,
@@ -87,7 +86,7 @@ try {
   if (old) assert(style.type.some((n) => n < 16))
   else {
     assert(style.type.every((n) => n >= 16))
-    assert.equal(new Set(style.heights).size, 1)
+    assert(style.heights.length >= 3 && style.heights.every((n) => n >= 36))
     assert.notEqual(style.primary, 'rgb(128, 84, 234)')
     assert.notEqual(style.link, 'none')
     assert.notEqual(style.restart, 'rgb(255, 255, 255)')

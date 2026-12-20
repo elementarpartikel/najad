@@ -12,6 +12,7 @@ import {
   safeName,
 } from './storage'
 import type { Song } from './music'
+import { hasLegacy } from './legacy'
 
 const types = [{ description: 'Najad-projekt', accept: { 'application/x-najad': ['.najad'] } }]
 type Handle = FileSystemFileHandle
@@ -253,7 +254,7 @@ export function useProjectFiles(
     try {
       if (handle) file = await handle.getFile()
       const next = await detachedProject(file)
-      await open(next, undefined, handle ? await snapshot(handle, file) : undefined)
+      await open(next, undefined, handle && !hasLegacy(next) ? await snapshot(handle, file) : undefined)
     } catch (e) {
       if (e instanceof LargeProject) recover(e.song)
       else
@@ -267,7 +268,6 @@ export function useProjectFiles(
     if (
       p.tracks.length ||
       p.sections?.length ||
-      p.lesson ||
       (p.notebook && Object.values(p.notebook).some(Boolean))
     ) {
       pending.current = { file, handle }

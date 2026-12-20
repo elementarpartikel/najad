@@ -91,10 +91,12 @@ test('Svansens hörbarhet tar hänsyn till normalisering', () => {
   samples[500] = 0.00002
   assert.equal(tailFrames([samples], 100, 1000, 2), 541)
 })
-test('Samma säkerhetspolicy online och offline och samma pilotguide', () => {
+test('Samma säkerhetspolicy online och offline och neutral installationsguide', () => {
   const csp = fs.readFileSync('netlify.toml', 'utf8').match(/Content-Security-Policy = "([^"]+)"/)[1]
   assert(fs.readFileSync('tools/worker.js', 'utf8').includes('"' + csp + '"'))
-  assert.deepEqual(fs.readFileSync('pilot/Pilotguide.html'), fs.readFileSync('public/pilot.html'))
+  const guide = fs.readFileSync('public/pilot.html', 'utf8')
+  assert.match(guide, /Installera och använd Najad offline/)
+  assert.doesNotMatch(guide, /skola|elever?|lärar|klassrum/i)
 })
 
 test('Trummix lämnar gamla komp i mono och följer anslag, nivå och panorering i stereo', () => {

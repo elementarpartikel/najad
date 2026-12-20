@@ -1,7 +1,6 @@
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
-import { readFileSync } from 'node:fs'
 import { waitUntil } from './waitUntil.mjs'
 
 // Exercise the real TypeScript archive codec in memory. Browser tests cover the database.
@@ -19,16 +18,11 @@ const { valueAt } = await load('curves.ts')
 const { normalizeStored, checkLimits, safeName, maxAudio } = await load('projectLimits.ts')
 globalThis.indexedDB = { open: () => ({}) }
 const { archive, openArchive, LargeProject, selectedTracks } = await load('storage.ts')
-const { plans, planSong } = await load('plans.ts')
-const { grades, gradeOf } = await load('grades.ts')
 const roundtrip = async (song) => openArchive(await archive(song))
-test('Inbyggda klipp, lektioner och exempel kan sparas och läsas tillbaka', async () => {
-  for (const song of [fresh(true), ...plans.map(planSong)]) await roundtrip(song)
-  for (const name of [
-    'Sista-bussen.najad',
-    ...plans.map((p) => 'pilot/' + grades[gradeOf(p.exercise)] + ' - ' + p.title + '.najad'),
-  ])
-    await roundtrip(await openArchive(new Blob([readFileSync(name)])))
+test('Inbyggda klipp och exempellåten kan sparas och läsas tillbaka', async () => {
+  const example = await roundtrip(fresh(true))
+  assert.equal(example.tracks.flatMap((t) => t.clips).length, 16)
+  assert(!('lesson' in example))
   const { clips, arrangements, presets } = await load('bank.ts')
   const instruments = library.filter((s) => s.notes)
   const combined = [...library, ...clips, ...arrangements, ...presets].filter((s) => s.notes)
@@ -324,5 +318,8 @@ test('Filproven väntar på ett sant svar även när första svaret är falskt',
   const page = { evaluate: (fn, arg) => fn(arg) }
   await waitUntil(page, async (n) => ++times === n, 2)
   assert.equal(times, 2)
-  await assert.rejects(waitUntil(page, async () => false, null, { timeout: 20 }), /Tidsgräns/)
+  await assert.rejects(
+    waitUntil(page, async () => false, null, { timeout: 20 }),
+    /Tidsgräns/,
+  )
 })

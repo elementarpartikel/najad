@@ -75,7 +75,6 @@ export type Group = {
   mute: boolean
   solo: boolean
 }
-export type Assignment = { exercise?: number; title: string; focus: string; steps: string[]; minutes: number }
 export type Section = {
   id: string
   name: string
@@ -90,15 +89,6 @@ export type Song = {
   notebook?: { lyrics: string; chords: string; notes: string }
   mastering?: Mastering
   groups?: Group[]
-  lesson?: {
-    code?: string
-    practised?: boolean
-    id: string
-    done: number[]
-    task?: Assignment
-    response?: string
-    feedback?: string
-  }
   version: 1
   title: string
   bpm: number

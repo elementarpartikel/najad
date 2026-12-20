@@ -11,7 +11,9 @@ new Script(read('demo.js'))
 const app = 'https://najad-studio.netlify.app/'
 const links = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1])
 assert.equal(links.filter((url) => url === app).length, 4)
-assert(links.includes(app + 'pilot.html'))
+assert(links.includes(app + 'pilot.html'), 'Offlineguiden saknas')
+assert.match(html, /Arkiv → Kontrollera enheten/)
+assert.doesNotMatch(html, /skola|skoldator|elev|lärar|klassrum|lektion|bedömning/i)
 for (const link of links) {
   if (link.startsWith('#')) assert(html.includes('id="' + link.slice(1) + '"'), link)
   else if (link.startsWith('https:'))

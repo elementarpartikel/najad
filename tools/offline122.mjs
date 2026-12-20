@@ -1,3 +1,4 @@
+import { openDevice } from './openDevice.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
@@ -5,7 +6,13 @@ import { preview } from 'vite'
 // Use a fresh Chrome profile and corrupt only its synthetic offline installation.
 const old = process.argv.includes('--old')
 const before = process.argv.includes('--before')
-const outDir = old ? 'checks/version-0121' : before ? 'checks/version-0122' : process.argv.includes('--local') ? 'checks/sw123-dist' : 'dist'
+const outDir = old
+  ? 'checks/version-0121'
+  : before
+    ? 'checks/version-0122'
+    : process.argv.includes('--local')
+      ? 'checks/sw123-dist'
+      : 'dist'
 const port = 4313
 const server = await preview({
   build: { outDir },
@@ -25,16 +32,19 @@ try {
     await ctx.setOffline(true)
   }
   const verify = () =>
-    page.evaluate(() => new Promise((resolve, reject) => {
-      const channel = new MessageChannel()
-      const timeout = setTimeout(() => reject(Error('Inget svar från offlinekontroll')), 60000)
-      channel.port1.onmessage = ({ data }) => {
-        clearTimeout(timeout)
-        channel.port1.close()
-        resolve(data)
-      }
-      navigator.serviceWorker.controller.postMessage('verify', [channel.port2])
-    }))
+    page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const channel = new MessageChannel()
+          const timeout = setTimeout(() => reject(Error('Inget svar från offlinekontroll')), 60000)
+          channel.port1.onmessage = ({ data }) => {
+            clearTimeout(timeout)
+            channel.port1.close()
+            resolve(data)
+          }
+          navigator.serviceWorker.controller.postMessage('verify', [channel.port2])
+        }),
+    )
   await page.goto('http://127.0.0.1:' + port)
   await status('Redo offline')
   await ctx.setOffline(true)
@@ -45,9 +55,7 @@ try {
   assert.equal(await verify(), true)
   await status('Redo offline')
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
-  await click('Arkiv')
-  await page.locator('.dropdown').getByText('Lärarverktyg').click()
-  await click('Pilot')
+  await openDevice(page, old)
   await click('Kör kontroll med ljud')
   await page.getByLabel('Jag hörde basen i hörlurarna').check({ timeout: 90000 })
   const passed = page.getByText('Grundkontrollen är klar.')
@@ -55,7 +63,10 @@ try {
   const guide = await page.evaluate(async () => {
     const cache = await caches.open((await caches.keys())[0])
     await cache.delete('./pilot.html')
-    return fetch('./pilot.html?test').then(() => true, () => false)
+    return fetch('./pilot.html?test').then(
+      () => true,
+      () => false,
+    )
   })
   assert.equal(guide, false)
   if (old) {
@@ -69,14 +80,17 @@ try {
   else await passed.waitFor({ state: 'detached' })
   await page.keyboard.press('Escape')
   await retry()
-  assert((await page.evaluate(() => fetch('./pilot.html').then((r) => r.ok))))
+  assert(await page.evaluate(() => fetch('./pilot.html').then((r) => r.ok)))
   // A correct hash alone is insufficient. Module scripts require JavaScript MIME.
   const rejected = await page.evaluate(async () => {
     const cache = await caches.open((await caches.keys())[0])
     const url = document.querySelector('script[type=module]').src
     const source = await cache.match(url)
     await cache.put(url, new Response(source.body, { headers: { 'Content-Type': 'text/html' } }))
-    return import(url + '?test').then(() => false, () => true)
+    return import(url + '?test').then(
+      () => false,
+      () => true,
+    )
   })
   assert.equal(rejected, true)
   assert.equal(await verify(), old)

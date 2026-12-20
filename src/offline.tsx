@@ -134,6 +134,10 @@ if (import.meta.env.PROD && navigator.serviceWorker) {
 }
 void start()
 
+const temporaryStorage = 'Tillfällig lagring. Webbläsaren kan rensa lokala data vid platsbrist.'
+const lowStorage = (left: number) =>
+  ' Lite utrymme kvar (' + Math.floor(left) + ' MiB). Hämta en kopia av projektet.'
+
 export function StorageStatus() {
   const [message, set] = useState('Kontrollerar lagringsutrymme…')
   useEffect(() => {
@@ -143,15 +147,17 @@ export function StorageStatus() {
       const left =
         quota !== undefined && usage !== undefined ? Math.max(0, quota - usage) / 1048576 : undefined
       set(
-        (protectedStorage
-          ? 'Beständig lagring beviljad.'
-          : 'Tillfällig lagring. Webbläsaren kan rensa lokala data vid platsbrist.') +
-          (left !== undefined && left < 200
-            ? ' Lite utrymme kvar (' + Math.floor(left) + ' MiB). Hämta en kopia av projektet.'
-            : ''),
+        (protectedStorage ? 'Beständig lagring beviljad.' : temporaryStorage) +
+          (left !== undefined && left < 200 ? lowStorage(left) : ''),
       )
     }
     void read().catch(() => set('Det gick inte att kontrollera lagringsutrymmet. Hämta en projektkopia.'))
   }, [])
-  return <p role="status">{message}</p>
+  // The dialog is vertically centered. Reserve the lines for the storage
+  // warning so that a late estimate cannot move a button under the pointer.
+  return (
+    <p role="status" className="storageStatus" data-reserve={temporaryStorage + lowStorage(188)}>
+      <span>{message}</span>
+    </p>
+  )
 }

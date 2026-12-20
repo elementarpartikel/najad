@@ -71,7 +71,7 @@ try {
   await ctx.setOffline(true)
   await page.reload()
   page.setDefaultTimeout(5800)
-  await by('Musikskola').waitFor()
+  await by('Musikmallar').waitFor()
   await shot('studio09-small')
   await page.setViewportSize({ width: 1366, height: 768 })
   await shot('studio09')
@@ -115,43 +115,13 @@ try {
     .filter({ has: by('Lägg till Boom Bap') })
     .dragTo(page.locator('.startSurface h2'))
   await page.locator('.clip').waitFor()
-  await btn('Musikskola')
-  await btn('Lyssna på förebilden')
-  await btn('Rytmsteg 1')
-  await btn('Kontrollera svar')
-  await page.getByText(/hoppa över/).waitFor()
-  await shot('school09')
-  const solutions = [
-    [1, 3, 5, 7],
-    'Uppåt',
-    'Klockor',
-    'Starkare',
-    [2, 4, 6, 8],
-    'Moll',
-    'Oktav',
-    'Bas',
-    [1, 4, 7],
-    'Fras C',
-  ]
-  for (const [i, s] of solutions.entries()) {
-    if (i) await btn('Fortsätt')
-    if (Array.isArray(s)) {
-      for (const n of s) if (i || n !== 1) await btn('Rytmsteg ' + n)
-      await btn('Lyssna på din rytm')
-    } else {
-      await btn('Jämför ' + s)
-      await btn(s)
-    }
-    await btn('Kontrollera svar')
-    await page.locator('.classroom .correct').waitFor()
-  }
-  await btn('Använd i låten')
-  assert.equal(decode(await save()).tracks.length, 2)
+  const before = decode(await save())
+  assert.equal(before.tracks.length, 1)
+  await page.getByText('Sparat lokalt', { exact: true }).waitFor()
   await page.reload()
-  await btn('Musikskola')
-  await page.getByText('10 av 24 klara').waitFor()
-  await btn('Stäng')
-  console.log('Direktstart med bibliotek, tio övningar, fel och rätt svar, lokal progression OK')
+  await page.locator('.clip').waitFor()
+  assert.deepEqual(decode(await save()).tracks, before.tracks)
+  console.log('Direktstart med bibliotek, provlyssning, dra och omladdning offline OK')
   await fresh()
   await btn('Ljudpaket')
   assert.equal(await page.locator('.bundle').count(), 36)

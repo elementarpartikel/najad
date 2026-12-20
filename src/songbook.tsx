@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { usePanelFocus } from './panelFocus'
 import {
   ListMusic,
   Repeat2,
@@ -303,6 +304,7 @@ export function Notebook({
     [notes, show] = useState(false)
   const current = parts.find((o) => o.part.id === chosen),
     entry = current?.part ?? book
+  const panel = usePanelFocus('text', close)
   const holder = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (!follow || notes || !parts.length) return
@@ -325,7 +327,7 @@ export function Notebook({
     else change({ ...p, notebook: { ...book, [field]: v } }, field)
   }
   return (
-    <aside className="notebook" style={tint(current?.part.color ?? 1)}>
+    <aside {...panel} aria-label="Textstudio" className="notebook" style={tint(current?.part.color ?? 1)}>
       <div className="bookHeading">
         <NotebookPen />
         <b>Textstudio</b>
@@ -350,7 +352,7 @@ export function Notebook({
             maxLength={20000}
             value={book.notes}
             onChange={(e) => write('notes', e.target.value)}
-            placeholder="Instrument, arrangemang, idéer till nästa lektion…"
+            placeholder="Instrument, arrangemang, idéer till nästa vers…"
           />
         </label>
       ) : (

@@ -1,5 +1,11 @@
 # Tekniska beslut
 
+## Produktinriktning efter 0.14.1
+
+Najad ska vara en musikstudio för alla. Tidigare förslag om Musikskolan 2.0 och Lärarverktyg 2.0 (0.22.0 och 0.23.0) utgår. Utveckla inga funktioner för bedömning eller uppföljning av personer. Behåll tekniska kontroller, tillgänglighetsstöd och musikaliska verktyg oberoende av roller. Tidigare beslut nedan beskriver hur befintliga versioner fungerar.
+
+I 0.14.1 kan `Song.lesson` följa med i sparade projekt. Separera den informationen från musiken vid en framtida övergång. Skydda äldre original och skilj uppgiftsdata från låttext och egna musikanteckningar. [Projektplanen](PROJEKTPLAN.md) beskriver föreslagen ordning. Detta är ett produktbeslut och innebär ingen utfästelse om godkännande av en viss organisation.
+
 ## 0.11.4
 
 - **Fördelad granskning.** Ansvariga för ljud och redigering granskar också varandras ändringar. Lagringsgranskaren prövar huvudagentens ändringar i återställning och offlineflöde. Gemensam slutkontroll sker mot samma produktionsbygge.
@@ -116,3 +122,41 @@ En transponering flyttar alla toner med samma intervall. Två loopar med samma t
 Äldre ackordklipp har namnen och tonerna men saknar uppgift om projektets tonart när klippet skapades. Räkna bara om symboler när tonerna, inklusive eventuell baston, styrker en gemensam förskjutning för hela följden. Behåll annars det lagrade namnet. Om eleven själv ändrar ett verifierat ackord så att symbolerna inte längre stämmer, använd ett neutralt namn vid sparning. Inget nytt filformat. Ett eget namn som ser ut precis som en verifierbar följd går inte säkert att skilja från ett automatiskt namn i gamla filer.
 
 Förlyssning i tonartsdialogen utgår från markeringen och spelar högst ett varv. Bibliotekets lyssning fortsätter att spela hela ljudet. Båda använder samma befintliga buffertar. Inga nya ljudpaket, tjänster eller driftberoenden.
+
+## 0.15.0 · En musikstudio för alla
+
+Den som öppnar Najad kommer direkt till musiken. Enkelt läge minskar antalet synliga verktyg med en knapp i samma låt. Behåll musikaliska funktioner, tillgänglighet och sex redigerbara musikmallar. Ta bort musikskola, undervisningspanel, uppgiftsflöden, bedömning, lektionsfiler och särskilt klassrumspaket. Enhetsprov har ett fristående syfte och finns i Arkiv. Behåll den gamla guideadressen för bokmärken och installera den nya texten i offlinepaketet.
+
+Äldre låtar med uppgiftsdata ska kunna räddas utan att originalen skrivs om. Skapa fristående musikkopior utan äldre uppgiftsfält eller ärvd filkoppling. Behåll användarens egna ord och ljud. En musikkopia innebär ingen garanti för anonymitet. Skriv inte om äldre arkiv eller radera lokal historik i bakgrunden.
+
+Nästa större tekniska etapp gäller spelkänsla och MIDI. Pröva först skillnaden mellan fördröjt ljud, dubbla anslag och inspelade toners placering. Utgå från mätningar med samma instrument och ljudutgång. Bearbeta sedan ackordförslag enligt projektplanen. Inga nya externa tjänster, ljudpaket eller körberoenden i denna version.
+
+## 0.15.1 · Granskning av offline, uppgradering och tillgänglighet
+
+Ett klartecken för offline gäller de filer som fanns vid senaste kontrollen. Verifiera därför även att alla förväntade nycklar går att hitta efter längre operationer. Ett gammalt cachehandtag kan fortsätta svara även när det inte längre hör till appens aktuella cache. Öppna på nytt via namn. Begränsa merkostnaden till nycklarna. Behåll högst tre samtidiga läsningar vid full verifiering och låt enskilda ljud kontrolleras separat.
+
+Behåll knapparnas namn för tangentbords- och röststyrning. Lägg till aktuella värden som beskrivningar och bevara klippmarkeringen när en meny eller ett bibliotek stängs. Vid hög förstoring ska både sökfilter och resultat kunna nås.
+
+Vid konvertering av äldre arkiv får skydd av automatiskt ärvda rubriker företräde. Flera låtar kan då få namnet Musikkopia. Ändra bara den nya kopians namn. Avsedda egna låtnamn som råkar motsvara en uppgiftsrubrik går att sätta igen. Källfiler och äldre lokal historik ska lämnas orörda.
+
+## 0.16.0 · Spelrespons och inspelning
+
+- Spela en färdig ton direkt i Web Audio. Avstå från en försenad ton om tangenten redan släppts när avkodningen blir klar. Inspelning följer den tidsstämplade händelsen även om det första anslaget inte hinner höras. Förbered bara de närmaste ljuden med begränsad samtidighet. Låt aldrig en kort komprimerad fil starta spekulativ avkodning av en potentiellt lång egen inspelning.
+- Klassiska instrument använder oscillatorer under livespel. Vid uppspelning och export behålls den befintliga syntesen. Vi accepterar små klangskillnader för att slippa räkna fram en hel ljudfil per tangenttryckning. Vid 32 samtidiga ljud får det äldsta klinga av snabbt.
+- Separera medhörning, automatisk utgångskompensation och extra korrigering av nya MIDI-inspelningar. Användarens val lagras i webbläsaren. Korrigeringen berör varken låtfilens format eller befintliga toner. Vid tidigt första anslag begränsas tidigareläggningen för hela tagningen, så att två snabba anslag inte läggs på samma tid.
+- Auto gäller tomma nya melodier. Upp till åtta takter ryms inom befintliga gränser på 32 fjärdedelar och 512 toner, med sex takter i 5/4. Delade klipp, befintliga mönster och trummor behåller sina längder. Pålägg är förvalt. Ny tagning ersätter bara anslag som börjar i det hörbara området och först när spelaren har spelat in något. Tomma och avbrutna tagningar ska vara ofarliga.
+- Kvantisera melodiska ackord tillsammans, även över en mittpunkt i rutnätet. Toleransen är högst 40 ms och alltid under ett halvt steg. Bevara separata omtag och snabba löpningar när de annars skulle slås ihop. För manuell kvantisering av trummor kvarstår beslutet om starkaste slaget på varje plats.
+
+## 0.16.1 · Stabilitet under spel
+
+- Ett projekt ska bara ta emot MIDI från den ingång användaren har valt. Första enheten kan väljas automatiskt. Om den försvinner väntar Najad på samma enhet eller ett uttryckligt val av en annan. Att lämna ingången ska stänga den även i Chrome. Pedalen följer ingång och kanal när användaren byter instrument.
+- Före inspelning får ljudenhetens rapporterade fördröjning stabiliseras. Vid första anslaget nära eller efter starten används samma uppskattning för resten av tagningen. Det skyddar notlängder och inbördes rytm när Chrome justerar sitt värde. Efter byte av ljudutgång bör man starta en ny tagning. En helt avslutad provton under inräkningen ska aldrig ersätta klippet, oavsett det lokala MIDI-värdet.
+- Tangentbord, pekare och tillgänglig aktivering får tillsammans hålla samma skärmtangent. Sista släppet avslutar tonen. Vid 32 samtidiga ljud prioriteras hållna toner framför avklingning. Upprepade trumslag ska kunna klinga normalt, medan ett tidigare val som fortfarande laddas förlorar sin förlyssning när användaren byter ljud.
+- Riktiga musklick och tangentbord behövs båda vid offlineprov. Reservutrymme för lagringsbeskedet förhindrar att knappen flyttar sig i den centrerade dialogen under klicket på den provade skärmstorleken.
+
+## 0.16.2 · Original, inspelning och arbetsyta
+
+- En orörd musikkopia vid start ska inte skapa fler lokala låtar vid varje omladdning. Originalet ligger därför kvar med ett separat delat Web Lock i varje beroende flik. Radering tar ett exklusivt lås för samma källa. En lyckad lokal skrivning av aktuell ändring eller ett genomfört projektbyte släpper skyddet. Spara till fil byter inte lokal ägare. Utan Web Locks kan vi bara skydda originalet i den egna fliken.
+- Vi ändrar gränsdragningen från 0.16.1 för negativ MIDI-justering. Det går inte att avgöra om en kort ton under inräkningen var ett prov eller ett avsett tidigt anslag. Vi behåller den när den justerade tiden ligger i tagningen. Ett faktiskt stopp under inräkningen lämnar ändå föregående klipp orört. Ny tagning kan ångras. Positiv justering begränsas individuellt vid start, så tidiga omtag behåller sin ordning och senare toner får tillbaka hela justeringen.
+- Enkelt läge använder magnet, ett halvt fjärdedelsslag och normal zoom medan kontrollerna är dolda. Egna val finns kvar när man lämnar läget. På ett ändrat ackordklipp med osäker analys visar notbladet Redigerade ackord tills en säker rubrik finns.
+- De två befintliga CI-jobben delar nu på webbläsarproven. Båda delarna körs fortfarande av `npm test` lokalt och den separata studiosviten körs som förut. Behåll 30 minuter per jobb tills det finns mätningar från GitHub.

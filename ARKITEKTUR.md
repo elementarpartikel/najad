@@ -8,10 +8,10 @@
 - `projectLimits.ts` samlar resursgränser och kontroller för tidslinjen. Äldre lokala låtar kan minska stegvis. `recovery.tsx` låter användaren öppna en separat kopia av valda spår eller klippdelar.
 - `projectLock.ts` håller Web Locks. Vid byte tas mållåset före läsningen och det tidigare låset behålls tills målet godkänts. Vid omladdning väljs först flikens eget projekt i sessionStorage om det fortfarande finns. Annars används den gemensamma aktiva låten från IndexedDB. Om låten redan används vid start får den nya fliken arbeta med en separat kopia. En återöppnad bakgrundsflik ändrar inte den gemensamma starten.
 - `storage.ts` lagrar lokala låtar, sammanfattningar, aktiva id:n, filkopplingar och historik i IndexedDB. `versions.tsx` skapar ögonblicksbilder. `projectFiles.ts` hanterar filväljare, behörighet, ändringar på disk och alternativa hämtningar. En lokal autosparning och en vald fil har olika livscykler. Filkopplingen kan lagra SHA-256 per MiB för att upptäcka konflikter med samma storlek och ändringstid.
-- `profileList.ts` läser favoriter och avklarade övningar från localStorage och uppdaterar andra flikar via storage-händelser. Det här är två profillistor, separata från låtar och inlämningar.
+- `profileList.ts` läser favoriter från localStorage och uppdaterar andra flikar via storage-händelser. Favoriter ingår inte i projektfilen.
 - En `.najad`-fil innehåller NAJ1, längd, JSON och egna ljud. Kontrollera både läsning och skrivning vid formatändring. `archive` läser tillbaka resultatet före leverans. En ofullständig läsning får inte utlösa överskrivning.
 
-## Ljud och undervisning
+## Ljud och redigering
 
 ### Tonart för loopar i 0.14.0
 
@@ -21,11 +21,11 @@
 
 `audio.ts` samordnar Web Audio, förlyssning, uppspelning och WAV. `pattern.ts` och syntesarbetaren skapar instrumentljud. `stretch.ts` anpassar tempo och `vocal.worker.ts` bearbetar sång. `effects.ts`, `amp.ts`, `master.ts` och `curves.ts` hanterar signalvägen. Använd ljudklockan för musikaliska händelser. Vid förberedelse delar kopior av samma ljud på ett jobb. Högst fyra sådana jobb körs samtidigt och filavkodning kan överlappa syntes. Klippordningen bevaras när resultatet sätts samman.
 
-`editor.tsx`, `score.tsx` och MIDI-importen delar tondata. Ändringar ska kunna återöppnas även efter omvandling mellan vyer. `teacher.tsx`, `classPilot.tsx`, `plans.ts`, `composition.tsx` och `academy.tsx` delar projektformatet med studion. Lägg till övningar utan att flytta sparade övningsindex.
+`editor.tsx`, `score.tsx` och MIDI-importen delar tondata. Ändringar ska kunna återöppnas även efter omvandling mellan vyer.
 
 ## Installation och uppdatering
 
-Vite bygger `dist`. `tools/assets.mjs` skapar bland annat ikoner och lokala syntklanger. `tools/offline.mjs` genererar en versionsbunden service worker från `tools/worker.js` och paketets innehåll. `src/offline.tsx` visar status och erbjuder reparation. Kontrollera både rotadress och underkatalog. Från 0.11.6 heter cachen `najad-v2-<hash>` efter registreringsadressen. En väntande 0.11.5 kan därmed aktiveras utan att radera den nya installationen. Städa först när det saknas andra väntande och installerande arbetare. Cachen identifieras med hela registreringsadressen och versionsnyckeln. Cachelagrade appfiler är skilda från elevens lokala projekt. Att rensa webbplatsdata kan ta bort båda.
+Vite bygger `dist`. `tools/assets.mjs` skapar bland annat ikoner och lokala syntklanger. `tools/offline.mjs` genererar en versionsbunden service worker från `tools/worker.js` och paketets innehåll. `src/offline.tsx` visar status och erbjuder reparation. Kontrollera både rotadress och underkatalog. Från 0.11.6 heter cachen `najad-v2-<hash>` efter registreringsadressen. En väntande 0.11.5 kan därmed aktiveras utan att radera den nya installationen. Städa först när det saknas andra väntande och installerande arbetare. Cachen identifieras med hela registreringsadressen och versionsnyckeln. Cachelagrade appfiler är skilda från användarens lokala projekt. Att rensa webbplatsdata kan ta bort båda.
 
 ## Resursanvändning och samtidighet från 0.11.8
 
@@ -58,8 +58,8 @@ Vite bygger `dist`. `tools/assets.mjs` skapar bland annat ikoner och lokala synt
 
 ## Omstart och filskydd i 0.12.2
 
-- `classPilot.tsx` kör en aktiv kontroll av ljud, lagring och service worker. En tidigare godkänd kontroll blir ogiltig när offlinestatusen lämnar redo. Snabbstarten jämför nycklar. Full kontroll läser och verifierar innehållet med högst tre samtidiga läsningar. Webbläsarens krav på innehållstyp för skript, CSS, SVG och HTML kontrolleras även om byten stämmer. En saknad paketfil vid hämtning varnar styrda fönster även när nätet kan ersätta filen.
-- `pilotCheck.tsx` laddas vid appstart. Om webbläsaren signalerat nät under sidans livstid kan samma sida inte bekräfta en ny offlinestart. Markören `pilot:restart` i IndexedDB innehåller appversion, tid och från 0.12.3 ett slumpvärde från det dokument där provet förbereddes. Samma dokument underkänns oavsett klockjustering. Vid bekräftelse läses markören igen, jämförs med tidigare värde och måste vara yngre än 24 timmar samt äldre än dokumentets tidsursprung. En markör delas av profilens flikar. Inga projekt eller ljud används som provdata. Bekräftelsen hör till en grundkontroll och lagras bara i den öppna lärardialogen.
+- `deviceCheck.tsx` kör en aktiv kontroll av ljud, lagring och service worker. En tidigare godkänd kontroll blir ogiltig när offlinestatusen lämnar redo. Den snabba kontrollen jämför nycklar. Full kontroll läser och verifierar innehållet med högst tre samtidiga läsningar. Webbläsarens krav på innehållstyp för skript, CSS, SVG och HTML kontrolleras även om byten stämmer. En saknad paketfil vid hämtning varnar styrda fönster även när nätet kan ersätta filen.
+- `pilotCheck.tsx` laddas vid appstart. Om webbläsaren signalerat nät under sidans livstid kan samma sida inte bekräfta en ny offlinestart. Markören `pilot:restart` i IndexedDB innehåller appversion, tid och från 0.12.3 ett slumpvärde från det dokument där provet förbereddes. Samma dokument underkänns oavsett klockjustering. Vid bekräftelse läses markören igen, jämförs med tidigare värde och måste vara yngre än 24 timmar samt äldre än dokumentets tidsursprung. En markör delas av profilens flikar. Inga projekt eller ljud används som provdata. Bekräftelsen hör till en grundkontroll och lagras bara i den öppna enhetskontrollen.
 - `useProjectFiles` får bekräftelse från samma flöde som markerar den aktuella låten som lokalt sparad. Vid fördröjd eller nekad lokal skrivning ligger den nya filkopplingen kvar i fönstret. Först när låten finns lokalt kan den nya kontrollsumman sparas med den. Att avbryta filväljaren respektive skrivningen är olika händelser.
 
 ## Sparning och ljud i 0.12.3
@@ -70,11 +70,11 @@ Vite bygger `dist`. `tools/assets.mjs` skapar bland annat ikoner och lokala synt
 - Mixern bygger en signalväg för mono och trummor och en för inspelad stereo när båda förekommer i de ljud som ska spelas. Varje väg bearbetar ljudet före spårets panorering. Nivå, kurvor och effekter styrs från samma spår och utgångarna summeras före mätning. Ingen extra avkodning krävs för att identifiera kanalerna. Spår med bara en kategori har en väg.
 - `effects.ts` behåller processorer per effekttyp. Projektläsaren tillåter en av varje typ. Vid snabba flyttar kan den tidigare processorn ligga kvar under uttoningen i högst 80 ms på ljudklockan. Återstående förbikopplingar städas vid omkoppling eller stopp. Därmed kan Delay behålla sitt tillstånd när en annan effekt byter plats.
 
-## Frivilliga prov i Pilot från 0.13.0
+## Frivilliga enhetsprov från 0.13.0
 
-- Lärardialogen monterar Pilot först vid första besöket. `classPilot.tsx` samordnar grundkontroll och de två frivilliga proven. Varje frivilligt prov har fyra lägen, ej genomfört, pågår, lyckat eller misslyckat. Medan ett prov pågår är övriga prov och hämtning av rapport spärrade. När enheten börjar mäta mikrofonen stoppas eventuell kvarvarande bas från grundkontrollen.
+- Arkiv → Kontrollera enheten öppnar en egen dialog. `deviceCheck.tsx` samordnar grundkontroll och de två frivilliga proven. Varje frivilligt prov har fyra lägen, ej genomfört, pågår, lyckat eller misslyckat. Medan ett prov pågår är övriga prov och hämtning av rapport spärrade. När enheten börjar mäta mikrofonen stoppas eventuell kvarvarande bas från grundkontrollen.
 - `pilotFile.tsx` skapar en separat låt med tre toner och använder `archive` och `openArchive`. Den förväntade filen ligger tillfälligt i komponenten. Filstorleken jämförs före läsning och alla byte före tolkning. Nya klipp-id och spår-id skiljer provomgångarna åt. En annan lokal kopia av samma fil accepteras. Den normala vägen som aktiverar, kopplar och sparar ett projekt används aldrig. Ett sekvensnummer ogiltigförklarar sena läsningar vid avbrott, flikbyte eller efter 15 sekunder.
-- `pilotMic.tsx` begär åtkomst först vid knapptryckning. Den använder en egen AudioContext och en analysnod utan koppling till högtalare. Sedan 0.13.1 använder provet samma mikrofoninställningar som inspelning och stämapparat. Efter 300 ms uppvärmning används medianen av 20 bakgrundsmätningar. Fyra mätningar inom en sekund måste överstiga både dubbla medianen och 0,008. Nivån visas i decibel. Åtkomst har 15 sekunders tidsgräns. Efter beviljad åtkomst får ljudet fyra sekunder att starta. Taltiden är tio sekunder från uppmaningen. Vid döljning, avbrott, avslut eller byte av lärarflik stoppas spåren och ljudkontexten stängs. Om åtkomst beviljas senare stoppas även den strömmen.
+- `pilotMic.tsx` begär åtkomst först vid knapptryckning. Den använder en egen AudioContext och en analysnod utan koppling till högtalare. Sedan 0.13.1 använder provet samma mikrofoninställningar som inspelning och stämapparat. Efter 300 ms uppvärmning används medianen av 20 bakgrundsmätningar. Fyra mätningar inom en sekund måste överstiga både dubbla medianen och 0,008. Nivån visas i decibel. Åtkomst har 15 sekunders tidsgräns. Efter beviljad åtkomst får ljudet fyra sekunder att starta. Taltiden är tio sekunder från uppmaningen. Vid döljning, avbrott, avslut eller byte av webbläsarflik stoppas spåren och ljudkontexten stängs. Om åtkomst beviljas senare stoppas även den strömmen.
 - `pilotCheck.tsx` skapar rapporten av fasta textval och appversion. Enbart grundkontrollen krävs för att kunna dokumentera även ett misslyckat prov. De frivilliga proven lagras aldrig i IndexedDB. I `storage.ts` jämförs markörens tid, start-id och version med det senast lästa värdet före rensning eller ersättning i samma skrivtransaktion. Även återläsningen ingår i samma transaktion. Vid konflikt visas det aktuella värdet. Om transaktionen avbryts behålls det senast kända läget. Andra flikar uppdateras när de själva gör ett provsteg.
 
 ## Ackord och tonartsinformation i 0.14.1
@@ -82,3 +82,34 @@ Vite bygger `dist`. `tools/assets.mjs` skapar bland annat ikoner och lokala synt
 `composition.tsx` subtraherar projektets transponering när en följd skapas. `patternTitle.ts` jämför de lagrade symbolernas intervall och bastoner med noterna per takt och visar dem i den klingande tonarten. Tidslinje, klipprubrik, pianorulle och noteditor använder samma beräkning. Vid sparning använder de båda editorerna `editedPattern`. En ändrad ordning på samma toner tar inte bort en tonartsuppgift.
 
 `audio.preview` kan ta klippets längd och förskjutning i slag. Källans start och längd beräknas i buffertsekunder, nivåkurvan i uppspelad tid. `stretch.ts` tonar även kanterna när tonhöjdsändringen i sig ger exakt begärd längd. Råbufferten förblir orörd.
+
+## Arbetsyta och kompatibilitet i 0.15.0
+
+- `toolDock.tsx` definierar namn och synlighet på verktygen. Enkelt läge ändrar arbetsytan i samma projektsession. Inställningen najad-simple har företräde framför det tidigare profilvalet najad-student. Inga steg eller resultat förs över. Musikmallarna i `composition.tsx` skapar vanliga spår i nya projekt.
+- `legacy.ts` känner igen fältet lesson även om det inte längre finns i typen Song. Behåll markören vid läsning tills projektets identitet, filkoppling och namn har hanterats. musicCopy tar bort hela fältet och väljer ett nytt namn. En vanlig låt behåller sin identitet. Läsare av äldre historik, projektlistan och återställning måste följa samma regel. Filformatet NAJ1 är oförändrat.
+- Användarens eget innehåll bevaras. Automatisk radering av äldre lokala låtar och profiluppgifter ingår inte. Nya projektfiler ska sakna det äldre fältet även vid export från versionshistoriken.
+- Guidens adress pilot.html och provmarkörens lagringsnyckel är bakåtkompatibla. Offlinepaketet innehåller den nya guiden. App och presentationssida byggs separat.
+
+## Offline och tangentbordsstöd i 0.15.1
+
+- I `tools/worker.js` öppnar complete cachen via dess namn och jämför varje förväntad adress med inventeringen. Samma kontroll används vid snabbstart och som sista steg efter installation, reparation och fullständig verifiering. När en enskild ljudfil kontrolleras behövs ingen inventering. Innehållstyp kontrolleras även när skript och andra typkänsliga resurser hämtas ur cachen.
+- `src/components.tsx` hanterar sökfält, stängning och återgång till knappen Ljud när fokus är inne i biblioteket. `src/libraryKey.css` ger resultatlistan utrymme även när filtren behöver rullas. `src/main.tsx` skiljer Escape i Arkiv från Escape på tidslinjen. Reglagens värden och projektets namn anges i tillgängliga beskrivningar för knappar med fasta namn.
+- `src/legacy.ts` jämför titeln med äldre automatiska kopieringsnamn i flera led, inklusive avkortning vid 84 och 90 tecken. Användarens egna titlar kan också råka motsvara något av dessa namn. Originalets titel är oförändrad.
+
+## Instrument och MIDI i 0.16.0
+
+- `audio.ts` förbereder högst fem närliggande samplingsfiler eller fem trumslag med två samtidiga jobb via ordinarie cache. Vid byte rensas den väntande kön. Egna ljud förbereds bara för WAV upp till 2 MiB. Övriga egna ljud hämtas lokalt vid behov. `press` startar varma röster direkt och kontrollerar tangentsläpp och session efter väntan. `live.ts` skapar tre oscillatorer per klassisk ton. Klang för trummor läggs på vid uppspelning i editorn, vilket gör att reglaget kan dela samma grundljud.
+- `midi.tsx` skiljer fysisk tangent och kanal från klingande ton. Två kanaler kan hålla en ton, varje kanal har egen pedal. Frånkoppling, dolt fönster och fokusförlust släpper röster. Tangentmarkeringar samlas per bildruta. `midiAdjustment.ts` håller den lokala inställningen. `editor.tsx` läser den vid start med ansluten ingång.
+- Ljudklocka och händelsens tidsstämpel ger tiden i sextondelar. `take.ts` hanterar nedtryckning och avslut per ton och inmatningssätt, klippgränser, sammanfogning och kvantisering. Samma flyttalstid används före och efter ett varv i ett klippt mönster. Bara de visuella uppdateringarna väntar på bildrutan. `editor.tsx` sparar en historikpost för hela tagningen, inklusive föregående längdval. Mönstret förblir ett lokalt utkast tills det godkänns i panelen.
+
+## Gränser mellan inmatning, medhörning och tagning i 0.16.1
+
+- `useMidi` håller den valda portens id även när den saknas. Lyssnare och klingande toner byts med instrumentet. Portens livslängd och pedalstatus per kanal hanteras separat. Vid avslut anropas portens `close()`. En annan kanals pedal kan fortfarande äga en omspelad ton. `Keyboard` i `components.tsx` bokför vilka fingrar, bokstavstangenter och knappaktiveringar som håller en tangent.
+- `editorTransport.noteTime` använder en gemensam uppskattning av ljudutgångens fördröjning från första anslaget inom starttoleransen. Väntan på huvudtråden räknas fortfarande av per händelse. `Take` jämför den automatiskt kompenserade tiden med inräkningens slut innan extra MIDI-justering får flytta en ton. En tidig ton som hålls in på slag ett räknas fortfarande inom den sista halva sextondelen.
+- `audio.ts` använder ett valobjekt per trumrad så att A → B → A ger en ny identitet. Avkodningens sena förlyssning hör till den gamla identiteten. Transporten jämför aktuellt ljud innan den schemalägger ett sent slag eller rapporterar ett läsfel. Ett redan schemalagt slag inom den korta framförhållningen kan fortfarande höras. Avklingande och aktiva röster delar samma kapacitet.
+
+## 0.16.2 · Ägande av original och inspelningstid
+
+- `protectSource` i `projectLock.ts` tar ett delat lås under startläsningen. Vid automatisk musikkopia följer det med till Studio medan redigeringslåset flyttas till kopians nya id. `deleteClosedProject` kräver båda låsen exklusivt i samma ordning. `files.persisted` kontrollerar att både projekt och ändring fortfarande är aktuella innan skyddet släpps. En manuell filhämtning räcker inte.
+- `editorTransport.startNote` räknar fram tidpunkten och låser ljudutgångens fördröjning först när `Take.down` godkänt anslaget. Det ersätter den separata startgränsen i transporten. Händelsens kötid räknas av vid varje anslag och släpp. Varje hållen ton bär sin egen justering. Stopp under inräkningen bedöms före extra MIDI-justering.
+- `usePanelFocus` håller Escape och återgång till öppningsknappen inom rätt panel. Vid ljudprov avgör instrumentets identitet om ett sent fel fortfarande är relevant. Tangentsläpp spärrar själva ljudstarten.

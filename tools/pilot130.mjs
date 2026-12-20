@@ -1,3 +1,4 @@
+import { openDevice } from './openDevice.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -22,9 +23,7 @@ try {
     await page.goto('http://127.0.0.1:' + port)
     await page.getByText('Redo offline', { exact: true }).waitFor({ timeout: 90000 })
     await ctx.setOffline(true)
-    await click('Arkiv')
-    await page.locator('.dropdown').getByText('Lärarverktyg').click()
-    await click('Pilot')
+    await openDevice(page, old)
     return { page, click, button, status }
   }
   const first = await open()

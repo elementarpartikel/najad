@@ -2,16 +2,26 @@
 // A competing tab can edit its own copy without touching the original.
 let release: (() => void) | undefined
 export class ProjectInUse extends Error {}
-async function take(id: string, boot = false) {
+async function take(id: string, boot = false, sourceMode?: LockMode) {
   if (!navigator.locks) return () => {}
   // Chrome can still be releasing the previous document's lock on reload.
   // Only startup waits briefly. Commands on closed projects stay nonblocking.
-  const options = boot ? { signal: AbortSignal.timeout(350) } : { ifAvailable: true }
+  const name = (sourceMode ? 'najad-source-' : 'najad-project-') + id
+  const options: LockOptions = {
+    mode: sourceMode ?? 'exclusive',
+    ...(boot ? { signal: AbortSignal.timeout(350) } : { ifAvailable: true }),
+  }
   return new Promise<() => void>((resolve, reject) => {
     void navigator.locks
-      .request('najad-project-' + id, options, (lock) => {
+      .request(name, options, (lock) => {
         if (!lock) {
-          reject(new ProjectInUse('Låten är öppen i en annan flik. Stäng den fliken först.'))
+          reject(
+            new ProjectInUse(
+              sourceMode
+                ? 'En musikkopia i en annan flik behöver originalet. Spara kopian lokalt i Najad eller stäng fliken först.'
+                : 'Låten är öppen i en annan flik. Stäng den fliken först.',
+            ),
+          )
           return
         }
         return new Promise<void>((unlock) => resolve(unlock))
@@ -54,4 +64,20 @@ export async function editClosedProject(id: string, edit: () => Promise<void>) {
   } finally {
     unlock()
   }
+}
+
+// Several tabs can start from the same legacy song. Keep deletion separate
+// from the edit lock so each tab can still open and save an independent copy.
+export async function protectSource(id: string) {
+  return { id, release: await take(id, true, 'shared') }
+}
+export async function deleteClosedProject(id: string, remove: () => Promise<void>) {
+  await editClosedProject(id, async () => {
+    const unlock = await take(id, false, 'exclusive')
+    try {
+      await remove()
+    } finally {
+      unlock()
+    }
+  })
 }

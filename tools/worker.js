@@ -96,6 +96,7 @@ async function populate(repair = false) {
       await store.delete(recheck)
       needsRepair = false
     }
+    if (!(await complete())) throw Error('En fil försvann medan offlinepaketet förbereddes.')
   } catch (error) {
     remaining.length = 0
     controller.abort()
@@ -131,10 +132,18 @@ self.addEventListener('fetch', (event) => {
         store = await caches.open(cacheName)
         // A module request may send Origin even when the preload did not (Vary: Origin).
         const hit = await store.match(event.request, { ignoreSearch: true, ignoreVary: true })
-        if (hit) return hit
+        // Chrome may reject an entry even when its cache key and bytes are
+        // intact. Treat a bad type like a read error and try the network.
+        if (hit) {
+          if (!usable(path, hit)) throw Error(path)
+          return hit
+        }
         if (home) {
-          const index = await store.match('index.html', { ignoreVary: true })
-          if (index) return index
+          const index = await store.match(new URL('index.html', scope), { ignoreVary: true })
+          if (index) {
+            if (!usable('index.html', index)) throw Error('index.html')
+            return index
+          }
         }
       } catch {
         if (home || files.some((f) => new URL(f, scope).pathname === path)) await flagReadError(store)
@@ -161,6 +170,13 @@ async function flagReadError(store) {
 async function intact(store, req, name) {
   const hit = await store.match(req, { ignoreVary: true })
   return !!hit && matches(name, hit, false)
+}
+async function complete() {
+  // Reopen by name. A detached handle can keep answering after eviction.
+  const store = await caches.open(cacheName)
+  const keys = new Set((await store.keys()).map((x) => x.url))
+  return !needsRepair && !keys.has(recheck.href) &&
+    files.every((f) => keys.has(new URL(f, self.registration.scope).href))
 }
 async function verify(names) {
   const store = await caches.open(cacheName).catch(() => undefined)
@@ -194,6 +210,16 @@ async function verify(names) {
       }
     }),
   )
+  // A file read early in the scan can disappear before the last read.
+  // Only a full scan needs this final inventory, never a single sound check.
+  if (ok && names === files) {
+    try {
+      ok = await complete()
+    } catch {
+      ok = false
+      unreadable = true
+    }
+  }
   if (unreadable) await flagReadError(store)
   if (!ok) await damaged()
   return ok
@@ -248,15 +274,8 @@ self.addEventListener('message', (e) => {
     // repairs them. The repaired message triggers a fresh check in all tabs.
     if (repairing || needsRepair) return e.ports[0].postMessage(false)
     e.waitUntil(
-      caches
-        .open(cacheName)
-        .then(async (s) => {
-          const keys = new Set((await s.keys()).map((x) => x.url))
-          e.ports[0].postMessage(
-            !repairing && !needsRepair && !keys.has(recheck.href) &&
-            files.every((f) => keys.has(new URL(f, self.registration.scope).href)),
-          )
-        })
+      complete()
+        .then((ok) => e.ports[0].postMessage(ok && !repairing && !needsRepair))
         .catch(() => e.ports[0].postMessage(false)),
     )
   }

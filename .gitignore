@@ -7,14 +7,6 @@ checks/
 .env
 .env.*
 *.najad
-# Only the example song and the six bundled lessons belong in the repository.
-!/Sista-bussen.najad
-!/pilot/Åk 1–3 - Fågel och björn.najad
-!/pilot/Åk 1–3 - Min första rytm.najad
-!/pilot/Åk 4–6 - Basen som återkommer.najad
-!/pilot/Åk 4–6 - Pausen som hörs.najad
-!/pilot/Åk 7–9 - Byt tonläge.najad
-!/pilot/Åk 7–9 - Forma en refräng.najad
 # Created for the development server by tools/assets.mjs
 /public/192.png
 /public/512.png

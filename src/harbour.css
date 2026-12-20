@@ -36,18 +36,17 @@ header .brand {
 .brand span,
 .libTitle svg,
 .app .status .historyLink,
-.app .headerEnd .studentMode {
+.app .headerEnd .simpleMode {
   color: var(--foam);
 }
-.headerEnd .studentMode {
+.headerEnd .simpleMode {
   border-color: #315861;
   background: #152f39;
 }
 button.primary.export,
 .app .transport .play,
 .app .stage .primary,
-.app .pupil .primary,
-.app .headerEnd .studentMode[aria-pressed='true'],
+.app .headerEnd .simpleMode[aria-pressed='true'],
 .app .actions button.primary,
 .app .projectTools .primary,
 .app .addTrack.primary {
@@ -82,8 +81,6 @@ button.primary.export,
 .app .libTop,
 .app .libCount,
 .voicePresets button,
-.pupil .pupilStep,
-.pupil select,
 .app .stage select {
   background: #162835;
   border-color: var(--line);
@@ -95,8 +92,7 @@ button.primary.export,
 .app .tools button[aria-pressed='true'],
 .app .transport button[aria-pressed='true']:not(.rec),
 .app .filters button[aria-pressed='true'],
-.app .stage button[aria-pressed='true']:not(.ampFace button),
-.app .pupil .next {
+.app .stage button[aria-pressed='true']:not(.ampFace button) {
   color: #92f6e1;
   background: #22494e;
   box-shadow: none;
@@ -147,7 +143,7 @@ button.primary.export,
 }
 .app .dock .mixToggle {
   width: 100%;
-  height: clamp(39px, calc((100dvh - 222px) / 14), 52px);
+  height: clamp(39px, calc((100dvh - 204px) / 13), 52px);
   gap: 3px;
   justify-content: center;
   flex-direction: column;
@@ -176,9 +172,23 @@ button.primary.export,
   border-radius: 4px;
   background: var(--foam);
 }
-.app .dock .studyButton {
-  color: #ffce90;
-  background: #ffb97912;
+.app .dock [data-tool='keys'],
+.app .dock [data-tool='structure'],
+.app .dock [data-tool='effect'] {
+  margin-top: 6px;
+}
+.app .dock [data-tool='keys']::before,
+.app .dock [data-tool='structure']::before,
+.app .dock [data-tool='effect']::before {
+  content: '';
+  position: absolute;
+  height: 1px;
+  inset: -4px 14% auto;
+  background: #355062;
+}
+.app.simple .dock .mixToggle {
+  height: clamp(42px, (100dvh - 185px) / 7, 62px);
+  gap: 4px;
 }
 .app .dock button:hover:not(:disabled) {
   color: white;
@@ -372,96 +382,6 @@ dialog {
   text-transform: uppercase;
   color: #7aebd8;
 }
-.classroom h3 {
-  margin: 6px 0 0;
-  font: 650 clamp(25px, 3vw, 39px)/1.07 Space;
-  letter-spacing: -1.45px;
-  color: #f4fffe;
-}
-.stepQuiz {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 7px;
-}
-.academy {
-  display: grid;
-  grid-template-columns: 215px minmax(0, 1fr);
-  gap: 25px;
-}
-.syllabus {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  border-right: 1px solid var(--line);
-  padding-right: 14px;
-}
-.syllabus progress {
-  width: 100%;
-  height: 9px;
-  accent-color: var(--foam);
-  margin: 5px 0 10px;
-}
-.syllabus button {
-  justify-content: flex-start;
-  font-size: 12px;
-  height: 32px;
-}
-.syllabus button[aria-pressed='true'],
-.syllabus button:hover {
-  background: #234651;
-  color: #c9fff6;
-}
-.syllabus span {
-  width: 19px;
-  color: var(--foam);
-}
-.syllabus svg {
-  width: 15px;
-  height: 15px;
-}
-.classroom {
-  padding: 18px 10px 10px 0;
-  min-width: 0;
-}
-.classroom h3 {
-  font-size: 30px;
-}
-.classroom .exampleSound {
-  height: 60px;
-  background: #213e4d !important;
-  color: var(--foam) !important;
-  border: 1px solid #355966;
-}
-.soundQuiz {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.soundQuiz > div {
-  display: flex;
-  gap: 2px;
-  flex: 1;
-}
-.soundQuiz button:first-child {
-  flex: 1;
-  border-radius: 9px 0 0 9px;
-}
-.soundQuiz button + button {
-  border-radius: 0 9px 9px 0;
-}
-.classroom .stepQuiz button {
-  padding: 0;
-  height: 47px;
-  font-size: 12px;
-}
-.classroom .stepQuiz button[aria-pressed='true'],
-.classroom .soundQuiz button[aria-pressed='true'] {
-  background: var(--foam) !important;
-  color: var(--ink) !important;
-}
-.classroom p.correct {
-  color: var(--foam);
-}
 .revisionList {
   overflow: auto;
   max-height: 47vh;
@@ -512,16 +432,14 @@ dialog {
     gap: 1px;
   }
   .app .dock .mixToggle {
-    height: clamp(33px, calc((100dvh - 148px) / 14), 44px);
+    height: clamp(33px, calc((100dvh - 165px) / 13), 44px);
     gap: 2px;
   }
   .app .dock .mixToggle .nGlyph {
     height: 17px;
     width: 17px;
   }
-  .app .dock button:last-child {
-    display: none;
-  }
+
   .app .empty:has(.startSurface) {
     padding-block: 10px;
   }
@@ -551,9 +469,6 @@ dialog {
   .app .status span:first-of-type {
     display: flex;
   }
-  .app .status:has(.lessonBtn) button[aria-label='Kortkommandon'] {
-    display: none;
-  }
 }
 @media (max-width: 850px) {
   .work aside {
@@ -561,20 +476,6 @@ dialog {
   }
   .app.withPanel .empty:has(.startSurface) {
     width: calc(100vw - var(--dock) - 14px);
-  }
-  .academy {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .syllabus {
-    border: none;
-    flex-flow: row wrap;
-    overflow: auto;
-    max-height: 125px;
-    padding: 0;
-  }
-  .classroom {
-    padding: 0;
   }
 }
 @media (max-width: 640px) {

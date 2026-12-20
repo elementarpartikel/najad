@@ -64,7 +64,6 @@ const song = {
       5,
     ),
   ],
-  lesson: { id: 'okänd', done: [0, 1, 2] },
 }
 const data = Buffer.from(JSON.stringify({ song, index: [] }))
 const prefix = Buffer.from('NAJ1....')
@@ -159,17 +158,9 @@ try {
   await btn('Steginmatning · 1').waitFor()
   await btn('Spela E4').click()
   await btn('Spara ändringar').click()
-  await btn('Lärarverktyg').click()
-  await field('Uppgiftens namn').fill('Min övning')
-  await field('Mål och instruktioner').fill('Lyssna')
-  await field('Deluppgift 1').fill('Öva')
-  await btn('Återkoppling').click()
-  await page.getByText('☐ Öva', { exact: true }).waitFor()
-  await btn('Skapa uppgift').click()
-  await btn('Spara uppgift').click()
   const archive = await projectFile()
   const saved = decode(archive)
-  assert.deepEqual(saved.lesson.done, [])
+  assert(!('lesson' in saved))
   const [score, roll, drums, copied, partial] = saved.tracks.map((t) => t.clips[0].sound.notes)
   assert(partial.some(([x, n]) => x === 16 && n === 64))
   assert(!partial.some(([x]) => x === 3.85))
@@ -248,13 +239,10 @@ try {
     buffer: archive,
   })
   await btn('Öppna').click()
-  await btn('Till studion').click()
   await clips.nth(4).filter({ hasText: 'Kort sluttakt' }).waitFor()
   assert.deepEqual(decode(await projectFile()).tracks, saved.tracks)
   assert.deepEqual(errors, [])
-  console.log(
-    'Bindebågar, paus, piano, kort sluttakt, ångra styrka, trumslag, uppgiftssteg och MIDI offline OK',
-  )
+  console.log('Bindebågar, paus, piano, kort sluttakt, ångra styrka, trumslag och MIDI offline OK')
 } finally {
   await browser.close()
   await server.close()

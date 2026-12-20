@@ -32,7 +32,7 @@ async function createProbe(): Promise<Probe> {
   return { name, file }
 }
 
-export function PilotFile({ active, disabled, onState }: ProbeProps) {
+export function PilotFile({ disabled, onState }: ProbeProps) {
   const [probe, setProbe] = useState<Probe>()
   const [message, show] = useState('')
   const [busy, wait] = useState(false)
@@ -42,11 +42,11 @@ export function PilotFile({ active, disabled, onState }: ProbeProps) {
   const picking = useRef(false)
 
   useLayoutEffect(() => {
-    if (!active || disabled) {
+    if (disabled) {
       picking.current = false
       if (timer.current !== undefined) cancel()
     }
-  }, [active, disabled])
+  }, [disabled])
 
   useLayoutEffect(() => {
     const picker = input.current!
@@ -82,7 +82,7 @@ export function PilotFile({ active, disabled, onState }: ProbeProps) {
     return ++generation.current
   }
   function blocked() {
-    return timer.current !== undefined || picking.current || disabled || !active
+    return timer.current !== undefined || picking.current || disabled
   }
   function choose() {
     if (blocked() || !input.current || !probe) return

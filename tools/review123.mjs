@@ -1,3 +1,4 @@
+import { openDevice } from './openDevice.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -15,11 +16,7 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true })
   const click = (name) => button(name).click()
   const ready = () => page.getByText('Redo offline', { exact: true }).waitFor({ timeout: 90000 })
-  const pilot = async () => {
-    await click('Arkiv')
-    await page.locator('.dropdown').getByText('Lärarverktyg').click()
-    await click('Pilot')
-  }
+  const pilot = () => openDevice(page, old)
   await page.goto('http://127.0.0.1:' + port)
   await ready()
   await page.context().setOffline(true)
@@ -115,7 +112,8 @@ try {
     buffer: Buffer.concat([prefix, header]),
   })
   const clips = page.locator('.clip')
-  await clips.first().dblclick()
+  // Opening the instrument now primes the output for the first key. Simulate
+  // the missing device before the dialog has a chance to acquire it.
   if (!old) {
     await page.evaluate(() => {
       const Device = AudioContext
@@ -128,6 +126,9 @@ try {
         }
       }
     })
+  }
+  await clips.first().dblclick()
+  if (!old) {
     await page.keyboard.press('a')
     await page.getByText(/Ljudet kunde inte spelas/).waitFor()
     await click('Spela in instrument')

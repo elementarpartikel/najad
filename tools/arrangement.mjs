@@ -41,12 +41,9 @@ async function open(buffer) {
     .locator('input[accept=".najad"]')
     .setInputFiles({ name: 'Test.najad', mimeType: 'application/octet-stream', buffer })
   await btn('Öppna')
+  await page.locator('dialog').waitFor({ state: 'detached' })
+  await page.locator('.toast').filter({ hasText: 'Öppnar…' }).waitFor({ state: 'hidden' })
   await page.getByText('Sparat lokalt', { exact: true }).waitFor()
-}
-const teacher = async () => {
-  if (await page.locator('.teacherButton').isVisible()) return btn('Lärarverktyg')
-  await btn('Arkiv')
-  await page.locator('.dropdown').getByText('Lärarverktyg').click()
 }
 function compareAudio(a, b) {
   assert.equal(a.length, b.length)
@@ -219,54 +216,23 @@ try {
   await btn('Stäng av mastering')
   compareAudio(await mix(), dry)
   await key('Control+z')
-  await teacher()
-  await field('Uppgiftens namn').fill('Gör en egen refräng')
-  await page
-    .getByRole('textbox', { name: 'Mål och instruktioner' })
-    .fill('Öva på kontrasten mellan vers och refräng.')
-  for (const [i, s] of [
-    'Öppna textstudion och lyssna på versen.',
-    'Skriv en egen refräng.',
-    'Spela in en melodi med ett instrument.',
-  ].entries())
-    await field('Deluppgift ' + (i + 1)).fill(s)
-  await btn('Lägg till steg')
-  await field('Deluppgift 4').fill('Beskriv din idé och hämta ett elevsvar.')
-  await shot('larare')
-  const task = await getFile('Spara och hämta elevkopia')
-  assert.equal(decode(task).mastering.profile, 1)
-  await open(task)
-  await page.locator('.lesson button').first().click()
-  await field('Min reflektion').fill('Jag höjde melodin i refrängen.')
-  await shot('uppgift')
-  const answer = await getFile('Hämta elevsvar')
-  assert.deepEqual(decode(answer).lesson.done, [0])
+  const project = await save()
+  assert.equal(decode(project).mastering.profile, 1)
+  await open(project)
+  const reopened = decode(await save())
   for (const field of ['tracks', 'mastering', 'sections', 'notebook'])
-    assert.deepEqual(decode(task)[field], decode(answer)[field])
-  await btn('Till studion')
-  await open(answer)
-  await btn('Till studion')
+    assert.deepEqual(decode(project)[field], reopened[field])
+  assert(!('lesson' in reopened))
   compareAudio(await mix(), wet)
-  await teacher()
-  await field('Kommentar till eleven').fill('Tydlig skillnad. Prova att lägga till en andrastämma.')
-  const reply = await getFile('Spara och hämta med återkoppling')
-  await open(reply)
-  await page.getByText(/Tydlig skillnad/).waitFor()
-  await btn('Till studion')
-  await teacher()
-  await btn('Skapa uppgift')
-  const repeat = decode(await getFile('Spara och hämta elevkopia'))
-  assert.deepEqual(repeat.lesson.done, [])
-  assert(!repeat.lesson.feedback && !repeat.lesson.response)
   await page.setViewportSize({ width: 1024, height: 650 })
   await btn('Textstudio')
   await shot('small07')
   await btn('Spela')
   await by('Pausa').waitFor()
   await btn('Stoppa')
-  await btn('Projektmallar')
+  await btn('Musikmallar')
   await page.locator('.templates').getByText('Vers och refräng', { exact: true }).click()
-  await btn('Till studion')
+  await page.locator('dialog').waitFor({ state: 'detached' })
   await btn('Låtstruktur')
   await btn('Vers')
   await btn('Duplicera del 1')
@@ -279,29 +245,8 @@ try {
     await field('Ackord för texten').fill('C   |   G   |   Am   |   F')
     if (index === 1) await field('Låttext').fill('Sista bussen lämnar stan\nVi går hem när solen vaknar')
   }
-  await teacher()
-  await field('Uppgiftens namn').fill('Sista bussen – gör en refräng')
-  await page
-    .getByRole('textbox', { name: 'Mål och instruktioner' })
-    .fill(
-      'Gör så att refrängen känns annorlunda än versen, trots att ackorden är samma. Arbeta i 30 minuter.',
-    )
-  await field('Deluppgift 1').fill(
-    'Lyssna på de åtta takterna. Öppna Text och välj Vers. Läs texten i takt med musiken.',
-  )
-  await field('Deluppgift 2').fill(
-    'Välj Refräng i Text. Skriv två rader och upprepa ett ord som du vill att lyssnaren ska minnas.',
-  )
-  await field('Deluppgift 3').fill(
-    'Klicka på Refräng ovanför tidslinjen. Lägg till en egen melodi med rösten, skärmtangenterna eller MIDI.',
-  )
-  await btn('Lägg till steg')
-  await field('Deluppgift 4').fill(
-    'Jämför Före och Efter i Master. Beskriv vad som skiljer refrängen från versen. Hämta ditt elevsvar.',
-  )
-  const example = await getFile('Spara och hämta elevkopia')
+  const example = await save()
   await open(example)
-  await btn('Till studion')
   await btn('Textstudio')
   await field('Text för låtdel').selectOption({ index: 1 })
   assert.match(await field('Låttext').inputValue(), /Sista bussen/)
@@ -347,7 +292,6 @@ try {
   const header = Buffer.from(JSON.stringify({ song: fixture, index: [] }))
   intro.writeUInt32LE(header.length, 4)
   await open(Buffer.concat([intro, header]))
-  await btn('Till studion')
   await btn('Redigera låtdelar')
   await btn('Flytta upp del 2')
   await btn('Duplicera del 1')
@@ -359,13 +303,12 @@ try {
     [0.8, 0.8, 0.3],
   )
   await open(remap)
-  await btn('Till studion')
   assert.deepEqual(decode(await save()).tracks[0].automation.Volym.points, points)
   console.log('Automationskurvor följer flytt, kopiering och filöverföring.')
   assert.deepEqual(errors, [])
-  console.log('Elevkopia, svar, återkoppling, återanvändning och WAV efter filöverföring OK')
+  console.log('Låttext, anteckningar, ljud och mastering efter filöverföring OK')
 } catch (err) {
-  await shot('school-error')
+  await shot('arrangement-error')
   throw err
 } finally {
   await browser.close()

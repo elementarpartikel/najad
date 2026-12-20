@@ -137,11 +137,6 @@ async function run() {
       bars: 2,
     }))
     header.song.mastering = { profile: 1, amount: 0.7, normalize: true }
-    header.song.lesson = {
-      id: 'test',
-      done: [],
-      task: { title: 'Test', focus: 'Spela', minutes: 10, steps: ['Spela'] },
-    }
   }
   if (mixed) {
     header.song.bpm = 90
@@ -185,7 +180,6 @@ async function run() {
     .nth(size * size - 1)
     .waitFor()
   if (production) {
-    await btn('Till studion')
     await btn('Textstudio')
     await page.getByLabel('Följ låten').check()
     await page.locator('.app.lean').waitFor()

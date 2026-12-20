@@ -18,7 +18,7 @@ try {
   await p.goto(url + 'pilot.html')
   await p.evaluate(async (name) => {
     const cache = await caches.open(name)
-    await cache.put('./dummy', new Response('Skolans andra installation'))
+    await cache.put('./dummy', new Response('En annan installation'))
   }, unrelated)
   await p.goto(url)
   await p.getByText('Redo offline', { exact: true }).waitFor({ timeout: 60000 })
@@ -62,27 +62,8 @@ try {
     await click('Favorit Boom Bap', p)
     assert.deepEqual(await q.evaluate(() => JSON.parse(localStorage.getItem('hearts'))), ['Boom Bap'])
   }
-  for (const page of [p, q]) await click('Musikskola', page)
-  for (const i of [1, 3, 5, 7]) await click('Rytmsteg ' + i)
-  await click('Kontrollera svar')
-  await p.locator('.correct').waitFor()
-  await click('Upp eller ned?', q)
-  await click('Uppåt', q)
-  await click('Kontrollera svar', q)
-  await q.locator('.correct').waitFor()
-  results.done = await p.evaluate(() => JSON.parse(localStorage.getItem('najad-school-v1')).sort())
-  if (!old) {
-    await p.waitForFunction(() => document.querySelector('.syllabus progress')?.value === 2, null, {
-      timeout: 4000,
-    })
-    q.once('dialog', (d) => d.accept())
-    await click('Börja om', q)
-    await p.waitForFunction(() => document.querySelector('.syllabus progress')?.value === 0, null, {
-      timeout: 4000,
-    })
-  }
   console.log(results)
-  if (!old) assert.deepEqual(results, { otherCache: true, afterDrag: 2, done: [0, 1] })
+  if (!old) assert.deepEqual(results, { otherCache: true, afterDrag: 2 })
 } finally {
   await browser.close()
   await server.close()

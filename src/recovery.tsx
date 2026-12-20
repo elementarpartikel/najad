@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Modal } from './components'
 import { pads, type Song } from './music'
 import { personalNames } from './drumSources'
+import { hasLegacy, legacyNotice } from './legacy'
 import { audioBytes, detachSong, download, maxAudio, selectedTracks } from './storage'
 
 export function RecoverProject({
@@ -33,6 +34,7 @@ export function RecoverProject({
   }
   return (
     <Modal title="Öppna en mindre kopia" close={close} preventClose={busy}>
+      {hasLegacy(song) && <p>{legacyNotice}</p>}
       <p>
         {song.title} överskrider gränsen för spår, klipp eller egna ljud. Välj upp till 128 spår till en
         separat kopia. Spår med fler än 2 000 klipp kan öppnas i delar. Originalet lämnas kvar.

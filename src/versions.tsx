@@ -13,6 +13,7 @@ import {
 } from './storage'
 import type { Song } from './music'
 import { needsRecovery } from './projectLimits'
+import { hasLegacy, legacyNotice, musicCopy } from './legacy'
 import { useDialogSignal } from './components'
 
 function description(before: Song, after: Song) {
@@ -102,8 +103,13 @@ export function Versions({
       return
     }
     if (action === 'download') {
-      const file = await archive(song)
-      if (!signal.aborted) download(file, v.title + ' ' + v.label, 'najad')
+      if (hasLegacy(song) && !confirm(legacyNotice)) return
+      const copy = musicCopy(song)
+      const file = await archive(copy)
+      if (!signal.aborted) download(file, hasLegacy(song) ? copy.title : v.title + ' ' + v.label, 'najad')
+    } else if (hasLegacy(song)) {
+      // The new-project flow confirms the copy and gives it an independent id.
+      await restore(song, true)
     } else if (
       action === 'copy' ||
       confirm('Återställ låten till ”' + v.label + '”? Du kan ångra ändringen.')

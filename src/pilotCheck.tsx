@@ -4,11 +4,11 @@ import { version } from '../package.json'
 import { download, pilotMarker, type PilotMarker as Marker } from './storage'
 
 export type CheckResult = { sound: boolean; storage: boolean; cache: boolean }
-// Shared by every opening of the teacher dialog in this document only.
+// Shared by every opening of the device check in this document only.
 const bootId = crypto.randomUUID()
 const lifetime = 24 * 60 * 60 * 1000
 
-// This module is loaded with the studio, before the teacher opens Pilot.
+// This module is loaded with the studio, before the device check opens.
 // Losing the network later cannot turn a connected launch into an offline launch.
 let offlineLaunch = typeof window !== 'undefined' && !navigator.onLine
 if (typeof window !== 'undefined')
@@ -31,7 +31,7 @@ function isMarker(value: unknown): value is Marker {
 }
 
 export type Probe = 'idle' | 'busy' | 'pass' | 'fail'
-export type ProbeProps = { active: boolean; disabled: boolean; onState: (state: Probe) => void }
+export type ProbeProps = { disabled: boolean; onState: (state: Probe) => void }
 type Props = {
   result?: CheckResult
   heard: boolean
@@ -130,7 +130,7 @@ export function PilotChecks({ result, heard, busy, file, mic, children }: Props)
     if (!result || pending || busy) return
     const verdict = (ok: boolean) => (ok ? 'godkänt' : 'misslyckat')
     const lines = [
-      'Najad Studio ' + version + ' · prov inför lektionen',
+      'Najad Studio ' + version + ' · enhetskontroll',
       'Offlinepaket – ' + verdict(result.cache),
       'Provlagring – ' + verdict(result.storage),
       'Ljudstart – ' + verdict(result.sound),
@@ -140,7 +140,7 @@ export function PilotChecks({ result, heard, busy, file, mic, children }: Props)
       'Provfil – ' + fileResult,
       'Mikrofon – ' + micResult,
       'Provfilen gäller den här datorn. Mikrofonprovet mäter bara ljudnivå.',
-      'Filbyte mellan datorer och elevuppgifter behöver provas separat.',
+      'Filbyte mellan datorer behöver provas separat.',
     ]
     download(
       new Blob([lines.join('\r\n')], { type: 'text/plain;charset=utf-8' }),
@@ -173,7 +173,7 @@ export function PilotChecks({ result, heard, busy, file, mic, children }: Props)
               ? heard
                 ? 'Bekräfta att du själv stängde alla Najad-fönster och öppnade studion utan wifi.'
                 : 'Kör grundkontrollen här ovanför och bekräfta att du hörde basen.'
-              : 'Spara arbetet och stäng alla Najad-fönster. Stäng av wifi, öppna studion igen inom 24 timmar och gå tillbaka till Pilot i samma profil.'}
+              : 'Spara arbetet och stäng alla Najad-fönster. Stäng av wifi och öppna studion igen inom 24 timmar i samma profil. Välj Arkiv → Kontrollera enheten.'}
           </p>
         )}
         <div className="planButtons">
@@ -235,7 +235,7 @@ export function PilotChecks({ result, heard, busy, file, mic, children }: Props)
         </dl>
         <p>
           {!result && 'Kör grundkontrollen för att hämta rapporten. '}
-          Textfilen innehåller bara appversion och provresultat. Hämta den innan du stänger lärarverktygen.
+          Textfilen innehåller bara appversion och provresultat. Hämta den innan du stänger den här rutan.
         </p>
       </section>
     </>

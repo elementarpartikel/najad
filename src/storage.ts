@@ -23,7 +23,7 @@ import {
   keyNames,
   effects,
 } from './music'
-import { exerciseCount } from './grades'
+import { hasLegacy, musicCopy } from './legacy'
 import { version } from '../package.json'
 
 import type { Link } from './projectFiles'
@@ -174,6 +174,7 @@ export class LargeProject extends IncompatibleProject {
   }
 }
 export function selectedTracks(song: Song, ids: Set<string>, parts: Map<string, number>) {
+  song = musicCopy(song)
   const groups = song.groups
     ?.map((g) => ({ ...g, tracks: g.tracks.filter((id) => ids.has(id)) }))
     .filter((g) => g.tracks.length > 1)
@@ -213,6 +214,8 @@ export async function detachSong(song: Song) {
   return { ...song, assets }
 }
 function putProject(store: IDBObjectStore, p: Song, id: string, activate: boolean) {
+  // Never write the original under a different title or silently migrate it in place.
+  if (hasLegacy(p)) throw new IncompatibleProject('Öppna låten som en musikkopia först.')
   const span = Math.max(0.001, end(p))
   const info: Summary = {
     id,
@@ -252,6 +255,7 @@ export function clearVersions(id: string) {
   return write((store) => store.delete(versionRange(id)))
 }
 export function remember(song: Song, id: string, label: string, createOwner = false) {
+  if (hasLegacy(song)) return Promise.reject(new IncompatibleProject('Öppna låten som en musikkopia först.'))
   const prefix = versionPrefix(id)
   const { assets, ...state } = compact(song)
   if (Object.values(assets).reduce((total, b) => total + b.size, 0) > 96 * 1024 * 1024)
@@ -353,7 +357,7 @@ function encode(song: Omit<Song, 'assets'>, index: (string | number)[][], share:
 }
 export async function archive(p: Song) {
   checkLimits(p)
-  const { assets, ...song } = compact(p)
+  const { assets, ...song } = compact(musicCopy(p))
   const index = Object.entries(assets).map(([key, b]) => [key, b.size, b.type])
   const dense =
     song.tracks.reduce((n, t) => n + t.clips.reduce((m, c) => m + (c.sound.notes?.length ?? 0), 0), 0) >
@@ -364,7 +368,7 @@ export async function archive(p: Song) {
   intro.set([78, 65, 74, 49])
   new DataView(intro.buffer).setUint32(4, header.length, true)
   const blob = new Blob([intro, header, ...Object.values(assets)], { type: 'application/x-najad' })
-  // Every download, including schoolwork, must pass the same reader as a linked save.
+  // Every download must pass the same reader as a linked save.
   try {
     await openArchive(blob)
   } catch (e) {
@@ -633,13 +637,14 @@ export async function openArchive(file: Blob): Promise<Song> {
   }
   const boundedText = (v: unknown, n: number) => typeof v === 'string' && v.length <= n
   const whole = (v: number, min: number, max: number) => Number.isInteger(v) && range(v, min, max)
-  if (p.lesson !== undefined) {
+  // A null marker still requires a detached music copy but has no fields to validate.
+  if (hasLegacy(p) && p.lesson !== null) {
     const { id, done, task, response, feedback } = p.lesson
     if (p.lesson.code !== undefined)
       check(typeof p.lesson.code === 'string' && /^[A-Za-z0-9_-]{0,16}$/.test(p.lesson.code))
     if (p.lesson.practised !== undefined) check(typeof p.lesson.practised === 'boolean')
     if (task !== undefined) {
-      if (task.exercise !== undefined) check(whole(task.exercise, 0, exerciseCount - 1))
+      if (task.exercise !== undefined) check(whole(task.exercise, 0, 23))
       check(
         boundedText(task.title, 100) &&
           boundedText(task.focus, 2000) &&

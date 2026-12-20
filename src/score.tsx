@@ -12,7 +12,7 @@ import {
   noteName,
 } from './music'
 import { presets } from './bank'
-import { patternTitle } from './patternTitle'
+import { editedPattern, patternTitle } from './patternTitle'
 import * as audio from './audio'
 import { timelineNotes } from './midiFile'
 import type { TuneObject } from 'abcjs'
@@ -151,6 +151,9 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
   const staff = useRef<HTMLDivElement>(null),
     paper = useRef<HTMLDivElement>(null)
   const full = !!expanded
+  const title = full
+    ? 'Hela spåret'
+    : patternTitle(initial && initial !== sound ? editedPattern(initial, sound, p) : sound, p)
   const score = useMemo(() => {
     if (!expanded) return notation(p, notes, steps, bass, shift)
     const size = Math.max(0, ...expanded.map(([x, , d]) => x + d))
@@ -329,7 +332,7 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
         <div className="scorePage" ref={paper}>
           <b>{p.title}</b>
           <span>
-            {source?.t.name ?? sound.voice} · {p.bpm} BPM · {full ? 'Hela spåret' : patternTitle(sound, p)}
+            {source?.t.name ?? sound.voice} · {p.bpm} BPM · {title}
           </span>
           <div ref={staff} />
         </div>

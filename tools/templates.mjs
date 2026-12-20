@@ -76,10 +76,11 @@ try {
   const open = async (buffer) => {
     const confirm = await page.locator('.track').count()
     await page
-      .locator('input[type=file]')
-      .last()
+      .locator('input[accept=".najad"]')
       .setInputFiles({ name: 'Test.najad', mimeType: 'application/octet-stream', buffer })
     if (confirm) await btn('Öppna')
+    await page.locator('dialog').waitFor({ state: 'detached' })
+    await page.locator('.toast').filter({ hasText: 'Öppnar…' }).waitFor({ state: 'hidden' })
     await page.locator('.clip').first().waitFor()
     await page.getByText('Sparat lokalt', { exact: true }).waitFor()
   }
@@ -148,20 +149,17 @@ try {
   assert(power(await mix(), 2000) > 10)
   console.log('Ackord OK')
   for (let i = 0; i < 6; i++) {
-    await btn('Projektmallar')
+    await btn('Musikmallar')
     if (!i) await shot('mallar')
     await page.locator('.templates button').nth(i).click()
-    await page.locator('.lesson button').first().click()
-    await btn('Till studion')
-    await btn('Lektionsuppgift')
-    assert.equal(await page.locator('.lesson button[aria-pressed=true]').count(), 1)
-    await btn('Till studion')
+    await page.locator('dialog').waitFor({ state: 'detached' })
+    await page.getByText('Sparat lokalt', { exact: true }).waitFor()
     const project = await save()
     assert.equal(decode(project).tracks.length, [1, 2, 2, 1, 3, 4][i])
+    assert(!('lesson' in decode(project)))
     assert(power(await mix(), 5000) > 4)
     if (i === 5) await open(project)
   }
-  await by('Lektionsuppgift').waitFor()
   const clips = page.locator('.clip')
   const selected = page.locator('.clip[aria-pressed=true]')
   const first = await clips.first().boundingBox(),
@@ -217,18 +215,18 @@ try {
   await open(grouped)
   await by('Fäll ihop Rytm').waitFor()
   await page.reload()
-  await by('Lektionsuppgift').waitFor()
+  await by('Fäll ihop Rytm').waitFor()
   assert.equal(await clips.count(), 12)
-  assert.match(await by('Lektionsuppgift').textContent(), /1\/3/)
+  assert.deepEqual(decode(await save()).tracks, decode(grouped).tracks)
   await page.setViewportSize({ width: 1366, height: 768 })
   await shot('grupper')
   await btn('Spårgrupper')
   await btn('Lös upp Rytm')
   assert.equal(await page.locator('.groupRow').count(), 0)
   assert.deepEqual(errors, [])
-  console.log('Mallar, uppgifter, flermarkering, gruppmix, export och omladdning offline OK')
+  console.log('Sex musikmallar, flermarkering, gruppmix, export och omladdning offline OK')
 } catch (error) {
-  await shot('classroom-error')
+  await shot('templates-error')
   throw error
 } finally {
   await browser.close()

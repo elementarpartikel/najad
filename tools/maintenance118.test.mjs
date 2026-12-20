@@ -14,7 +14,12 @@ test('Reparation väntar in borttagning och kontrollen därefter läser nya byte
   const resume = Promise.withResolvers()
   let bytes = 'skadat'
   let fetches = 0
+  let inventories = 0
   const store = {
+    async keys() {
+      inventories++
+      return bytes ? [{ url: scope + name }] : []
+    },
     async match() {
       return bytes ? new Response(bytes) : undefined
     },
@@ -74,6 +79,7 @@ test('Reparation väntar in borttagning och kontrollen därefter läser nya byte
   await Promise.all([check, repair, again, sound, after])
   assert.equal(bytes, 'helt')
   assert.equal(fetches, 1)
+  assert.equal(inventories, 2, 'Reparation och lyckad full kontroll listar filerna, inte ett enskilt ljud')
   assert.deepEqual(messages, ['repaired'])
   assert.deepEqual(answers, [false, true])
 })
@@ -219,6 +225,33 @@ function iconCache() {
   }
   return { boot, store, caches, messages, fetches: () => fetches }
 }
+
+test('Förlorad fil under reparation och frikopplad cache under kontroll kan inte få grönt', async () => {
+  const { boot, store, caches, messages } = iconCache()
+  const send = boot()
+  const read = store.match
+  store.match = async (req) => {
+    const hit = await read(req)
+    if (hit?.headers.get('Content-Type') === 'image/svg+xml') {
+      await store.delete(req)
+      store.match = read
+    }
+    return hit
+  }
+  await send('repair')
+  assert.equal(messages.at(-1), 'repair-failed')
+  await send('repair')
+  assert.equal(messages.at(-1), 'repaired')
+  assert.equal(await send('verify'), true)
+  // The current handle still returns every key, the named cache no longer does.
+  store.match = async (req) => {
+    const hit = await read(req)
+    caches.open = async () => ({ keys: async () => [] })
+    return hit
+  }
+  assert.equal(await send('verify'), false)
+  assert.equal(messages.at(-1), 'damaged')
+})
 
 test('Nyckelkontrollen kan inte ge grönt under reparation av fel medietyp', async () => {
   const { boot, store, messages, fetches } = iconCache()

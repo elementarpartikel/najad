@@ -1,4 +1,4 @@
-// Schoolwork, audio and file regression tests. No real student data or file handles.
+// Audio and file regression tests with synthetic data in an isolated profile.
 import assert from 'node:assert/strict'
 import { waitUntil } from './waitUntil.mjs'
 import { writeMidi } from 'midi-file'
@@ -85,14 +85,9 @@ const clip = (notes, beats = 8, kind = 2) => ({
   len: beats,
   sound: { name: 'Melodi', category: 'Piano', notes, kind, beats },
 })
-const open = async (buffer, lesson = false) => {
+const open = async (buffer) => {
   await input.setInputFiles({ name: 'Prov.najad', mimeType: 'application/x-najad', buffer })
   await click('Öppna')
-  // An assignment replaces the confirmation dialog, sometimes before it detaches.
-  if (lesson) {
-    await p.getByRole('dialog', { name: 'Lektionsuppgift' }).waitFor()
-    await click('Till studion')
-  }
   await p.locator('dialog').waitFor({ state: 'detached' })
   await p.locator('.toast').filter({ hasText: 'Öppnar…' }).waitFor({ state: 'hidden' })
   await ready(p)
@@ -147,11 +142,9 @@ try {
   await waitUntil(fromCopy, async (id) => (await window.state()).id !== id, before.id)
   await ready(fromCopy)
   const opened = await state()
-  await waitUntil(fromCopy,
-    async (id) => (await window.state()).keys.includes('link:' + id),
-    opened.id,
-    { timeout: 3000 },
-  )
+  await waitUntil(fromCopy, async (id) => (await window.state()).keys.includes('link:' + id), opened.id, {
+    timeout: 3000,
+  })
   await fromCopy.close()
   console.log('Öppna fil från en tillfällig flikkopia behåller filkopplingen OK')
   await first.focus()
@@ -357,10 +350,10 @@ try {
     moved.map((n) => n[0]),
     [1, 2, 3],
   )
-  // Delay validation, close the teacher dialog and switch projects before it returns.
-  await click('Lärarverktyg')
-  await p.getByLabel('Mål och instruktioner').fill('Repetera')
-  await p.getByLabel('Deluppgift 1', { exact: true }).fill('Duplicera')
+  // A delayed archive verification must not download a closed dialog's file after a project switch.
+  await ready(p)
+  await click('Mina projekt')
+  await by('Hämta Tre toner').waitFor()
   await p.evaluate(() => {
     const read = Blob.prototype.text
     Blob.prototype.text = async function () {
@@ -372,9 +365,8 @@ try {
   const downloads = []
   const trackDownload = (f) => downloads.push(f.suggestedFilename())
   p.on('download', trackDownload)
-  await click('Spara och hämta elevkopia')
+  await click('Hämta Tre toner')
   await p.waitForFunction(() => window.releaseRead !== undefined)
-  p.once('dialog', (d) => d.accept())
   await key('Escape')
   await p.locator('dialog').waitFor({ state: 'detached' })
   await open(pack({ ...phrase, title: 'Efter byte' }))
@@ -385,7 +377,7 @@ try {
   assert.equal((await state()).id, otherSong.id)
   assert.deepEqual(downloads, [])
   p.off('download', trackDownload)
-  console.log('Gruppflytt och avbruten lärarsparning efter projektbyte OK')
+  console.log('Gruppflytt och avbruten projekthämtning efter byte OK')
   const score = make(1, 'Paus')
   // Three distinct cases: held from position 3, ending at 4, and written at 4.
   score.tracks[0].clips = [
@@ -473,11 +465,6 @@ try {
     .setInputFiles({ name: 'Sommar.mid', mimeType: 'audio/midi', buffer })
   await click('Öppna som ny låt')
   await p.locator('.clip').first().waitFor()
-  await click('Lärarverktyg')
-  await p.getByLabel('Mål och instruktioner').fill('Repetera')
-  await p.getByLabel('Deluppgift 1', { exact: true }).fill('Duplicera')
-  await click('Spara uppgift')
-
   for (let j = 1; j <= 4; j++) {
     await key('Control+a')
     await key('Control+d')
@@ -488,19 +475,9 @@ try {
   const header = JSON.parse(file.subarray(8))
   assert.equal(header.sharedSounds, true)
   assert(file.length < 1_000_000)
-  await click('Lektionsuppgift')
-  const [f] = await Promise.all([p.waitForEvent('download'), click('Hämta elevsvar')])
-  const answer = readFileSync(await f.path())
-  await click('Till studion')
-  await click('Lärarverktyg')
-  await click('Elevsvar')
-  await p
-    .locator('.inbox input')
-    .setInputFiles({ name: 'Svar.najad', buffer: answer, mimeType: 'application/x-najad' })
-  await p.locator('.inbox details').first().waitFor()
-  await click('Stäng')
+  assert(!('lesson' in header.song))
   const original = (await state()).id
-  await open(file, true)
+  await open(file)
   assert.notEqual((await state()).id, original)
   assert.equal((await state()).clips, 256)
   await p.evaluate(async () => {
@@ -520,7 +497,7 @@ try {
     if (!song.tracks.every((t) => t.clips.every((c) => c.sound.notes.length === 512)))
       throw Error('Noter saknas')
   })
-  console.log('256 klipp, 131072 toner och elevsvar', answer.length, 'byte offline OK')
+  console.log('256 klipp, 131072 toner och projektfil', file.length, 'byte offline OK')
   // The same arrangement from 0.11.1 was written uncompressed and exceeded the old 8 MB limit.
   const sounds = []
   for (const t of header.song.tracks)
@@ -531,10 +508,10 @@ try {
   const oldFile = pack(header.song)
   assert(oldFile.length > 8000000)
   const prev = (await state()).id
-  await open(oldFile, true)
+  await open(oldFile)
   assert.notEqual((await state()).id, prev)
   assert.equal((await state()).clips, 256)
-  console.log('Äldre okomprimerad inlämning över 8 MB öppnad OK')
+  console.log('Äldre okomprimerad projektfil över 8 MB öppnad OK')
   const invalid = make(1, 'Trasig referens')
   invalid.tracks[0].clips = [{ ...clip([]), sound: 0 }]
   const savedId = (await state()).id

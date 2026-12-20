@@ -20,15 +20,15 @@ function release(stream: MediaStream) {
   for (const track of stream.getTracks()) track.stop()
 }
 
-export function PilotMic({ active, disabled, onState }: ProbeProps) {
+export function PilotMic({ disabled, onState }: ProbeProps) {
   const [message, show] = useState('')
   const [busy, running] = useState(false)
   const meter = useRef<HTMLMeterElement>(null)
   const cancel = useRef<(() => void) | undefined>(undefined)
 
   useLayoutEffect(() => {
-    if (!active || disabled) cancel.current?.()
-  }, [active, disabled])
+    if (disabled) cancel.current?.()
+  }, [disabled])
 
   useLayoutEffect(() => {
     const stop = () => cancel.current?.()
@@ -45,7 +45,7 @@ export function PilotMic({ active, disabled, onState }: ProbeProps) {
   }, [])
 
   async function start() {
-    if (cancel.current || disabled || !active || document.hidden) return
+    if (cancel.current || disabled || document.hidden) return
     let device: AudioContext | undefined
     let stream: MediaStream | undefined
     let source: MediaStreamAudioSourceNode | undefined
@@ -75,7 +75,7 @@ export function PilotMic({ active, disabled, onState }: ProbeProps) {
     }
     cancel.current = abort
     if (!navigator.mediaDevices?.getUserMedia)
-      return finish('fail', 'Mikrofonåtkomst saknas. Kontrollera Chrome och skolans inställningar.')
+      return finish('fail', 'Mikrofonåtkomst saknas. Kontrollera mikrofonbehörigheten i Chrome.')
     running(true)
     onState('busy')
     show('Vänta tyst tills du får uppmaningen att tala.')
@@ -95,7 +95,7 @@ export function PilotMic({ active, disabled, onState }: ProbeProps) {
         finish(
           'fail',
           error instanceof DOMException && error.name === 'NotAllowedError'
-            ? 'Åtkomst nekad. Kontrollera mikrofonbehörigheten i Chrome eller fråga skolans IT.'
+            ? 'Åtkomst nekad. Kontrollera mikrofonbehörigheten i Chrome.'
             : 'Kunde inte starta mikrofonen. Kontrollera anslutningen och ljudinställningarna.',
         )
       }

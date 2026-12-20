@@ -1,3 +1,4 @@
+import { classicVoice } from './live'
 import { masterBus, peakGain } from './master'
 import { tailFrames, tailSeconds } from './levels'
 import { drumGain, stereoKit, toneCoefficient, type PatternJob } from './pattern'
@@ -54,6 +55,14 @@ const recordingPool = pool(
 const loading = new Map<string | Sound, Promise<AudioBuffer>>()
 const byteSize = (b: AudioBuffer) => b.length * b.numberOfChannels * 4
 const jobs = new WeakMap<AbortSignal, typeof loading>()
+function lookup({ buffers }: ReturnType<typeof pool>, key: string | Sound) {
+  const hit = buffers.get(key)
+  if (hit) {
+    buffers.delete(key)
+    buffers.set(key, hit)
+  }
+  return hit
+}
 function cached(key: string | Sound, load: () => Promise<AudioBuffer>, signal?: AbortSignal) {
   const requests = signal ? (jobs.get(signal) ?? new Map<string | Sound, Promise<AudioBuffer>>()) : loading
   if (signal) jobs.set(signal, requests)
@@ -64,12 +73,8 @@ function cached(key: string | Sound, load: () => Promise<AudioBuffer>, signal?: 
         ? sequences
         : libraryPool
   const { buffers } = cache
-  const hit = buffers.get(key)
-  if (hit) {
-    buffers.delete(key)
-    buffers.set(key, hit)
-    return Promise.resolve(hit)
-  }
+  const hit = lookup(cache, key)
+  if (hit) return Promise.resolve(hit)
   const pending = requests.get(key)
   if (pending) return pending
   const request = load()
@@ -219,7 +224,7 @@ export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBu
     key,
     async () => {
       const buf = await sequence(
-        shift ? { ...s, notes: s.notes!.map(([x, n, l, v]) => [x, n + shift, l, v]) } : s,
+        shift ? { ...s, notes: s.notes!.map(([x, n, l, v]) => [x, bound(n + shift, 0, 127), l, v]) } : s,
         p.bpm,
         barSteps,
         p.assets,
@@ -243,14 +248,17 @@ function drumSample(s: Sound, n: number) {
     gain: zone.file.startsWith('sonic:') ? zone.gain : zone.gain * [0.43, 0.34, 0.82, 0.9, 1.42][n],
   }
 }
-async function drumBuffer(s: Sound, n: number, assets: Song['assets']) {
+// Only rendered clips bake in tone. Live keys and the transport share the
+// unfiltered hit even when the timbre slider moves between two strikes.
+function drumBuffer(s: Sound, n: number, assets: Song['assets'], tone = 1) {
   const { file, gain, offset } = drumSample(s, n)
   const view = file.startsWith('user-') ? drumSource(file) : undefined
   const own = view && assets[view.file]
-  if (!own && view) throw Error('Eget trumljud saknas')
-  return cached(
-    'hit:' + (own ? assetKey(own) + ':' : '') + file + ':' + offset + ':' + gain + ':' + (s.tone ?? 1),
-    async () => {
+  if (!own && view) return Promise.reject(Error('Eget trumljud saknas'))
+  const key = 'hit:' + (own ? assetKey(own) + ':' : '') + file + ':' + offset + ':' + gain + ':' + tone
+  return (
+    lookup(libraryPool, key) ??
+    cached(key, async () => {
       const buffer = own ? await decode(own) : await sample(file)
       const src = buffer.getChannelData(0)
       const right =
@@ -259,7 +267,7 @@ async function drumBuffer(s: Sound, n: number, assets: Song['assets']) {
       if (start >= src.length) throw Error('Trumljudet börjar efter ljudfilens slut')
       const buf = decoder.createBuffer(1, Math.min(src.length - start, view?.frames ?? 55125), 44100)
       const data = buf.getChannelData(0)
-      const a = toneCoefficient(s.tone)
+      const a = toneCoefficient(tone)
       let y = 0
       for (let i = 0; i < data.length; i++) {
         const value = right ? (src[start + i] + right[start + i]) / 2 : src[start + i]
@@ -267,7 +275,7 @@ async function drumBuffer(s: Sound, n: number, assets: Song['assets']) {
         data[i] = y * gain * Math.min(1, i / 12, (data.length - i) / 265)
       }
       return buf
-    },
+    })
   )
 }
 async function sequence(
@@ -282,7 +290,7 @@ async function sequence(
   const job: PatternJob = { sound, bpm, barSteps, signals: [] }
   if (user) job.signals.push(user.getChannelData(0))
   else if (sound.kind === 0) {
-    const buffers = await Promise.all([0, 1, 2, 3, 4].map((n) => drumBuffer(sound, n, assets)))
+    const buffers = await Promise.all([0, 1, 2, 3, 4].map((n) => drumBuffer(sound, n, assets, sound.tone)))
     job.signals = buffers.map((buf) => buf.getChannelData(0))
   } else {
     const voice = sound.voice ? voiceByName.get(sound.voice) : undefined
@@ -338,70 +346,196 @@ function panHit(ac: AudioContext, source: AudioNode, gain: GainNode, pan = 0) {
   source.connect(panner).connect(gain)
   return Math.SQRT2
 }
-// Independent note sources allow chords and simultaneous touchscreen input.
+// Editor-only preparation uses the existing LRU and the same in-flight requests
+// as press(). Do not leave a trail of queued samples after changing instruments.
+let warming = 0
+let backlog: (() => Promise<AudioBuffer> | AudioBuffer)[] = []
+function feedWarmup() {
+  while (warming < 2 && backlog.length) {
+    const next = backlog.shift()!
+    warming++
+    // A speculative failure is retried and reported on a real press.
+    void Promise.resolve()
+      .then(next)
+      .catch(() => {})
+      .finally(() => {
+        warming--
+        feedWarmup()
+      })
+  }
+}
+// Compressed excerpts can reference a long recording even in a small file.
+function smallWav(asset?: Blob) {
+  return asset?.type === 'audio/wav' && asset.size <= 2 * 1024 * 1024
+}
+let instrumentSession = 0
+let selectedInstrument = ''
+export function warmInstrument(sound: Sound, p: Song, base: number) {
+  const identity = JSON.stringify([sound.kind, sound.voice, sound.sampler?.file])
+  if (identity !== selectedInstrument) {
+    selectedInstrument = identity
+    instrumentSession++
+  }
+  // The dialog opens in a user gesture. Some browsers still need the first key.
+  try {
+    unlock()
+  } catch {
+    // press() reports a missing device without blocking editing.
+  }
+  const queue: typeof backlog = []
+  if (sound.sampler) {
+    const asset = p.assets[sound.sampler.file]
+    if (smallWav(asset)) queue.push(() => decode(asset))
+  } else if (sound.kind === 0) {
+    for (const n of [4, 3, 1, 2, 0]) {
+      selectDrum(sound, n)
+      const file = drumSample(sound, n).file
+      if (file.startsWith('user-') && !smallWav(p.assets[drumSource(file).file])) continue
+      queue.push(() => drumBuffer(sound, n, p.assets))
+    }
+  } else {
+    const voice = sound.voice ? voiceByName.get(sound.voice) : undefined
+    if (voice) {
+      const center = base + transpose(p) + 12
+      const zones = [...voice.zones].sort((a, b) => Math.abs(a.root - center) - Math.abs(b.root - center))
+      for (const file of new Set(zones.map((z) => z.file))) {
+        if (queue.length === 5) break
+        queue.push(() => sample(file))
+      }
+    }
+  }
+  backlog = queue
+  feedWarmup()
+  return () => {
+    queue.length = 0
+  }
+}
+
+// Independent voices allow chords and simultaneous touchscreen input. Bound
+// polyphony even with a sustain pedal and fast changes of octave.
 let keySession = 0
+// Prefer retiring a fading note to cutting a key that is still held.
+const sounding = new Set<() => void>()
+const fading = new Set<() => void>()
+function stopKeys() {
+  keySession++
+  for (const stop of sounding) stop()
+}
+// Row selection can change while an audition is waiting for its sample.
+const drumKey = (s: Sound, n: number) => [s.voice, s.drums?.[n], n].join(':')
+const latestDrum = new Map<number, { key: string }>()
+function selectDrum(s: Sound, n: number) {
+  const key = drumKey(s, n)
+  const previous = latestDrum.get(n)
+  // Repeated strikes share the selection, returning to it after a change does not.
+  if (previous?.key === key) return previous
+  const row = { key }
+  latestDrum.set(n, row)
+  return row
+}
 export function press(sound: Sound, p: Song, n: number, fail: () => void, velocity = 1) {
   const token = keySession
-  let ac: AudioContext, node: AudioBufferSourceNode, gain: GainNode
-  try {
-    ac = device()
-    node = ac.createBufferSource()
-    gain = ac.createGain()
-  } catch {
-    fail()
-    return () => {}
-  }
-  let released = false,
-    started = false
-  const stop = () => {
-    if (!started || sound.kind === 0) return
-    const t = ac.currentTime + 0.07
-    gain.gain.setTargetAtTime(0, t, 0.035)
-    node.stop(t + 0.18)
-  }
-  const voice = sound.voice ? voiceByName.get(sound.voice) : undefined
+  const instrument = instrumentSession
   const drums = sound.kind === 0
-  const pitch = drums ? n : n + transpose(p)
+  const row = drums ? selectDrum(sound, n) : undefined
+  const pitch = drums ? n : bound(n + transpose(p), 0, 127)
+  const voice = !sound.sampler && !drums && sound.voice ? voiceByName.get(sound.voice) : undefined
   const zone = voice?.zones.reduce((a, b) => (Math.abs(a.root - pitch) <= Math.abs(b.root - pitch) ? a : b))
-  const key = { ...sound, notes: [[0, n, 12]] as [number, number, number][], beats: 4 }
-  // Play a sample directly instead of generating a buffer for every keystroke.
-  const buffer = sound.sampler
-    ? decode(p.assets[sound.sampler.file])
-    : drums
-      ? drumBuffer(sound, n, p.assets)
-      : zone
-        ? sample(zone.file)
-        : source(key, p)
-  const ready = ac.state === 'running' ? buffer : Promise.all([buffer, runningDevice(ac)]).then(([b]) => b)
-  void ready
-    .then((buf) => {
-      if (token !== keySession) return
-      node.buffer = buf
-      let level = 0.5 * p.master * velocity
-      if (drums) {
-        level *= panHit(ac, node, gain, sound.drumPan?.[n])
-        level *= drumGain(sound, n) * (sound.level ?? 1)
-      } else if (zone || sound.sampler) {
-        node.connect(timbreFilter(ac, sound.tone)).connect(gain)
-        level *=
-          (sound.level ?? 1) * (zone?.gain ?? 1) * (sound.sampler ? 0.8 : sound.kind === 1 ? 1.12 : 0.72)
-        if (sound.sampler) {
-          node.playbackRate.value = 2 ** ((pitch - sound.sampler.root) / 12)
-          node.loop = sound.sampler.loop
-        } else if (zone) node.playbackRate.value = 2 ** ((pitch - zone.root) / 12)
-      } else node.connect(gain)
-      gain.gain.value = level
-      gain.connect(ac.destination)
-      node.start(0, drums ? 0 : (zone?.offset ?? 0))
-      started = true
-      if (released) stop()
-    })
-    .catch(() => {
-      if (token === keySession) fail()
-    })
+  let released = false
+  let release: (() => void) | undefined
+  const current = () =>
+    token === keySession && instrument === instrumentSession && (!row || latestDrum.get(n) === row)
+  function report() {
+    if (current()) fail()
+  }
+  try {
+    const ac = device()
+    const asset = sound.sampler && p.assets[sound.sampler.file]
+    if (sound.sampler && !asset) throw Error('Sampling saknas')
+    const buffer = asset
+      ? (lookup(recordingPool, assetKey(asset)) ?? largeRecordings.get(asset)?.deref() ?? decode(asset))
+      : drums
+        ? drumBuffer(sound, n, p.assets)
+        : zone
+          ? (lookup(libraryPool, zone.file) ?? sample(zone.file))
+          : undefined
+    const start = (buf?: AudioBuffer) => {
+      if (released || !current()) return
+      if (ac.state !== 'running') return report()
+      const gain = ac.createGain()
+      let level = 0.5 * p.master * velocity * (sound.level ?? 1)
+      let sources: AudioScheduledSourceNode[]
+      let tail = sound.sampler ? 0.04 : sound.kind === 2 || sound.kind === 8 ? 0.23 : 0.14
+      if (buf) {
+        const node = ac.createBufferSource()
+        node.buffer = buf
+        sources = [node]
+        if (drums) {
+          const hit = (sound.tone ?? 1) === 1 ? node : node.connect(timbreFilter(ac, sound.tone))
+          level *= panHit(ac, hit, gain, sound.drumPan?.[n]) * drumGain(sound, n)
+        } else {
+          node.connect(timbreFilter(ac, sound.tone)).connect(gain)
+          level *= sound.sampler ? 0.8 : zone!.gain * (sound.kind === 1 ? 1.12 : 0.72)
+          node.playbackRate.value = 2 ** ((pitch - (sound.sampler?.root ?? zone!.root)) / 12)
+          node.loop = sound.sampler?.loop ?? false
+        }
+        gain.gain.value = level
+        gain.connect(ac.destination)
+        node.start(0, zone?.offset ?? 0)
+      } else {
+        const filter = timbreFilter(ac, sound.tone)
+        filter.connect(gain)
+        gain.gain.value = level
+        gain.connect(ac.destination)
+        const synth = classicVoice(ac, sound.kind, pitch, filter)
+        sources = synth.sources
+        tail = synth.tail
+      }
+      let end = Infinity
+      function fade(duration: number) {
+        const at = ac.currentTime
+        if (at + duration >= end) return
+        end = at + duration
+        gain.gain.setTargetAtTime(0, at, duration / 6)
+        for (const node of sources) node.stop(end)
+      }
+      const forget = () => {
+        sounding.delete(cut)
+        fading.delete(cut)
+      }
+      const cut = () => {
+        forget()
+        fade(0.012)
+      }
+      sources[0].onended = () => {
+        forget()
+        end = 0
+      }
+      if (sounding.size >= 32) {
+        const retire = fading.values().next().value ?? sounding.values().next().value!
+        retire()
+      }
+      sounding.add(cut)
+      if (!drums)
+        release = () => {
+          if (sounding.has(cut)) fading.add(cut)
+          fade(tail)
+        }
+    }
+    // A cache hit on an active context must start before any UI work or
+    // Promise callbacks. Cold sounds still check note-off and dialog lifetime.
+    if (ac.state !== 'running') {
+      void Promise.all([buffer, runningDevice(ac)])
+        .then(([b]) => start(b))
+        .catch(report)
+    } else if (buffer instanceof Promise) void buffer.then(start).catch(report)
+    else start(buffer)
+  } catch {
+    report()
+  }
   return () => {
     released = true
-    stop()
+    release?.()
   }
 }
 // The equal-power calculation in renderPattern sends a centred hit to
@@ -771,7 +905,7 @@ export function mixChange(p: Song) {
   if (clickBus) clickBus.gain.value = p.master * 0.6
 }
 export function halt() {
-  keySession++
+  stopKeys()
   serial++
   preparing?.controller.abort()
   preparing = undefined
@@ -889,7 +1023,7 @@ let previewNode: AudioBufferSourceNode | undefined,
   previewJob: AbortController | undefined,
   ticket = 0
 export function quiet() {
-  keySession++
+  stopKeys()
   ticket++
   previewJob?.abort()
   previewJob = undefined
@@ -1037,12 +1171,16 @@ export function editorTransport(
   // Keep only the current kit in the transport. Older hits remain subject
   // to the normal bounded cache, even when auditioning many own sounds.
   const bank = new Map<number, { id: string; buffer: AudioBuffer }>()
-  const key = (s: Sound, n: number) => [s.voice, s.drums?.[n], n].join(':')
+  const currentDrum = (id: string, n: number) => !stopped && id === drumKey(read(), n)
   async function load(s: Sound, n: number) {
-    const id = key(s, n)
+    const id = drumKey(s, n)
     if (bank.get(n)?.id === id) return
-    const buffer = await drumBuffer({ ...s, tone: undefined }, n, p.assets)
-    if (!stopped) bank.set(n, { id, buffer })
+    try {
+      const buffer = await drumBuffer(s, n, p.assets)
+      if (currentDrum(id, n)) bank.set(n, { id, buffer })
+    } catch (error) {
+      if (currentDrum(id, n)) throw error
+    }
   }
   async function start() {
     const drums = sound.kind === 0
@@ -1154,11 +1292,17 @@ export function editorTransport(
               hold(node)
             }
             const entry = bank.get(n)
-            if (entry?.id === key(s, n)) hit(entry.buffer)
+            const id = drumKey(s, n)
+            if (entry?.id === id) hit(entry.buffer)
             else
-              void drumBuffer({ ...s, tone: undefined }, n, p.assets)
-                .then(hit)
-                .catch(failed)
+              void Promise.resolve()
+                .then(() => drumBuffer(s, n, p.assets))
+                .then((buffer) => {
+                  if (currentDrum(id, n)) hit(buffer)
+                })
+                .catch(() => {
+                  if (currentDrum(id, n)) failed()
+                })
           }
       }
       next = until
@@ -1174,11 +1318,23 @@ export function editorTransport(
   })
   // Keep the audio clock as the reference. Input timestamps share the page's
   // performance time origin and tell us how long a queued event waited.
-  const noteTime = (stamp?: number) => {
+  // Let the device settle during preparation and count-in. Once playing
+  // begins, a revised latency estimate must not shorten a held note or move
+  // the following attacks relative to the first one.
+  let takeDelay: number | undefined
+  const noteTime = (stamp?: number, delay = takeDelay ?? outputDelay(ac)) => {
     const wait = stamp && stamp > 0 ? Math.max(0, performance.now() - stamp) / 1000 : 0
-    return time() - (outputDelay(ac) + wait) / unit
+    return time() - (delay + wait) / unit
   }
-  return { time: recording ? noteTime : time, noteTime, stop, total }
+  // Take alone decides whether the attack belongs to this recording. In
+  // particular, a negative MIDI adjustment can move it past the downbeat.
+  function startNote(stamp: number | undefined, accept: (position: number) => boolean) {
+    const delay = takeDelay ?? outputDelay(ac)
+    if (!accept(noteTime(stamp, delay))) return false
+    takeDelay = delay
+    return true
+  }
+  return { time: recording ? noteTime : time, noteTime, startNote, stop, total }
 }
 export function extraSeconds(p: Song) {
   const last = end(p)

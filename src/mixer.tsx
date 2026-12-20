@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import { usePanelFocus } from './panelFocus'
 import { ChevronLeft, ChevronRight, X, SlidersVertical, Volume2, VolumeX } from 'lucide-react'
 import { Btn, Range, tint, icons } from './components'
 import { muted, type Song, type Track } from './music'
@@ -96,6 +97,7 @@ export function Mixer({
   run: boolean
   blocked: boolean
 }) {
+  const panel = usePanelFocus('mix', close)
   const strips = useRef<HTMLDivElement>(null)
   const [scrollable, more] = useState(false)
   useEffect(() => {
@@ -109,7 +111,7 @@ export function Mixer({
     el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [active])
   return (
-    <section className="console" aria-label="Mixer">
+    <section {...panel} className="console" aria-label="Mixer">
       <div className="consoleTop">
         <SlidersVertical />
         <h2>Mixer</h2>

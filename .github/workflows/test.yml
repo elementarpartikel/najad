@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [offline, classroom]
+        suite: [offline, studio]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -28,9 +28,11 @@ jobs:
       - run: npm run build
       - if: matrix.suite == 'offline'
         run: |
-          npm test
+          npm run test:offline
           node tools/cold-start.mjs
           node tools/stage.mjs
           node tools/stretch.mjs
-      - if: matrix.suite == 'classroom'
-        run: npm run test:studio
+      - if: matrix.suite == 'studio'
+        run: |
+          npm run test:editing
+          npm run test:studio

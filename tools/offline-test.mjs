@@ -1,3 +1,4 @@
+import { openDevice } from './openDevice.mjs'
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import { createServer } from 'node:http'
@@ -39,6 +40,11 @@ const url = 'http://127.0.0.1:' + server.address().port + '/najad/'
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const ctx = await browser.newContext()
+  let clicked = 0
+  await ctx.exposeFunction('onRetryClick', (fixFile) => {
+    clicked++
+    if (fixFile) wrong = false
+  })
   let page = await ctx.newPage()
   const status = async (name) => {
     await page.locator('.offline').filter({ hasText: name }).waitFor({ timeout: 30000 })
@@ -46,12 +52,26 @@ try {
   }
   const retry = async (fixFile = true) => {
     await page.locator('.offline').click()
-    // Keep serving the broken file until the failure dialog is actionable.
-    // A background browser update must not fix it before the retry click.
+    // Serve the broken file right up to the actual click. An automatic update
+    // can otherwise change the status between Playwright's trial and real click.
     const button = page.getByRole('button', { name: 'Försök igen' })
-    await button.click({ trial: true })
-    if (fixFile) wrong = false
-    await button.click()
+    const before = clicked
+    await page.evaluate((fix) => {
+      window.retrySent = null
+      document.addEventListener(
+        'click',
+        (event) => {
+          if (event.target.closest('button')?.textContent === 'Försök igen')
+            window.retrySent = window.onRetryClick(fix)
+        },
+        { capture: true, once: true },
+      )
+    }, fixFile)
+    // Layout can still shift when the asynchronous storage estimate arrives.
+    // Enter activates the focused control even if the dialog has moved.
+    await button.press('Enter')
+    await page.evaluate(() => window.retrySent)
+    assert.equal(clicked, before + 1)
     await page.keyboard.press('Escape')
   }
   await page.goto(url)
@@ -105,10 +125,10 @@ try {
   const guide = await ctx.newPage()
   const guideResponse = await guide.goto(url + 'pilot.html')
   assert.equal(guideResponse.status(), 200)
-  assert((await guideResponse.text()).includes('<!-- toolbar -->'))
+  assert((await guideResponse.text()).includes('Installera och använd Najad offline'))
   assert.equal((await guide.goto(url + 'okand-sida.html')).status(), 404)
   await guide.close()
-  console.log('Saknad pilotguide hämtades från rätt adress, okänd sökväg förblev 404')
+  console.log('Saknad offlineguide hämtades från rätt adress, okänd sökväg förblev 404')
   await page.evaluate(async () => {
     const cache = await caches.open((await caches.keys())[0])
     await cache.delete('./index.html')
@@ -125,7 +145,7 @@ try {
   await retry()
   await status('Redo offline')
   await ctx.setOffline(true)
-  // A damaged response with a valid cache key cannot pass the teacher's full check.
+  // A damaged response with a valid cache key cannot pass the full check.
   const corrupt = async () =>
     page.evaluate(async () => {
       const store = await caches.open((await caches.keys())[0])
@@ -136,8 +156,7 @@ try {
   const broken = await corrupt()
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
   const pilot = async () => {
-    await click('Lärarverktyg')
-    await click('Pilot')
+    await openDevice(page)
     await click('Kör kontroll med ljud')
   }
   await pilot()
@@ -164,7 +183,9 @@ try {
   await ctx.setOffline(true)
   await click('Spela')
   await page.getByRole('button', { name: 'Pausa', exact: true }).waitFor()
-  console.log('Skadat ljud upptäckt av Pilot och ljudmotorn, riktad reparation och uppspelning offline OK')
+  console.log(
+    'Skadat ljud upptäckt av enhetskontrollen och ljudmotorn, riktad reparation och uppspelning offline OK',
+  )
   for (const file of ['index.html', 'pilot.html']) {
     const html = await page.evaluate(async (name) => (await fetch(name)).text(), file)
     assert.equal(html, fs.readFileSync('dist/' + file, 'utf8'))

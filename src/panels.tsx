@@ -1,5 +1,6 @@
 import { useState, type PointerEvent } from 'react'
 import { useDragReset } from './drag'
+import { usePanelFocus } from './panelFocus'
 import {
   Power,
   Plus,
@@ -43,6 +44,7 @@ export function Effects({
   close: () => void
   add: () => void
 }) {
+  const panel = usePanelFocus('effect', close)
   const [query, search] = useState(''),
     [category, filter] = useState('Alla')
   const chain = current?.effects ?? []
@@ -52,7 +54,7 @@ export function Effects({
       (type + ' ' + descriptions[i]).toLowerCase().includes(query.toLowerCase()),
   )
   return (
-    <aside className="fxPanel">
+    <aside {...panel} className="fxPanel" aria-label="Effektbibliotek">
       <div className="libTop">
         <div className="libTitle">
           <SlidersHorizontal />

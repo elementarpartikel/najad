@@ -1,128 +1,79 @@
-/* Classroom tools */
-.app dialog.large:has(.teacher, .academy) {
+/* Device checks and shared accessibility settings */
+.storageStatus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.storageStatus::before,
+.storageStatus > span {
+  grid-area: 1 / 1;
+}
+.storageStatus::before {
+  content: attr(data-reserve);
+  visibility: hidden;
+}
+.app dialog.large:has(.pilotPanel) {
   width: min(920px, 96vw);
 }
-.app .teacher > .studyTabs,
-.ageBar,
-.planButtons,
-.helpLine {
+.planButtons {
   display: flex;
   align-items: center;
   gap: 7px;
   flex-wrap: wrap;
+  margin-top: 14px;
 }
-.app .teacher > .studyTabs {
-  align-items: stretch;
-  background: #0b1924;
-  width: 100%;
-  padding: 5px;
-}
-.app .teacher > .studyTabs button,
-.ageBar button,
-.app .teacher .planButtons button,
-.app .goPractice,
-.app .helpLine button,
-.pilotPanel a,
-.app .classroom .backToTask {
+.app .pilotPanel button,
+.pilotPanel a {
   background: #223b4b;
   color: #e3f6ff;
   min-height: 36px;
   border-radius: 8px;
-  padding: 7px 12px;
+  padding: 8px 12px;
   font-size: 13px;
   white-space: normal;
   height: auto;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
-.app .teacher > .studyTabs button[aria-pressed='true'],
-.ageBar button[aria-pressed='true'],
-.app .teacher .planButtons .primary,
-.app .teacher .pilotHeading .primary,
-.app .goPractice {
+.app .pilotPanel button.primary {
   background: var(--foam);
   color: var(--ink);
   font-weight: 680;
 }
-.app .teacher button:hover:not(:disabled, [aria-disabled='true']),
-.ageBar button:hover,
-.pilotPanel a:hover,
-.app .goPractice:hover {
+.app .pilotPanel button:hover:not(:disabled, [aria-disabled='true']),
+.pilotPanel a:hover {
   box-shadow: inset 0 0 0 2px var(--foam);
 }
-.app .goPractice {
-  margin: 10px 0;
-  width: 100%;
-}
-.app .teacher label,
-.app .reflection label {
-  margin: 10px 0;
-}
-.planList {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-items: start;
-}
-.planList article,
 .pilotPanel,
-.inbox details,
-.soundGuide,
 .tick {
   background: #10202c;
   border-radius: 13px;
   border: 1px solid #335162;
   padding: 18px;
 }
-.planList h3,
 .pilotPanel h3 {
-  font: 650 23px/1.2 Space;
-  margin: 10px 0;
+  font: 650 20px/1.2 Space;
+  margin: 0;
 }
-.app .teacher p,
-.teacher li,
+.app .pilotPanel p,
 .app .accessPrefs p {
   color: #c6dbe7;
   line-height: 1.55;
   font-size: 14px;
 }
-.teacher li {
-  margin: 6px 0;
-}
-.teacher ol {
-  padding-left: 22px;
-}
-.teacher details {
-  overflow-wrap: anywhere;
-  margin: 10px 0;
-}
-.teacher summary,
-.pilotPanel a {
-  color: var(--foam);
-  cursor: pointer;
-  font-weight: 600;
-  padding: 7px 0;
-}
 .pilotPanel a {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px;
+  color: var(--foam);
+  font-weight: 600;
 }
-.planButtons {
-  margin-top: 14px;
-}
-.app .teacher .planButtons button {
-  flex: auto;
-}
-.app .teacher .pilotPanel button {
-  flex: initial;
-}
-.app .teacher .pilotPanel button[aria-disabled='true'] {
+.app .pilotPanel button[aria-disabled='true'] {
   cursor: default;
   opacity: 0.38;
   box-shadow: none;
   background: #223b4b;
 }
-.app .teacher .pilotPanel button.primary[aria-disabled='true'] {
+.app .pilotPanel button.primary[aria-disabled='true'] {
   background: var(--foam);
 }
 .pilotHeading,
@@ -148,10 +99,6 @@
   border-radius: 12px;
   background: #0c1923;
   overflow-wrap: anywhere;
-}
-.pilotGrid h3 {
-  margin: 0;
-  font-size: 20px;
 }
 .pilotGrid .kicker {
   margin-bottom: 8px;
@@ -193,27 +140,6 @@
   font-weight: 650;
   margin: 4px 0 0;
 }
-.app .teacher .pilotGrid button {
-  max-width: 100%;
-  white-space: normal;
-  height: auto;
-  min-height: 36px;
-  padding: 8px 12px;
-  overflow-wrap: anywhere;
-}
-.app .teacher :is(input[type='file'], select) {
-  max-width: 100%;
-  width: 100%;
-  padding: 8px;
-  height: auto;
-}
-.app .teacher [role='alert'] {
-  color: #ffcb8b;
-}
-.app .inbox p,
-.app .inbox summary {
-  overflow-wrap: anywhere;
-}
 .app .tick {
   flex-direction: row;
   display: flex;
@@ -231,103 +157,6 @@
   flex: none;
   margin: 0;
   accent-color: var(--foam);
-}
-.academy .ageBar {
-  grid-column: 1/-1;
-}
-.app .academy {
-  row-gap: 14px;
-}
-.schoolSteps {
-  max-height: min(46dvh, 390px);
-  overflow: auto;
-  padding: 3px;
-  scroll-padding: 5px;
-}
-.app .schoolSteps button {
-  width: 100%;
-  padding: 6px;
-  min-height: 34px;
-  height: auto;
-  white-space: normal;
-  text-align: left;
-}
-.app .schoolSteps button[aria-pressed='true'] {
-  box-shadow: inset 3px 0 var(--foam);
-}
-.app .schoolSteps span {
-  flex: none;
-}
-.app .academy .classroom {
-  padding-top: 2px;
-}
-@media (max-height: 730px) {
-  .app .academy .classroom {
-    gap: 8px;
-  }
-  .app .classroom .exampleSound {
-    height: 42px;
-  }
-  .app .classroom .soundGuide,
-  .app .classroom .helpLine {
-    margin: 0;
-  }
-  .app .classroom .noteGuide {
-    height: 36px;
-  }
-  .app .classroom .soundGuide {
-    padding: 7px 10px;
-  }
-  .app .academy .classroom h3 {
-    font-size: 26px;
-    margin-top: 3px;
-  }
-  .app .academy .classroom .stageRow {
-    margin-top: 0;
-  }
-}
-.helpLine {
-  justify-content: space-between;
-  margin: 9px 0;
-}
-.helpLine b {
-  flex: 1;
-}
-.soundGuide {
-  margin-bottom: 10px;
-  padding: 10px 13px;
-}
-.app .soundGuide p {
-  margin: 4px 0 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: #cae2ed;
-  overflow-wrap: anywhere;
-}
-.noteGuide {
-  position: relative;
-  height: 48px;
-  margin: 6px 0;
-  background: repeating-linear-gradient(90deg, #2c4354 0 1px, #172c3c 1px 12.5%);
-}
-.noteGuide i {
-  position: absolute;
-  background: var(--foam);
-  border-radius: 4px;
-  border: 1px solid #0a2132;
-}
-.app .stepQuiz button {
-  position: relative;
-}
-.stepQuiz i {
-  position: absolute;
-  top: 0;
-  right: 4px;
-  font-style: normal;
-  font-weight: 800;
-}
-.app .classroom .backToTask {
-  margin-bottom: 10px;
 }
 .app .dropdown {
   max-height: calc(100dvh - 70px);
@@ -377,16 +206,13 @@
     dialog dd,
     dialog .kicker,
     dialog small,
-    .schoolNote,
-    .lesson,
-    .soundGuide,
     .pilotPanel a,
     .stage .kicker
   ) {
   font-size: 16px;
   line-height: 1.4;
 }
-.largeRead .app :is(.dropdown button, .teacher button, .academy button, .lesson button, .actions button) {
+.largeRead .app :is(.dropdown button, .pilotPanel button, .actions button) {
   min-height: 42px;
   height: auto;
   white-space: normal;
@@ -405,17 +231,8 @@
   width: 148px;
   padding-block: 2px;
 }
-.largeRead .app .academy {
-  grid-template-columns: 255px minmax(0, 1fr);
-}
-.largeRead .app .teacher .studyTabs button {
-  flex: 1 1 125px;
-}
 .largeRead .app .dropdown {
   width: min(310px, 83vw);
-}
-.largeRead .app .academy .soundQuiz {
-  flex-wrap: wrap;
 }
 .moreContrast {
   --base: #000;
@@ -429,16 +246,11 @@
   :is(
     dialog,
     .dropdown,
-    .teacher article,
     .tick,
     .pilotPanel,
     .pilotGrid > section,
     .stage,
-    .studyTabs,
-    .inbox details,
-    .schoolNote,
-    .readAnswer,
-    .soundGuide
+    .studyTabs
   ) {
   background: #030b10;
   border-color: white;
@@ -446,14 +258,14 @@
 .moreContrast
   .app
   :is(dialog, .dropdown, header, footer, .stage)
-  :is(p, label, summary, small, li, h2, h3, .kicker, dt, dd, .schoolNote, .readAnswer) {
+  :is(p, label, summary, small, li, h2, h3, .kicker, dt, dd) {
   color: white;
 }
 .moreContrast .app .pilotGrid :is([data-state='pass'], .restartCheck) [role='status'] {
   color: var(--foam);
 }
 .moreContrast .app dialog .pilotGrid [data-state='fail'] [role='status'],
-.moreContrast .app dialog .teacher [role='alert'] {
+.moreContrast .app dialog .pilotPanel [role='alert'] {
   color: #ffd499;
 }
 .moreContrast .app .pilotPanel :is(a, meter) {
@@ -481,7 +293,6 @@
     [aria-disabled='true'],
     [aria-pressed='true'],
     .primary,
-    .goPractice,
     .noteBlock,
     .keyboard button,
     .pitchKeys button:not(:first-child, :last-child),
@@ -524,24 +335,18 @@
   background: #fff;
   outline: 2px solid #ffbb52;
 }
-.moreContrast .app .schoolSteps button[aria-pressed='true'] span {
-  color: inherit;
-}
-.app .planList b {
-  display: block;
-  margin-bottom: 3px;
-  color: var(--foam);
-}
-.largeRead .app .helpLine b {
-  font-size: 16px;
-}
 .moreContrast .app button:is(:disabled, [aria-disabled='true']),
-.moreContrast .app .teacher .pilotPanel button[aria-disabled='true'] {
+.moreContrast .app .pilotPanel button[aria-disabled='true'] {
   opacity: 0.68;
 }
 .app :is(.clip, .dock button, header button, footer button, .dropdown button):focus-visible {
   outline: 2px solid var(--foam);
   outline-offset: -3px;
+}
+.app .headerEnd button:is(.export, .simpleMode[aria-pressed='true']):focus-visible {
+  outline-color: #071628 !important;
+  outline-offset: -4px;
+  box-shadow: 0 0 0 2px #ffd882 !important;
 }
 .moreContrast .app .clip.selected {
   outline: 3px solid white;
@@ -561,22 +366,5 @@
     scroll-behavior: auto !important;
     transition: none !important;
     animation: none !important;
-  }
-}
-@media (max-width: 780px) {
-  .planList,
-  .largeRead .app .academy,
-  .app .academy {
-    grid-template-columns: 1fr;
-  }
-  .schoolSteps {
-    max-height: 125px;
-    width: 100%;
-  }
-  .app .syllabus {
-    max-height: 190px;
-  }
-  .app .teacher .studyTabs button {
-    flex: auto;
   }
 }

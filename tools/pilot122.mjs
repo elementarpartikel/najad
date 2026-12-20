@@ -1,3 +1,4 @@
+import { openDevice } from './openDevice.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -56,12 +57,7 @@ try {
     })
   async function pilot() {
     await ready()
-    if (await page.locator('.teacherButton').isVisible()) await click('Lärarverktyg')
-    else {
-      await click('Arkiv')
-      await page.locator('.dropdown').getByText('Lärarverktyg').click()
-    }
-    await click('Pilot')
+    await openDevice(page)
   }
   async function check() {
     await click('Kör kontroll med ljud')
@@ -155,9 +151,7 @@ try {
   const passed = await report()
   assert(!passed.includes(marker.bootId))
   assert.match(passed, /Omstartsprov – .*bekräftad av användaren/)
-  await click('Lektionsbank')
-  assert.equal(await completed.isVisible(), false)
-  await click('Pilot')
+  await page.setViewportSize({ width: 1024, height: 650 })
   assert.equal(await report(), passed)
   await ctx.setOffline(false)
   await page.waitForFunction(() => navigator.onLine)

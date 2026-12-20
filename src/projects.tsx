@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Plus, Copy, Trash2, FolderOpen, Search, Download, Pencil, HardDrive } from 'lucide-react'
 import { needsRecovery } from './projectLimits'
+import { hasLegacy, legacyNotice, musicCopy } from './legacy'
 import { Glyph } from './harbour'
-import { editClosedProject, ProjectInUse } from './projectLock'
+import { deleteClosedProject, editClosedProject, ProjectInUse } from './projectLock'
 import { Btn, useDialogSignal } from './components'
 import { type Song, colors, clock, uid, fresh } from './music'
 import {
@@ -18,12 +19,14 @@ import {
 
 export function Projects({
   active,
+  protectedId,
   song,
   open,
   rename,
   importFile,
   history,
 }: {
+  protectedId?: string
   active: string
   song: Song
   open: (p: Song | undefined, id: string | undefined, signal: AbortSignal) => Promise<void>
@@ -115,6 +118,7 @@ export function Projects({
                   <span>Tomt projekt</span>
                 )}
                 {s.id === active && <b>Öppet</b>}
+                {s.id === protectedId && <b>Skyddat tills musikkopian sparats lokalt</b>}
               </div>
               <strong>{s.title}</strong>
               <small>
@@ -127,9 +131,12 @@ export function Projects({
                   e.preventDefault()
                   if (title.trim())
                     void action(async () => {
-                      await editClosedProject(s.id, async () =>
-                        save({ ...(await localSong(s.id)), title: title.trim() }, s.id, false),
-                      )
+                      await editClosedProject(s.id, async () => {
+                        const original = await localSong(s.id)
+                        if (hasLegacy(original))
+                          throw new IncompatibleProject('Öppna en musikkopia för att byta namn på låten.')
+                        await save({ ...original, title: title.trim() }, s.id, false)
+                      })
                       edit('')
                       await refresh()
                     })
@@ -169,12 +176,18 @@ export function Projects({
                   disabled={busy}
                   onClick={() =>
                     action(async () => {
+                      const signal = signalForDialog()
                       const source = await read(s.id)
+                      if (signal.aborted) return
                       if (needsRecovery(source))
                         throw new IncompatibleProject(
                           'Projektet är för stort för att kopieras. Öppna det och välj ett mindre urval.',
                         )
-                      await save({ ...source, title: source.title.slice(0, 90) + ' (kopia)' }, uid(), false)
+                      if (hasLegacy(source) && !confirm(legacyNotice)) return
+                      const copy = hasLegacy(source)
+                        ? musicCopy(source)
+                        : { ...source, title: source.title.slice(0, 90) + ' (kopia)' }
+                      await save(copy, uid(), false)
                       await refresh()
                     })
                   }
@@ -187,8 +200,9 @@ export function Projects({
                   onClick={() =>
                     action(async () => {
                       const signal = signalForDialog()
-                      const project = await read(s.id)
-                      if (signal.aborted) return
+                      const source = await read(s.id)
+                      if (signal.aborted || (hasLegacy(source) && !confirm(legacyNotice))) return
+                      const project = musicCopy(source)
                       const file = await archive(project)
                       if (!signal.aborted) download(file, project.title, 'najad')
                     })
@@ -198,7 +212,7 @@ export function Projects({
                 </Btn>
                 <Btn
                   label={'Radera ' + s.title}
-                  disabled={busy || s.id === active}
+                  disabled={busy || s.id === active || s.id === protectedId}
                   onClick={() => {
                     if (
                       window.confirm(
@@ -208,7 +222,7 @@ export function Projects({
                       )
                     )
                       void action(async () => {
-                        await editClosedProject(s.id, () => removeLocal(s.id, active))
+                        await deleteClosedProject(s.id, () => removeLocal(s.id, active))
                         await refresh()
                       })
                   }}

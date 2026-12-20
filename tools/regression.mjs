@@ -27,7 +27,7 @@ try {
     const prefix = Buffer.from('NAJ1....')
     prefix.writeUInt32LE(header.length, 4)
     return {
-      name: 'elev' + i + '.najad',
+      name: 'prov' + i + '.najad',
       mimeType: 'application/octet-stream',
       buffer: Buffer.concat([prefix, header]),
     }
@@ -39,18 +39,21 @@ try {
   // Exercise an error in the editor render while recording protects the dialog.
   await btn('Spela instrument')
   await page.evaluate(() => {
-    const stringify = JSON.stringify
-    JSON.stringify = (obj, ...args) => {
-      if (obj?.notes && obj.beats && 'tone' in obj) throw Error('Simulerat fel i pianorullen')
-      return stringify(obj, ...args)
+    // The initial snapshot is now serialized only once. Fail a render of
+    // the 25-key keyboard instead, after the record button was pressed.
+    const from = Array.from
+    Array.from = function (obj, ...args) {
+      if (obj?.constructor === Object && obj.length === 25 && args.length)
+        throw Error('Simulerat fel i pianorullen')
+      return from.call(this, obj, ...args)
     }
-    window.restoreStringify = () => {
-      JSON.stringify = stringify
+    window.restoreKeyboard = () => {
+      Array.from = from
     }
   })
   await page.locator('.take').click()
   await page.locator('dialog').getByText('Något gick fel').waitFor()
-  await page.evaluate(() => window.restoreStringify())
+  await page.evaluate(() => window.restoreKeyboard())
   await btn('Stäng')
   await page.locator('dialog').waitFor({ state: 'detached' })
   await btn('Byt projektnamn')
@@ -139,20 +142,7 @@ try {
     await btn('Öppna')
     await page.getByText('Kunde inte öppna filen som ett Najad-projekt.').first().waitFor()
   }
-  const assignments = ['beat', 'pop', 'voice', 'story', 'form', 'mix'].map((id, i) =>
-    makeFile({ ...song, lesson: { id, done: [0] } }, i),
-  )
-  if (await page.locator('.teacherButton').isVisible()) await btn('Lärarverktyg')
-  else {
-    await btn('Arkiv')
-    await page.locator('.dropdown').getByText('Lärarverktyg').click()
-  }
-  await btn('Elevsvar')
-  await page.locator('.inbox input').setInputFiles([...assignments, ...invalid])
-  await page.getByText(/Ogiltig fil eller/).waitFor()
-  assert.equal(await page.locator('.inbox details').count(), 6)
-  await btn('Stäng')
-  console.log('Sex inbyggda mallar godkända och fyra trasiga projekt avvisade OK')
+  console.log('Fyra trasiga projekt avvisade OK')
   const note = (type, deltaTime, channel = 0, noteNumber = 60) => ({
     type,
     deltaTime,

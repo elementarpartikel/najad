@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react'
 const labels = {
   moreContrast: 'Hög kontrast',
-  largeRead: 'Större text och knappar i menyer och lektioner',
+  largeRead: 'Större text och knappar i menyer',
   still: 'Minskad rörelse',
-  visual: 'Bildstöd i musikskolan',
 }
 const keys = Object.keys(labels) as (keyof typeof labels)[]
 const storageKey = 'najad-access-v1'
 function initial() {
-  const saved = { moreContrast: false, largeRead: false, still: false, visual: false }
+  const saved = { moreContrast: false, largeRead: false, still: false }
   try {
     const obj = JSON.parse(localStorage.getItem(storageKey) ?? '{}')
     for (const k of keys) saved[k] = obj?.[k] === true
@@ -53,10 +52,7 @@ export function Access({ prefs, warning, toggle }: ReturnType<typeof useAccess>)
         Håll ned Skift och tryck på vänster- eller högerpil för att flytta markeringen ett steg. Ctrl + D gör
         en kopia. Esc stänger en dialog.
       </p>
-      <p>
-        Minskad rörelse stänger av automatisk rullning vid uppspelning. Bildstöd visar slag och toner som både
-        bild och text.
-      </p>
+      <p>Minskad rörelse stänger av automatisk rullning vid uppspelning.</p>
     </div>
   )
 }

@@ -14,7 +14,6 @@ const lines = {
   template: 'M2 7l10-4 10 4-10 4zM2 12l10 4 10-4M2 17l10 4 10-4',
   form: 'M3 6h7v4H3zm9 0h9v4h-9zM3 14h12v4H3zm14 0h4v4h-4z',
   text: 'M4 5h11M4 10h8m-8 5h5m-5 5h6m2-1 1-4 7-7 2 2-7 7z',
-  learn: 'M3 4q6-1 9 3 4-4 9-3v14q-4-1-9 2-4-3-9-2zM12 7v13M6 12l2-2 1 3m6 0 1-3 2 2',
   file: 'M14 4H5v16h14v-6m-9-1 9-9m-6 0h6v6',
   history: 'M3 11a9 9 0 1 1 2 7m-2-7v-5m0 5h5m4-4v6l4 2',
 }

@@ -184,3 +184,85 @@ Sju nya fynd, inga återöppnade. Samtliga påvisades i 0.14.0. Ett namn som öv
 | Id | Huvudklass | Status | Orsak och konsekvens | Prov och motprov |
 | --- | --- | --- | --- | --- |
 | N-008 | Testproblem | Återöppnat och rättat | [GitHub Actions](https://github.com/elementarpartikel/najad/actions/runs/50552298360) väntade förgäves på Rain Neon. Det nya ackordprovet kunde fylla i sökfältet i det gamla biblioteket före avslutat projektbyte. | Vid 450 ms fördröjt projektlås var dialogen öppen och den nya sökrutan tom. Med befintliga `newProject(page)` var dialogen stängd och sökningen kvar. Samma prov utan fördröjning och de två efterföljande proven passerade lokalt. |
+
+## 0.15.0 · 20 december 2026
+
+| Id | Huvudklass | Status | Orsak och konsekvens | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-083 | Testproblem | Rättat | Det första kompatibilitetsprovet försökte skapa en andra flik i den enskilda sidans automatiska Playwright-profil. Körningen avbröts innan den kunde kontrollera delad lokal lagring. | `tools/legacy150.mjs` öppnar nu båda flikarna i samma explicita BrowserContext. Separat kontroll av två starter från samma äldre låt gav egna id:n och lämnade originalet kvar. |
+| N-084 | Arkitekturproblem | Verifierat | I den första lokala musikkopian kunde en äldre uppgiftsrubrik följa med i det vanliga titelfältet även när lesson tagits bort. Det påverkar även filnamnet vid export. | `tools/legacy150.test.mjs` provar exakt uppgiftsrubrik, kod och återkoppling i titel, oförändrat original och en egen låttitel. Kända automatiska titlar ger Musikkopia. Granska alltid egna texter och inspelningar. |
+
+## 0.15.1 · 20 december 2026
+
+| Id | Huvudklass | Status | Orsak och konsekvens | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-084 | Arkitekturproblem | Återöppnat och verifierat | Titelskyddet i 0.15.0 missade kopior, återställda låtar och urval när tidigare versioner lagt till flera suffix eller förkortat en titel. | `legacy150.test.mjs` föll på den tidigare funktionen. Jämför automatisk titel i flera led, egen titel med liknande suffix, original och återläst fil. |
+| N-085 | Arkitekturproblem | Verifierat | I 0.15.0 kunde en fil försvinna efter att den kontrollerats, medan resten av kontrollerna fortsatte. En reparation kunde också rapportera framgång med en saknad fil. Ett gammalt cachehandtag kunde ge en inaktuell bild. | `offline151.mjs` tar bort ett läst ljud och behåller en extra nyckel. `maintenance118.test.mjs` simulerar förlust vid reparation och ett gammalt handtag. Kontrollera efter ny öppning, lyckad reparation och enstaka ljud utan extra inventering. |
+| N-086 | Latent fel | Verifierat | I 0.15.0 kunde en vanlig hämtning ur cachen returnera en modul med fel innehållstyp efter godkänd kontroll. Chrome avvisade den men appen visade grönt. Angränsar till N-043 och N-051 som gällde själva kontrollen. | `offline151.mjs` ändrar enbart innehållstyp, försöker importera modulen och kontrollerar varning, reparation och omstart. |
+| N-087 | Latent fel | Verifierat | I 0.15.0 tog filtren hela det tillgängliga utrymmet vid stor förstoring. Ljudträffarna gick inte att nå på skärmen. | `access151.mjs` jämför 683 × 384 och 512 × 325 med 1024 × 650, kontrollerar synlighet och lägger till ett ljud med tangentbord. |
+| N-088 | Latent fel | Verifierat | I 0.15.0 tappade tangentbordsanvändaren platsen vid öppning och stängning av biblioteket. | `access151.mjs` provar sökfält, namngivet område, Escape, stängningsknapp och automatisk stängning. Prova även mallar och fokus tillbaka till Mallar. |
+| N-089 | Latent fel | Verifierat | I 0.15.0 avmarkerade Escape ett valt klipp inifrån Arkiv och fokus föll bort. Tab ut lämnade menyn öppen framför studion. | `navigation151.mjs` provar båda vägarna och vanlig öppning av Mina projekt med Enter. |
+| N-090 | Arkitekturproblem | Verifierat | I 0.15.0 upprepade flera knappar sitt fasta namn som beskrivning i Chromes tillgänglighetsträd. Den som fokuserade en knapp fick ingen beskrivning av aktuellt värde. | `navigation151.mjs` läser tillgänglighetsträdet för projektnamn, offlinestatus, tonart, tempo och taktart. Även efter mallbyte kontrolleras projektnamn, tempo och tonart. Fysisk ChromeVox återstår. |
+
+Sex nya fynd och ett återöppnat. Samtliga verifierade i de redovisade fallen. Inga övertagna öppna eller kvarstående bekräftade fel i de undersökta flödena. Fysisk utrustning återstår enligt [STATUS.md](STATUS.md).
+
+## 0.16.0 · Instrumentrespons och MIDI
+
+| Id | Huvudklass | Status | Orsak och konsekvens | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-091 | Latent fel | Verifierat | I 0.15.1 kunde en kall sampling starta efter tangentsläpp. Ljudet kom då för sent trots riktig inspelningstid. | `live160.mjs --old` pausar avkodning. Ett sent anslag i 0.15.1, noll i 0.16.0. Tre varma omtag ska alla starta direkt. En mycket kort kall ton kan utebli i medhörningen. |
+| N-092 | Arkitekturproblem | Verifierat | I 0.15.1 fick första anslaget vänta på instrumentets laddning eller beräkning av en hel syntton. | `response160.mjs` jämför första flygelton, åtta korta toner och ett ackord. `live160signal.mjs` jämför även tonhöjd, nivå, avklingning och trummornas filter. Separat hårdvaruprov återstår. |
+| N-093 | Latent fel | Verifierat | I 0.15.1 klippte två kanaler med samma ton av varandra. CC120 och CC123 på en kanal tystade även andra kanaler och CC121 kunde lämna pedaltoner kvar. | `midi160.mjs` med och utan --old. Jämför samma ton på två kanaler, olika toner, omtag med pedal och full återställning. |
+| N-094 | Latent fel | Verifierat | I 0.15.1 kunde direkt återanslutning lämna tonen kvar eller byta MIDI-ingång när en andra enhet fanns. | `midi160.mjs` med och utan --old. Prova snabb återanslutning, manuellt byte, gammal ingång, urkoppling och fokusförlust. |
+| N-095 | Arkitekturproblem | Verifierat | Individuell avrundning kan radera omtag, flytta en attack utanför ett fritt delat klipp eller dela upp ett ackord som ligger kring en mittpunkt. | `take160.test.mjs` provar bruten klippgräns, upprepningar, ackord, löpningar och omslag. `take160.mjs` kontrollerar exporterade positioner och styrkor. Manuell sammanslagning av trumslag är avsiktlig. |
+| N-096 | Följdfel | Verifierat | Mellanbygge av 0.16.0. Ångra återställde antal takter men tappade Auto. | `take160.mjs` växlar Auto och fast längd åt båda håll med Ångra och Gör om. |
+| N-097 | Följdfel | Verifierat | Mellanbygge av 0.16.0. En stor positiv MIDI-justering kunde stapla flera anslag på första steget. | `take160.test.mjs` provar +250 ms med två anslag 60 ms isär. Jämför med normal justering och sista tonen i `take160.mjs`. |
+| N-098 | Följdfel | Verifierat | Ny tagning kunde ersätta klippet med enbart provtoner när inräkningen avbröts. | `take160.mjs` föll på mellanbygget. Efter rättningen lämnas föregående tagning kvar. `record119.mjs` behåller en tidig ton som hålls in på slag ett. |
+| N-099 | Följdfel | Verifierat | Den första ackordstoleransen i N-095 var längre än en trettiotvådel vid högt tempo. Två korrekt placerade toner blev ett ackord. | `take160.test.mjs` jämför 180, 188 och 200 BPM med 1/32 och ett tätt ackord på 1/16. |
+| N-100 | Arkitekturproblem | Verifierat | Automatisk oktavförflyttning vid MIDI-spel kunde släppa datorns tangenter under blandat spel. | `take160.mjs` håller A nere medan MIDI spelar utanför oktaven. Kontrollera i projektfilen att hela notlängden är kvar. |
+| N-101 | Testproblem | Verifierat | Ett äldre prov injicerade ett fel när pianorullen skapade en ny sträng av hela utkastet för varje omritning. Den beräkningen har tagits bort. | `regression.mjs` utlöser i stället felet när klaviaturen ritas efter inspelningsstart. Kontrollera att felrutan kan stängas och att projektet kan redigeras. |
+| N-102 | Följdfel | Verifierat | Mellanbygge av 0.16.0. Separat uppdatering av anslagsvärdet ökade antalet layoutberäkningar vid MIDI-spel. | `response160.mjs` jämför samma 13 anslag. `midi160.mjs` kontrollerar visat värde och att återställning rensar det. |
+| N-103 | Testproblem | Verifierat | I offlineprovet kunde testservern byta fil före aktivering. Under hög belastning försvann knappen ibland innan det automatiska musklicket nådde den. Orsaken till förflyttningen är inte fastställd. | `offline-test.mjs` väntar med filbytet tills Försök igen aktiveras med Enter och räknar aktiveringar. Separat omprov och fullständig körning passerade reparationssteget. Prova även med mus på långsam enhet. |
+
+Tretton nya fynd, varav två testproblem. Inget tidigare fynd återöppnat. N-004 gäller tidsstämplade händelser i inspelningen och dess prov kvarstår. Utrustningsproven är öppna enligt [STATUS.md](STATUS.md).
+
+## 0.16.1 · 20 december 2026
+
+| Id | Huvudklass | Status | Orsak och konsekvens | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-093 | Latent fel | Återöppnat och verifierat | I 0.16.0 tappade kanal ett en pedalhållen ton när kanal två spelade och släppte samma ton. | `midi161.mjs` jämför två kanaler med en respektive två nedtryckta pedaler. `midi160.mjs` kontrollerar vanligt omtag och CC120/121/123. |
+| N-094 | Latent fel | Återöppnat och verifierat | I 0.16.0 tog en annan ingång över när den valda enheten drogs ur. Anslag kunde hamna i fel tagning. | `midi161.mjs` provar automatisk första anslutning, urkoppling, återanslutning och manuellt val av en annan enhet. Den andra porten förblir tyst tills den valts. |
+| N-098 | Följdfel | Återöppnat och verifierat | Vid −150 ms i 0.16.0 kunde en helt avslutad provton under inräkningen ersätta klippet om användaren stoppade först efter slag ett. | `take161.mjs` jämför Ny tagning före och efter rättning med återläst fil. `take160.test.mjs` jämför med en tidig ton som hålls in på slag ett. |
+| N-103 | Latent fel | Återöppnat och verifierat | En fördröjd uppgift om 74 MiB ledigt flyttade Försök igen uppåt 10,72 px i 0.16.0. Ett riktigt musklick nära nederkanten kunde utebli. | `offline161.mjs` håller pekaren stilla mellan nedtryckning och släpp vid 1024 × 650. Noll respektive ett klick. Omstart utan nät och enbart ny cache. `offline-test.mjs` provar Enter. Alla äldre tidsgränsfel har inte samma styrkta orsak. |
+| N-104 | Latent fel | Verifierat | I 0.16.0 förkortade en ändring på 48 ms i Chromes uppgift om utgångslatens en redan hållen ton och flyttade efterföljande anslag. | `take161.mjs` varierar uppskattningen mitt i en ton och kontrollerar exporterade positioner, längder och nästa tagning. `record119.mjs` kontrollerar fortfarande köade händelser. |
+| N-105 | Latent fel | Verifierat | I 0.16.0 nollställdes nedtryckt pedal vid instrumentbyte trots samma port. | `midi161.mjs` kontrollerar att föregående ton stoppas, nästa hålls kvar och uppsläppt pedal tystar den. |
+| N-106 | Latent fel | Verifierat | I 0.16.0 räckte en släppt pekare för att tysta en ton vars bokstavstangent fortfarande hölls. Annan mekanism än N-100. | `take161.mjs` provar samtidig A och skärmtangent C3. Kontrollerar tryckt knapp och tre hela steg i projektfilen. `take160.mjs` provar bokstav plus MIDI. |
+| N-107 | Latent fel | Verifierat | I 0.16.0 var det fysiska MicroLab fortfarande öppet i Chrome efter avslutad lyssning. | `keyboard161.mjs` kontrollerar faktisk port efter frånkoppling, återanslutning och stängd panel. `midi161.mjs` kontrollerar att byte av instrument behåller porten. |
+| N-108 | Latent fel | Verifierat | Sena svar från bortvald trumma i 0.16.0 kunde avbryta lyssningen eller ge extra slag. Jämförelse av bara ljudnamn missade återgång till första ljudet i ett mellanbygge. | `sound161.mjs` styr avkodning, fel och byten. A → B → A ger ett anslag och A → A ger två. Ett aktuellt fel ska fortfarande nå användaren. Redan schemalagda slag kan höras. |
+| N-109 | Latent fel | Verifierat | I 0.16.0 kapades den äldsta hållna tonen vid 33:e rösten även när släppta röster klingade av. | `sound161.mjs` håller en 440 Hz-ton och upprepar 880 Hz. Hålltonen skyddas. Om alla 32 är hållna får den äldsta fortfarande lämna plats. |
+
+Sex nya och fyra återöppnade fynd, verifierade för de beskrivna fallen. N-103 har fått ändrad huvudklass eftersom faktisk påverkan på musklick nu kunnat visas. Inga kvarstående bekräftade fel i de undersökta fallen. Utrustningsprov och avgränsningar finns i [STATUS.md](STATUS.md).
+
+## 0.16.2 · Extern granskning och motprov
+
+| Id | Huvudklass | Status | Orsak och konsekvens | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-080 | Arkitekturproblem | Återöppnat och verifierat | Samma verktygsfilter som dolde tonartsknappen dolde knapparna för ljud och noter i Enkelt läge. | `review162.mjs` jämför 0.16.1 med öppning av redigerarna för Fyra popackord och Rain Neon i 1024 × 650. |
+| N-084 | Arkitekturproblem | Återöppnat och verifierat | Titelskyddet missade gemener men tog bort vanliga titlar vid tomma svar och korta delsträngar. | `legacy150.test.mjs` jämför B150 med b150, blanksteg, korta koder och äldre namnsuffix. |
+| N-095 | Arkitekturproblem | Återöppnat och verifierat | Manuell trumkvantisering rundade utanför det hörbara klippet. | `spel162.mjs` visar 2,0 och 2,0 före rättningen. Vid klippstart 2,6 ligger det dolda slaget nu kvar på 1,3 och det hörbara hamnar på 4. |
+| N-103 | Latent fel | Återöppnat och verifierat | Tre reserverade rader räckte inte för lagringsbesked med stor text. | `panel162.mjs` jämför höjden före och efter ett fördröjt besked i en 200 px bred spalt. Även det vanliga musprovet i `offline161.mjs` kvarstår. |
+| N-104 | Latent fel | Återöppnat och verifierat | När N-113 rättades i mellanbygget gällde transportens gamla startgräns fortfarande. Chrome kunde flytta tonerna efter ett redan godkänt anslag. | `clock162.mjs` ändrar fördröjningen 48 ms efter ett anslag vid −150 ms. `take161.mjs` kontrollerar vanligt anslag och blandad inmatning. |
+| N-110 | Följdfel | Verifierat | Vid automatisk musikkopia kunde det enda sparade originalet raderas medan kopian bara fanns i minnet. | `review162.mjs` återskapar förlust efter F5 och provar radering i två flikar, avbruten skrivning och lyckad sparning med låttext kvar efter omladdning. Separat trefliksprov. |
+| N-111 | Latent fel | Verifierat | Läsaren försökte läsa egenskaper på null när en äldre projektfil innehöll ett tomt fält. | `legacy150.test.mjs` läser musiken med `lesson: null` och frikopplar den. Övrig validering behålls. |
+| N-112 | Följdfel | Verifierat | Skyddet mot staplade anslag i N-097 minskade positiv justering för resten av tagningen. | `take160.test.mjs` jämför tidiga omtag med senare anslag som ska hamna på 3 och 15,75. |
+| N-113 | Följdfel | Verifierat | Rå inräkningstid i N-098 tog bort även toner som negativ justering placerat i klippet. | `take160.test.mjs` behåller både ettan och ett kort anslag vid −250 ms och 150 BPM. `take161.mjs` jämför med en ton helt före justerad start och kontrollerar Ångra. Stopp under inräkning avbryter fortfarande. |
+| N-114 | Latent fel | Verifierat | Dolda reglage lämnade användaren utan magnet och med egen zoom. | `review162.mjs` stänger av magneten, zoomar, växlar läge och jämför rutnät och återställda inställningar. |
+| N-115 | Följdfel | Verifierat | Efter N-091 tystade tangentsläpp även felbesked från ljudenheten. | `spel162.mjs` fördröjer ett simulerat fel till efter släpp och jämför med instrumentbyte. `live160.mjs` skyddar mot försenade ljudstarter. |
+| N-116 | Latent fel | Verifierat | Textstudio, effekter och mixer tappade fokus och Escape nådde tidslinjen. Samma symtom som N-088 och N-089 i andra komponenter. | `panel162.mjs` provar alla tre öppnare, markerat klipp, dialog ovanpå och listval. |
+| N-117 | Latent fel | Verifierat | Den inre fokuslinjen syntes dåligt på de ljusa knapparna. | `panel162.mjs` kontrollerar mörk inre kontur på Exportera och aktivt Enkelt läge. |
+| N-118 | Latent fel | Verifierat | Efter redigering hämtade notbladet råa ackord från ursprunglig tonart. | `panel162.mjs` provar D-moll, paus, utskriftskopia och Ångra. |
+| N-119 | Latent fel | Verifierat | Högerklick gav ett anslag. På reglage kunde uteblivet pekarsläpp slå ihop senare ändringar. | `spel162.mjs` jämför steginmatning och två piltangenter följda av Ångra. Vanligt högerklick med släpp på reglaget räckte inte för att visa ångrafelet. |
+| N-120 | Följdfel | Verifierat | Ägarskyddet för hållna tangenter i N-106 hindrade omtag med andra fingret på samma trumma. | `spel162.mjs` jämför två samtidiga pekare. `take161.mjs` kontrollerar fortsatt hållen meloditon vid blandad inmatning. |
+| N-121 | Arkitekturproblem | Verifierat | Pianorullen kunde skapa toner utanför MIDI efter transponering. | `spel162.mjs` jämför högsta tillåtna nya ton i D-dur med synlig äldre ton utanför intervallet. Gränser vid uppspelning och export även kodgranskade. |
+
+Tolv nya och fem återöppnade fynd. Inga kvarstående bekräftade fel i de provade fallen. Ändringen av adressen i service workern, fördelningen av CI-proven och förtydliganden i dokumentationen är förebyggande. De räknas inte som nya produktfel.

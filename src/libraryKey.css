@@ -72,3 +72,15 @@
     display: none;
   }
 }
+/* Keep at least one full result usable when zoom reduces the available height. */
+@media (max-height: 460px) {
+  .work aside:has(> .sounds) .libTop {
+    min-height: 0;
+    max-height: max(45px, calc(100% - 114px));
+    overflow-y: auto;
+    scroll-padding-block: 6px;
+  }
+  .work aside:has(> .sounds) .libFoot {
+    display: none;
+  }
+}

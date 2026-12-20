@@ -1,3 +1,4 @@
+import { openDevice } from './openDevice.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -100,9 +101,7 @@ try {
     }, mode)
     await click('Testa mikrofon')
   }
-  await click('Arkiv')
-  await page.locator('.dropdown').getByText('Lärarverktyg').click()
-  await click('Pilot')
+  await openDevice(page, old)
   await click('Kör kontroll med ljud')
   await page.getByLabel('Jag hörde basen i hörlurarna').check({ timeout: 90000 })
   assert.equal(await page.evaluate(() => window.mock.calls), 0)
@@ -178,8 +177,6 @@ try {
   await page.evaluate(() => window.mock.volume(0.1))
   await wait('Mikrofonen tog emot en tydlig signal.')
   await closed()
-  await click('Lektionsbank')
-  await click('Pilot')
   await report('signal upptäckt')
 
   // Running another check must preserve the outcome of the first one.
@@ -194,9 +191,8 @@ try {
   await report('signal upptäckt', 'samma fil återläst')
   await start('silent')
   await button('Avbryt mikrofonprov').waitFor()
-  await click('Lektionsbank')
+  await click('Avbryt mikrofonprov')
   await closed()
-  await click('Pilot')
   await report('ej genomfört', 'samma fil återläst')
   await start('silent')
   await button('Avbryt mikrofonprov').waitFor()
@@ -211,7 +207,9 @@ try {
   await page.keyboard.press('Escape')
   await closed()
   assert.deepEqual(errors, [])
-  console.log('Pilot offline med simulerad mikrofon, nekad och sen åtkomst, tystnad, ton och avbrott OK')
+  console.log(
+    'Enhetskontroll offline med simulerad mikrofon, nekad och sen åtkomst, tystnad, ton och avbrott OK',
+  )
 } finally {
   await browser.close()
   await server.close()

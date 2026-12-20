@@ -34,6 +34,11 @@ const previous = [
   '0.13.0',
   '0.13.1',
   '0.14.0',
+  '0.14.1',
+  '0.15.0',
+  '0.15.1',
+  '0.16.0',
+  '0.16.1',
 ].includes(process.argv[2])
   ? process.argv[2]
   : '0.9'
@@ -59,6 +64,11 @@ const startsEmpty = [
   '0.13.0',
   '0.13.1',
   '0.14.0',
+  '0.14.1',
+  '0.15.0',
+  '0.15.1',
+  '0.16.0',
+  '0.16.1',
 ].includes(previous)
 const port = 4192,
   url = 'http://127.0.0.1:' + port + '/'
@@ -85,6 +95,12 @@ try {
   await page.getByLabel('Värde').fill('Min gamla låt')
   await page.getByRole('button', { name: 'Spara', exact: true }).click()
   await page.getByText('Sparat lokalt').waitFor()
+  const checkSimple = ['0.14.1', '0.15.0', '0.15.1', '0.16.0', '0.16.1'].includes(previous)
+  if (checkSimple) {
+    const name = previous === '0.14.1' ? 'Elevläge' : 'Enkelt läge'
+    await page.getByRole('button', { name, exact: true }).click()
+    await page.getByRole('button', { name: 'Avsluta ' + name.toLowerCase(), exact: true }).waitFor()
+  }
   await server.close()
   server = await host('dist')
   console.log(
@@ -113,6 +129,21 @@ try {
   await page.goto(url)
   await page.getByText('Min gamla låt').waitFor({ timeout: 5000 })
   await page.getByText('Redo offline').waitFor({ timeout: 10000 })
+  const guide = await page.evaluate(async () => (await fetch('./pilot.html')).text())
+  assert(guide.includes('Najad Studio · 0.16.2'))
+  assert.match(guide, /Installera och använd Najad offline/)
+  assert.doesNotMatch(guide, /pilotguide|klassrum|elevläge|lärarverktyg/i)
+  if (checkSimple) {
+    await page.locator('.app.simple').waitFor()
+    assert.equal(await page.locator('.clip').count(), 16)
+    assert.equal(await page.locator('dialog[open], .pupilStep').count(), 0)
+    await page.getByRole('button', { name: 'Avsluta enkelt läge', exact: true }).click()
+    await page.reload()
+    await page.getByText('Redo offline').waitFor({ timeout: 10000 })
+    await page.getByRole('button', { name: 'Enkelt läge', exact: true }).waitFor()
+    await page.getByText('Min gamla låt', { exact: true }).waitFor()
+    console.log('Ärvt enkelt läge går att avsluta och det nya valet sparas offline.')
+  }
   console.log(
     await page.evaluate(async () => [
       await caches.keys(),
@@ -176,6 +207,11 @@ try {
       '0.13.0',
       '0.13.1',
       '0.14.0',
+      '0.14.1',
+      '0.15.0',
+      '0.15.1',
+      '0.16.0',
+      '0.16.1',
     ].includes(previous)
   ) {
     const project = before.find((key) => key.startsWith('project:'))
@@ -209,7 +245,7 @@ try {
   await page.getByRole('button', { name: 'Arkiv', exact: true }).click()
   await page.getByRole('button', { name: 'Tillgänglighet', exact: true }).waitFor()
   console.log('Verifierade migrering och radering i testprofilen utan kvarvarande kopia.')
-  console.log(previous + ' → 0.14.1 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
+  console.log(previous + ' → 0.16.2 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
 } finally {
   await browser.close()
   await server.close()

@@ -463,6 +463,17 @@ export function Library({
   const keyFilter = loopTab && compatible ? targetKey : undefined
   const inferKey = useMemo(() => !targetKey && firstLoopSetsKey(p), [p.tracks, p.tonality, p.autoLoops])
   const results = useRef<HTMLDivElement>(null)
+  const searchField = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    // A keyboard user should reach the results without tabbing through the entire arrangement.
+    const opener = document.querySelector<HTMLElement>('.dock [data-tool="sound"]')
+    const panel = searchField.current?.closest('aside')
+    if (opener?.matches(':focus-visible')) searchField.current?.focus()
+    // Narrow views also dismiss the library automatically after adding a sound.
+    return () => {
+      if (panel?.contains(document.activeElement)) opener?.focus()
+    }
+  }, [])
   useEffect(() => {
     results.current?.scrollTo(0, 0)
     more(40)
@@ -553,7 +564,14 @@ export function Library({
     }
   }, [active, packs, filteredPacks, list, limit])
   return (
-    <aside>
+    <aside
+      aria-label="Ljudbibliotek"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.nativeEvent.isComposing || e.target instanceof HTMLSelectElement) return
+        e.stopPropagation()
+        close()
+      }}
+    >
       <div className="libTop">
         <div className="libTitle">
           <AudioLines />
@@ -581,6 +599,7 @@ export function Library({
         <div className="search">
           <Search />
           <input
+            ref={searchField}
             placeholder={packs ? 'Sök genre, paket eller instrument' : 'Sök ljud, instrument eller BPM'}
             aria-label="Sök loopar och ljud"
             value={query}
@@ -779,30 +798,45 @@ export function Keyboard({
 }) {
   const drum = sound.kind === 0
   const bindings = drum ? 'ASDFG' : 'AWSEDFTGYHUJKOLP'
-  const held = useRef(new Map<number, () => void>())
+  // A physical key, one or more fingers and an accessible button activation
+  // may hold the same note. Only the last release ends it.
+  type Owner = 'key' | number | symbol
+  const held = useRef(new Map<number, { release: () => void; owners: Set<Owner> }>())
   const [down, mark] = useState<number[]>([])
-  function start(n: number, stamp?: number) {
-    if (held.current.has(n)) return
-    held.current.set(n, press(sound, p, n, fail))
+  function start(n: number, owner: Owner, stamp?: number) {
+    const voice = held.current.get(n)
+    if (voice) {
+      if (drum && !voice.owners.has(owner)) {
+        leave(n, stamp)
+        voice.release()
+        voice.release = press(sound, p, n, fail)
+        enter(n, stamp)
+      }
+      voice.owners.add(owner)
+      return
+    }
+    held.current.set(n, { release: press(sound, p, n, fail), owners: new Set([owner]) })
     mark([...held.current.keys()])
     enter(n, stamp)
   }
-  function stop(n: number, stamp?: number) {
-    if (!held.current.has(n)) return
+  function stop(n: number, owner?: Owner, stamp?: number) {
+    const voice = held.current.get(n)
+    if (!voice) return
+    if (owner !== undefined && (!voice.owners.delete(owner) || voice.owners.size)) return
     leave(n, stamp)
-    held.current.get(n)?.()
+    voice.release()
     held.current.delete(n)
     mark([...held.current.keys()])
   }
   function release(stamp?: number) {
-    for (const n of held.current.keys()) stop(n, stamp)
+    for (const n of held.current.keys()) stop(n, undefined, stamp)
   }
   const pitch = (i: number) => (drum ? 4 - i : base + i)
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.key.length !== 1) return
     const i = bindings.indexOf(e.key.toUpperCase())
     if (i >= 0 && e.type === 'keyup') {
-      stop(pitch(i), e.timeStamp)
+      stop(pitch(i), 'key', e.timeStamp)
       return
     }
     if (
@@ -815,7 +849,7 @@ export function Keyboard({
     )
       return
     e.preventDefault()
-    if (!e.repeat) start(pitch(i), e.timeStamp)
+    if (!e.repeat) start(pitch(i), 'key', e.timeStamp)
   })
   const blur = useEffectEvent(release)
   useEffect(() => {
@@ -848,17 +882,16 @@ export function Keyboard({
             label={'Spela ' + caption}
             aria-pressed={down.includes(n) || midiKeys.includes(n)}
             onPointerDown={(e) => {
+              if (e.button !== 0) return
               e.currentTarget.setPointerCapture(e.pointerId)
-              start(n, e.timeStamp)
+              start(n, e.pointerId, e.timeStamp)
             }}
-            onLostPointerCapture={(e) => stop(n, e.timeStamp)}
+            onLostPointerCapture={(e) => stop(n, e.pointerId, e.timeStamp)}
             onClick={(e) => {
               if (e.detail === 0) {
-                start(n)
-                const note = held.current.get(n)
-                window.setTimeout(() => {
-                  if (held.current.get(n) === note) stop(n)
-                }, 220)
+                const owner = Symbol()
+                start(n, owner, e.timeStamp)
+                window.setTimeout(() => stop(n, owner), 220)
               }
             }}
           >

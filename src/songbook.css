@@ -22,7 +22,6 @@ header > .quick {
     margin-left: 2px;
   }
 }
-.teacherButton svg,
 .masterBtn svg {
   color: #c3a9ff;
 }
@@ -64,11 +63,11 @@ header > .quick {
 .dock {
   gap: 3px;
 }
-dialog.large:has(.teacher, .structure, .masterPanel) {
+dialog.large:has(.structure, .masterPanel) {
   width: min(870px, 96vw);
   max-height: 94dvh;
 }
-:is(.teacher, .reflection, .notebook, .structure) :is(input:not([type='checkbox']), textarea, select) {
+:is(.notebook, .structure) :is(input:not([type='checkbox']), textarea, select) {
   font: inherit;
   font-weight: 400;
   background: #15151d;
@@ -79,11 +78,11 @@ dialog.large:has(.teacher, .structure, .masterPanel) {
   border-radius: 8px;
   line-height: 1.45;
 }
-:is(.teacher, .reflection, .notebook) textarea {
+:is(.notebook) textarea {
   resize: vertical;
   min-height: 54px;
 }
-:is(.teacher, .notebook, .reflection) label {
+:is(.notebook) label {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -91,7 +90,7 @@ dialog.large:has(.teacher, .structure, .masterPanel) {
   font-weight: 550;
   color: #cac9d5;
 }
-:is(.teacher, .structure, .masterPanel, .notebook) input[type='checkbox'],
+:is(.structure, .masterPanel, .notebook) input[type='checkbox'],
 .groups input[type='checkbox'] {
   accent-color: #b096fc;
   flex: none;
@@ -117,76 +116,11 @@ dialog.large:has(.teacher, .structure, .masterPanel) {
   background: #373044;
   color: #decbff;
 }
-.teacher > .studyTabs {
-  width: fit-content;
-  margin-bottom: 16px;
-}
-.taskTitle {
-  display: grid;
-  grid-template-columns: 1fr 130px;
-  gap: 14px;
-  margin-bottom: 12px;
-}
-.taskSteps {
-  margin: 12px 0;
-}
-.taskSteps > div {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 6px 0;
-}
-.taskSteps > div b {
-  width: 24px;
-  color: #c4a4fd;
-}
-.taskSteps > div input {
-  flex: 1;
-}
-.taskSteps > div button {
-  width: 29px;
-  height: 29px;
-}
-.taskSteps > button,
-.reflection button,
 .bookSave {
   color: #d1baff;
   background: #312b40;
 }
-.schoolNote {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 16px;
-  line-height: 1.5;
-  font-size: 12px;
-  border-radius: 10px;
-  background: #242f32;
-  color: #ade1d5;
-}
-.schoolNote svg {
-  width: 22px;
-  height: 22px;
-}
-.teacher .actions small {
-  flex: 1;
-  color: #c6c2d1;
-}
-.readAnswer,
-.lesson > p,
-.lesson > button,
-.teacher p {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.readAnswer {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #17171d;
-}
-.reflection button {
-  margin-top: 10px;
-}
+
 .partRow {
   position: sticky;
   top: 0;
@@ -510,23 +444,8 @@ dialog.large:has(.teacher, .structure, .masterPanel) {
   max-height: calc(100dvh - 74px);
   overflow-y: auto;
 }
-.notebook textarea,
-.reflection textarea,
-.teacher textarea {
+.notebook textarea {
   user-select: text;
-}
-.teacher > .studyTabs button {
-  flex: auto;
-}
-@media (min-width: 991px) and (max-width: 1150px) {
-  header button.menuItem.teacherButton {
-    display: flex;
-    padding-inline: 5px;
-    font-size: 12px;
-  }
-  .teacherButton svg {
-    display: none;
-  }
 }
 @media (max-height: 710px) {
   .dock {
@@ -547,9 +466,6 @@ dialog.large:has(.teacher, .structure, .masterPanel) {
   .master .masterBtn {
     padding: 0 7px;
   }
-  .teacher .actions {
-    margin-top: 12px;
-  }
 }
 @media (max-width: 700px) {
   .profiles {
@@ -566,14 +482,5 @@ dialog.large:has(.teacher, .structure, .masterPanel) {
   }
   .partRow .rail {
     padding: 0 4px;
-  }
-  .taskTitle {
-    grid-template-columns: 1fr 92px;
-  }
-  .teacher > .studyTabs {
-    width: 100%;
-  }
-  .teacher .actions {
-    justify-content: flex-start;
   }
 }

@@ -16,18 +16,17 @@ import { createRoot } from 'react-dom/client'
 import { projectReducer, projectState, withTrack, fitCycle, soundFiles } from './projectState'
 import { useDragReset } from './drag'
 import { needsRecovery, checkCurveLimits } from './projectLimits'
-import { lockProject, ProjectInUse } from './projectLock'
+import { protectSource, lockProject, ProjectInUse } from './projectLock'
 import {
-  BookOpen,
+  PanelsTopLeft,
   SlidersHorizontal,
   X,
   FileMusic,
-  Backpack,
+  PanelLeft,
   Layers3,
   Clipboard,
   ClipboardCopy,
-  ListChecks,
-  GraduationCap,
+  MonitorCheck,
   ChartSpline,
   FolderClosed,
   AudioLines,
@@ -129,10 +128,11 @@ import { Projects } from './projects'
 import { Wave } from './wave'
 import './production.css'
 import { Vocals } from './vocals'
-import { Chords, Templates, Lesson } from './composition'
+import { Chords, Templates } from './composition'
 import { Groups, GroupRow } from './groups'
 import './classroom.css'
-import { Teacher, Reflection } from './teacher'
+import { DeviceCheck } from './deviceCheck'
+import { hasLegacy, legacyNotice, musicCopy } from './legacy'
 import { MasterPanel } from './mastering'
 import { profiles } from './master'
 import { SectionStrip, Structure, Notebook } from './songbook'
@@ -141,12 +141,11 @@ import { MidiFiles } from './midiFile'
 import { Score } from './score'
 import { Guitar } from './guitar'
 import type { Amp } from './amp'
-import { Student, studentSetting } from './student'
+import { ToolDock, simpleSetting } from './toolDock'
 import './stage.css'
 import { StartSurface, Glyph } from './harbour'
 import { Access, useAccess } from './access'
 import { Accessibility } from 'lucide-react'
-import { Academy, exerciseTitles } from './academy'
 import { Versions, useVersions } from './versions'
 import './harbour.css'
 import './pilot.css'
@@ -166,6 +165,8 @@ function Studio({
   failed,
   initialId,
   copied,
+  converted,
+  original,
   tabOnly,
   stored,
 }: {
@@ -173,12 +174,14 @@ function Studio({
   failed: boolean
   initialId: string
   copied: boolean
+  original?: Awaited<ReturnType<typeof protectSource>>
+  converted: boolean
   tabOnly?: boolean
   stored: boolean
 }) {
-  const [student, simplify] = useState(() => studentSetting())
-  const [guide, teach] = useState(student)
+  const [simple, simplify] = useState(() => simpleSetting())
   const localId = useRef(initialId)
+  const [protection, setProtection] = useState(original)
   const background = useRef(!!tabOnly)
   // Skip exactly the read that opened this snapshot, never an undo back to it.
   const justLoaded = useRef(stored ? initial : undefined)
@@ -187,7 +190,7 @@ function Studio({
   const [project, dispatch] = useReducer(projectReducer, initial, projectState)
   const p = project.song
   const [selection, markClips] = useState<string[]>([]),
-    [panel, show] = useState(student || innerWidth > 850)
+    [panel, show] = useState(innerWidth > 850)
   const [clipboard, copyToBoard] = useState<Taken[]>([]),
     [folded, fold] = useState<string[]>([])
   const selected = selection[0] ?? ''
@@ -204,22 +207,22 @@ function Studio({
   const access = useAccess()
   const [unsaved, dirty] = useState(false)
   const [fx, effectsView] = useState(false),
-    [division, divide] = useState(0.5)
+    [advancedDivision, divide] = useState(0.5)
   const [book, openBook] = useState(false)
   const metersRef = useRef<HTMLDivElement>(null)
-  function toggleStudent() {
+  function toggleSimple() {
     if (blocked) return
-    close()
-    libraryView(true)
-    mixView(false)
-    expand([])
-    grid(true)
-    simplify(!student)
-    teach(!student)
-    studentSetting(!student)
+    toggle(false)
+    if (!simple) {
+      cutter(false)
+      mixView(false)
+      expand([])
+      if (fx || book) libraryView(false)
+    }
+    simplify(!simple)
+    simpleSetting(!simple)
   }
   function libraryView(open = true, effects = false, group = p.tracks.length ? 'Alla' : 'Loopar') {
-    teach(false)
     silent()
     openBook(false)
     effectsView(effects)
@@ -230,7 +233,7 @@ function Studio({
   const [trackId, focus] = useState(''),
     [mode, modal] = useState(''),
     [menu, toggle] = useState(false)
-  const untouched = useRef(copied || failed)
+  const untouched = useRef(copied || converted || failed)
   const [overwrite, setOverwrite] = useState<Link>()
   const [large, setLarge] = useState<Song>()
   const [unplaced, setUnplaced] = useState<Blob>()
@@ -246,7 +249,9 @@ function Studio({
     modal('take')
   }
   const [loadingAudio, setLoadingAudio] = useState(false)
-  const [saved, status] = useState(copied ? 'Tillfällig flikkopia' : failed ? 'Kunde inte läsa' : 'Sparar…'),
+  const [saved, status] = useState(
+      converted ? 'Musikkopia' : copied ? 'Tillfällig flikkopia' : failed ? 'Kunde inte läsa' : 'Sparar…',
+    ),
     offlineState = useOffline(),
     ready = offlineState === 'ready'
   const [run, setRun] = useState(false),
@@ -255,8 +260,11 @@ function Studio({
   const [includeTail, setTail] = useState(true)
   const [loop, repeat] = useState(false),
     [metro, click] = useState(false),
-    [snap, grid] = useState(true),
-    [zoom, setZoom] = useState(1)
+    [advancedSnap, grid] = useState(true),
+    [advancedZoom, setZoom] = useState(1)
+  const snap = simple || advancedSnap,
+    division = simple ? 0.5 : advancedDivision,
+    zoom = simple ? 1 : advancedZoom
   const [msg, tell] = useState(''),
     [width, measure] = useState(700),
     [edit, setEdit] = useState<{
@@ -316,6 +324,7 @@ function Studio({
     msgTimer.current = window.setTimeout(() => tell(''), 3600)
   }
   useEffect(() => {
+    if (converted) window.alert(legacyNotice)
     if (needsRecovery(initial)) recover(initial)
     else if (copied) notify('Projektet är redan öppet. Här arbetar du i en separat flikkopia.')
   }, [])
@@ -336,6 +345,16 @@ function Studio({
     untouched.current && localId.current === initialId,
     recover,
   )
+  function releaseSource() {
+    if (!protection) return
+    protection.release()
+    setProtection(undefined)
+  }
+  function persisted(target: string) {
+    if (!files.persisted(target)) return false
+    releaseSource()
+    return true
+  }
   const lastMaster = useRef({ id: localId.current, level: p.master || 0.8 })
   useEffect(() => {
     if (p.master || lastMaster.current.id !== localId.current)
@@ -524,7 +543,7 @@ function Studio({
     if (justLoaded.current === p) {
       justLoaded.current = undefined
       untouched.current = false
-      files.persisted(localId.current)
+      persisted(localId.current)
       status('Sparat lokalt')
       return
     }
@@ -537,7 +556,7 @@ function Studio({
     const persist = () =>
       save(p, id, !background.current)
         .then(() => {
-          if (valid && files.persisted(id)) status('Sparat lokalt')
+          if (valid && persisted(id)) status('Sparat lokalt')
         })
         .catch(() => {
           if (valid && !files.isSaved()) status('Ej sparat')
@@ -782,7 +801,7 @@ function Studio({
     select(c.id)
     focus(dest.id)
     if (!t) requestAnimationFrame(() => viewport.current?.scrollTo({ top: viewport.current.scrollHeight }))
-    if (innerWidth <= 850 && !guide) show(false)
+    if (innerWidth <= 850) show(false)
     return true
   }
   async function addFile(
@@ -939,6 +958,13 @@ function Studio({
   }
   async function switchProject(source: Song | undefined, id: string, linked?: Link, signal?: AbortSignal) {
     if (signal?.aborted) return
+    if (source && hasLegacy(source)) {
+      if (needsRecovery(source)) return recover(source)
+      if (!window.confirm(legacyNotice)) return
+      source = musicCopy(source)
+      id = uid()
+      linked = undefined
+    }
     if (id === localId.current) {
       if (needsRecovery(p)) return recover(p)
       close()
@@ -951,7 +977,7 @@ function Studio({
       const previousId = localId.current
       try {
         await save(p, previousId, !background.current)
-        if (signal?.aborted || localId.current !== previousId || !files.persisted(previousId)) return
+        if (signal?.aborted || localId.current !== previousId || !persisted(previousId)) return
         status('Sparat lokalt')
       } catch {
         const rescued = !signal?.aborted && (await files.hasRescue())
@@ -972,13 +998,18 @@ function Studio({
         if (signal?.aborted) return false
         if (source) return true
         song = await localSong(id)
-        if (signal?.aborted) return false
+        if (signal?.aborted || hasLegacy(song)) return false
         if (needsRecovery(song)) {
           recover(song)
           return false
         }
         return withinLimits(song)
       })
+      // Only switch to a fresh identity after lockProject has released the original.
+      if (!accepted && song && hasLegacy(song) && !signal?.aborted) {
+        await switchProject(song, uid(), undefined, signal)
+        return
+      }
       if (!accepted || !song) return
     } catch (e) {
       if (signal?.aborted) return
@@ -988,6 +1019,7 @@ function Studio({
       )
       return
     }
+    releaseSource()
     localId.current = id
     background.current = false
     if (!source) {
@@ -1008,13 +1040,8 @@ function Studio({
     repeat(false)
     mixView(false)
     dispatch({ type: 'open', song })
-    if (!song.tracks.length && !guide) libraryView(innerWidth > 850, false, 'Loopar')
-    else if (!guide && !fx) setLibraryStart((prev) => ({ group: 'Alla', request: prev.request + 1 }))
-    if (
-      mode !== 'teacher' &&
-      ((mode === 'templates' && song.lesson) || song.lesson?.task || song.lesson?.feedback)
-    )
-      modal('lesson')
+    if (!song.tracks.length) libraryView(innerWidth > 850, false, 'Loopar')
+    else if (!fx) setLibraryStart((prev) => ({ group: 'Alla', request: prev.request + 1 }))
     viewport.current?.scrollTo(0, 0)
   }
   function exportProject() {
@@ -1247,8 +1274,13 @@ function Studio({
       return
     const k = e.key.toLowerCase(),
       ctrl = e.ctrlKey || e.metaKey
-    if (k === 'escape') {
+    if (menu && k === 'escape') {
+      e.preventDefault()
       toggle(false)
+      document.querySelector<HTMLElement>('.fileMenu>button')?.focus()
+      return
+    }
+    if (k === 'escape') {
       silent()
       cutter(false)
       select('')
@@ -1304,6 +1336,13 @@ function Studio({
     },
     onDragLeave: (e: DragEvent<HTMLDivElement>) => e.currentTarget.classList.remove('over'),
   }
+  const offlineText = {
+    ready: 'Redo offline',
+    uncontrolled: 'Ladda om för offline',
+    loading: 'Förbereder offline',
+    error: 'Kontrollera offline',
+    waiting: 'Uppdatering klar',
+  }[offlineState]
   const selectedHeading = chosen && patternTitle(chosen.sound, p)
   const moving = ghost?.delta ?? 0
   const actions = useClipActions({
@@ -1356,9 +1395,7 @@ function Studio({
     </button>
   )
   return (
-    <div
-      className={'app ' + (lean ? 'lean ' : '') + (student ? 'student ' : '') + (panel ? 'withPanel' : '')}
-    >
+    <div className={'app ' + (lean ? 'lean ' : '') + (simple ? 'simple ' : '') + (panel ? 'withPanel' : '')}>
       <nav aria-label="Genvägar" className="skipLinks">
         <button
           onClick={() => {
@@ -1396,7 +1433,12 @@ function Studio({
             Najad <span>Studio</span>
           </b>
         </div>
-        <div className="fileMenu">
+        <div
+          className="fileMenu"
+          onBlur={(e) => {
+            if (menu && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) toggle(false)
+          }}
+        >
           <button aria-expanded={menu} disabled={blocked} onClick={() => toggle(!menu)}>
             Arkiv
             <ChevronDown size={14} />
@@ -1423,24 +1465,6 @@ function Studio({
                 <button onClick={() => viewVersions()}>
                   <Glyph name="history" />
                   Versionshistorik
-                </button>
-                {student && (
-                  <button onClick={() => dialog('settings')}>
-                    <SlidersHorizontal />
-                    Projektinställningar
-                  </button>
-                )}
-                <button onClick={() => dialog('academy')}>
-                  <Glyph name="learn" />
-                  Öppna musikskolan
-                </button>
-                <button onClick={() => dialog('templates')}>
-                  <BookOpen />
-                  Projektmallar
-                </button>
-                <button onClick={() => dialog('teacher')}>
-                  <GraduationCap />
-                  Lärarverktyg
                 </button>
                 <button onClick={() => dialog('new')}>
                   <FilePlus />
@@ -1499,11 +1523,20 @@ function Studio({
                   <Download />
                   Exportera
                 </button>
+                <button onClick={() => dialog('templates')}>
+                  <PanelsTopLeft /> Musikmallar
+                </button>
                 <button onClick={() => dialog('example')}>
                   <Headphones />
                   Öppna exempellåt
                 </button>
                 <hr />
+                <button onClick={() => dialog('settings')}>
+                  <SlidersHorizontal /> Projektinställningar
+                </button>
+                <button onClick={() => dialog('device')}>
+                  <MonitorCheck /> Kontrollera enheten
+                </button>
                 <button onClick={() => dialog('install')}>
                   <HardDriveDownload />
                   Installera appen
@@ -1526,32 +1559,30 @@ function Studio({
         <button className="menuItem" onClick={() => dialog('settings')}>
           Inställningar
         </button>
-        <button
-          className="menuItem teacherButton"
-          aria-label="Lärarverktyg"
-          disabled={blocked}
-          onClick={() => dialog('teacher')}
-        >
-          <GraduationCap /> Lärare
-        </button>
         <div className="quick">
           {redoBtn(true)}
           {redoBtn(false)}
         </div>
-        <Btn className="title" label="Byt projektnamn" disabled={blocked} onClick={() => dialog('title')}>
+        <Btn
+          className="title"
+          label="Byt projektnamn"
+          aria-description={p.title}
+          disabled={blocked}
+          onClick={() => dialog('title')}
+        >
           <b>{p.title}</b>
           <Pencil size={14} />
         </Btn>
         <div className="headerEnd">
           <Btn
-            label={student ? 'Avsluta elevläge' : 'Elevläge'}
-            className="studentMode"
+            label={simple ? 'Avsluta enkelt läge' : 'Enkelt läge'}
+            className="simpleMode"
             disabled={blocked}
-            aria-pressed={student}
-            onClick={toggleStudent}
+            aria-pressed={simple}
+            onClick={toggleSimple}
           >
-            <Backpack />
-            <span>{student ? 'Avsluta elevläge' : 'Elevläge'}</span>
+            <PanelLeft />
+            <span>Enkelt läge</span>
           </Btn>
           <Btn
             className="projectButton"
@@ -1564,19 +1595,12 @@ function Studio({
           </Btn>
           <Btn
             label="Installation och offline"
+            aria-description={offlineText}
             className={'offline ' + (ready ? 'ok' : '')}
             onClick={() => dialog('install')}
           >
             <span />
-            {
-              {
-                ready: 'Redo offline',
-                uncontrolled: 'Ladda om för offline',
-                loading: 'Förbereder offline',
-                error: 'Kontrollera offline',
-                waiting: 'Uppdatering klar',
-              }[offlineState]
-            }
+            {offlineText}
           </Btn>
           <Btn className="help" label="Hjälp" onClick={() => dialog('help')}>
             <CircleHelp />
@@ -1587,128 +1611,36 @@ function Studio({
         </div>
       </header>
       <div className="work">
-        <nav className="dock" aria-label="Studioverktyg">
-          <Btn
-            className="mixToggle studyButton"
-            label="Musikskola"
-            disabled={blocked}
-            onClick={() => dialog('academy')}
-          >
-            <Glyph name="learn" />
-            <small>Skola</small>
-          </Btn>
-          {student && (
-            <Btn
-              label="Steg för steg"
-              className="mixToggle"
-              aria-pressed={guide && panel}
-              onClick={() => {
-                const open = !panel || !guide
-                libraryView(open)
-                teach(open)
-              }}
-            >
-              <BookOpen />
-              <small>Öva</small>
-            </Btn>
-          )}
-          <Btn
-            label="Ljudbibliotek"
-            className="mixToggle"
-            aria-pressed={panel && !guide && !book && !fx}
-            onClick={() => libraryView(!panel || guide || fx || book)}
-          >
-            <Glyph name="sound" />
-            <small>Ljud</small>
-          </Btn>
-          <Btn
-            label="Effektbibliotek"
-            className="mixToggle"
-            aria-pressed={panel && fx}
-            onClick={() => libraryView(!panel || !fx, true)}
-          >
-            <Glyph name="effect" />
-            <small>Effekt</small>
-          </Btn>
-          <Btn
-            className="mixToggle"
-            label="Mixer"
-            aria-pressed={consoleOpen}
-            onClick={() => mixView(!consoleOpen)}
-          >
-            <Glyph name="mix" />
-            <small>Mixer</small>
-          </Btn>
-          <Btn className="mixToggle" label="Spela instrument" disabled={blocked} onClick={() => editNotes(2)}>
-            <Glyph name="keys" />
-            <small>Spela</small>
-          </Btn>
-          <Btn className="mixToggle" label="Öppna trummaskin" disabled={blocked} onClick={() => editNotes(0)}>
-            <Glyph name="drums" />
-            <small>Beat</small>
-          </Btn>
-          <Btn label="Noteditor" className="mixToggle" disabled={blocked} onClick={() => dialog('score')}>
-            <Glyph name="score" />
-            <small>Noter</small>
-          </Btn>
-          <Btn label="Gitarrstudio" className="mixToggle" disabled={blocked} onClick={() => dialog('guitar')}>
-            <Glyph name="guitar" />
-            <small>Gitarr</small>
-          </Btn>
-          <Btn label="Sampler" disabled={blocked} className="mixToggle" onClick={() => dialog('sampler')}>
-            <Glyph name="sample" />
-            <small>Sampler</small>
-          </Btn>
-          <Btn label="Sångstudio" disabled={blocked} className="mixToggle" onClick={() => dialog('vocals')}>
-            <Glyph name="vocals" />
-            <small>Sång</small>
-          </Btn>
-          <Btn
-            label="Ackordverktyg"
-            disabled={blocked}
-            className="mixToggle"
-            onClick={() => dialog('chords')}
-          >
-            <Glyph name="chord" />
-            <small>Ackord</small>
-          </Btn>
-          <Btn
-            label="Projektmallar"
-            disabled={blocked}
-            className="mixToggle"
-            onClick={() => dialog('templates')}
-          >
-            <Glyph name="template" />
-            <small>Mallar</small>
-          </Btn>
-          <Btn
-            label="Låtstruktur"
-            className="mixToggle"
-            disabled={blocked}
-            onClick={() => dialog('structure')}
-          >
-            <Glyph name="form" />
-            <small>Form</small>
-          </Btn>
-          <Btn
-            label="Textstudio"
-            className="mixToggle"
-            aria-pressed={panel && book}
-            onClick={() => {
-              silent()
-              effectsView(false)
-              teach(false)
-              openBook(!(panel && book))
-              show(!(panel && book))
-            }}
-          >
-            <Glyph name="text" />
-            <small>Text</small>
-          </Btn>
-          <Btn label="Visa hjälp" onClick={() => dialog('help')}>
-            <CircleHelp />
-          </Btn>
-        </nav>
+        <ToolDock
+          simple={simple}
+          blocked={blocked}
+          library={panel && !book && !fx}
+          effects={panel && fx}
+          text={panel && book}
+          mixer={consoleOpen}
+          open={(tool) => {
+            switch (tool) {
+              case 'sound':
+                return libraryView(!panel || fx || book)
+              case 'effect':
+                return libraryView(!panel || !fx, true)
+              case 'mix':
+                return mixView(!consoleOpen)
+              case 'keys':
+                return editNotes(2)
+              case 'drums':
+                return editNotes(0)
+              case 'text':
+                silent()
+                effectsView(false)
+                openBook(!(panel && book))
+                show(!(panel && book))
+                return
+              default:
+                dialog(tool)
+            }
+          }}
+        />
         <main className={consoleOpen ? 'mixing' : ''}>
           <div className="toolbar">
             <div className="toolsLeft">
@@ -1741,10 +1673,20 @@ function Studio({
               >
                 <Scissors />
               </Btn>
-              <Btn label="Duplicera (Ctrl+D)" disabled={!chosen || blocked} onClick={() => editClip('copy')}>
+              <Btn
+                className="simpleTool"
+                label="Duplicera (Ctrl+D)"
+                disabled={!chosen || blocked}
+                onClick={() => editClip('copy')}
+              >
                 <Copy />
               </Btn>
-              <Btn label="Ta bort klipp" disabled={!chosen || blocked} onClick={() => editClip('delete')}>
+              <Btn
+                className="simpleTool"
+                label="Ta bort klipp"
+                disabled={!chosen || blocked}
+                onClick={() => editClip('delete')}
+              >
                 <Trash2 />
               </Btn>
               <i />
@@ -1776,12 +1718,22 @@ function Studio({
                 </Btn>
               )}
               {chosen?.sound.file && (
-                <Btn label="Redigera ljudklipp" disabled={blocked} onClick={() => dialog('wave')}>
+                <Btn
+                  className="simpleTool"
+                  label="Redigera ljudklipp"
+                  disabled={blocked}
+                  onClick={() => dialog('wave')}
+                >
                   <AudioWaveform />
                 </Btn>
               )}
               {chosen?.sound.notes && (
-                <Btn label="Redigera toner" onClick={() => editNotes(chosen.sound.kind, chosen)}>
+                <Btn
+                  className="simpleTool"
+                  label="Redigera toner"
+                  disabled={blocked}
+                  onClick={() => editNotes(chosen.sound.kind, chosen)}
+                >
                   <Pencil />
                 </Btn>
               )}
@@ -2036,7 +1988,7 @@ function Studio({
               <div className="empty" {...zone} onDrop={(e) => drop(e)}>
                 {!p.tracks.length && !record ? (
                   <StartSurface
-                    libraryOpen={panel && !guide && !book && !fx}
+                    libraryOpen={panel && !book && !fx}
                     blocked={blocked}
                     loops={() => {
                       libraryView(true, false, 'Loopar')
@@ -2096,12 +2048,6 @@ function Studio({
               <Save />
               {saved}
             </span>
-            {p.lesson && (
-              <Btn className="lessonBtn" label="Lektionsuppgift" onClick={() => dialog('lesson')}>
-                <ListChecks />
-                Uppgift {p.lesson.done.length}/{p.lesson.task?.steps.length ?? 3}
-              </Btn>
-            )}
             {selection.length > 1 ? (
               <button className="selectionBtn" onClick={() => dialog('edit')}>
                 {selection.length} klipp markerade · Redigera
@@ -2144,26 +2090,7 @@ function Studio({
             apply={(effects, key) => change(current ?? p.tracks[0], { effects }, key)}
           />
         )}
-        {panel && guide && (
-          <Student
-            key={localId.current}
-            p={p}
-            blocked={blocked}
-            run={run}
-            add={(s, at) => {
-              if (!add(s, undefined, at)) return
-              draw(at, true)
-            }}
-            play={(at) => {
-              repeat(false)
-              void begin(at, metro, false)
-            }}
-            close={() => libraryView(false)}
-            start={() => dialog('new')}
-            share={() => dialog('export')}
-          />
-        )}
-        {panel && !guide && !book && !fx && (
+        {panel && !book && !fx && (
           <Library
             key={libraryStart.request}
             onKeySettings={blocked ? undefined : () => dialog('settings')}
@@ -2186,15 +2113,33 @@ function Studio({
       </div>
       <footer>
         <div className="leftControls">
-          <Btn className="keyBtn" label="Tonart" disabled={blocked} onClick={() => dialog('settings')}>
+          <Btn
+            className="keyBtn"
+            label="Tonart"
+            aria-description={p.tonality ?? 'Ingen tonart'}
+            disabled={blocked}
+            onClick={() => dialog('settings')}
+          >
             <small>Tonart</small>
             {p.tonality ?? 'Ingen tonart'}
           </Btn>
-          <Btn label="Ändra tempo" className="bpm" disabled={blocked} onClick={() => dialog('tempo')}>
+          <Btn
+            label="Ändra tempo"
+            className="bpm"
+            aria-description={p.bpm + ' BPM'}
+            disabled={blocked}
+            onClick={() => dialog('tempo')}
+          >
             <Music2 />
             <b>{p.bpm}</b> BPM
           </Btn>
-          <Btn className="meter" label="Taktart" disabled={blocked} onClick={() => dialog('settings')}>
+          <Btn
+            className="meter"
+            label="Taktart"
+            aria-description={p.meter ?? '4/4'}
+            disabled={blocked}
+            onClick={() => dialog('settings')}
+          >
             {p.meter ?? '4/4'}
           </Btn>
           <Btn
@@ -2235,10 +2180,20 @@ function Studio({
           >
             <span />
           </Btn>
-          <Btn label="En takt bakåt" disabled={blocked} onClick={() => seek(cursor.current - beats)}>
+          <Btn
+            className="skipBar"
+            label="En takt bakåt"
+            disabled={blocked}
+            onClick={() => seek(cursor.current - beats)}
+          >
             <Rewind fill="currentColor" />
           </Btn>
-          <Btn label="En takt framåt" disabled={blocked} onClick={() => seek(cursor.current + beats)}>
+          <Btn
+            className="skipBar"
+            label="En takt framåt"
+            disabled={blocked}
+            onClick={() => seek(cursor.current + beats)}
+          >
             <FastForward fill="currentColor" />
           </Btn>
           <Btn label="Upprepa loopområde" aria-pressed={loop} disabled={blocked} onClick={toggleLoop}>
@@ -2332,25 +2287,9 @@ function Studio({
           <Access {...access} />
         </Modal>
       )}
-      {mode === 'teacher' && (
-        <Modal
-          title="Lärarverktyg"
-          large
-          close={() => {
-            if (!unsaved || window.confirm('Stäng utan att spara ändringar och hämta osparade kommentarer?'))
-              close()
-          }}
-        >
-          <Teacher
-            open={(song) => void newProject(song)}
-            p={p}
-            dirty={dirty}
-            apply={(song) => {
-              if (!commit(song)) return
-              close()
-              notify('Uppgiften är sparad i låten.')
-            }}
-          />
+      {mode === 'device' && (
+        <Modal title="Kontrollera enheten" large close={close}>
+          <DeviceCheck />
         </Modal>
       )}
       {mode === 'mastering' && (
@@ -2378,26 +2317,8 @@ function Studio({
         </Modal>
       )}
       {mode === 'templates' && (
-        <Modal title="Projektmallar" close={close} large>
+        <Modal title="Musikmallar" close={close} large>
           <Templates create={(song) => void newProject(song)} />
-        </Modal>
-      )}
-      {mode === 'lesson' && (
-        <Modal title="Lektionsuppgift" close={close}>
-          <Lesson p={p} change={(song) => commit(song, true)} />
-          {p.lesson?.task?.exercise !== undefined && (
-            <button className="goPractice" onClick={() => modal('academy')}>
-              <Glyph name="learn" />
-              {p.lesson.practised ? 'Klar · ' : 'Öva · '}
-              {exerciseTitles[p.lesson.task.exercise]}
-            </button>
-          )}
-          <Reflection p={p} change={(song) => commit(song, true, 'text:response')} />
-          <div className="actions">
-            <button className="primary" onClick={close}>
-              Till studion
-            </button>
-          </div>
         </Modal>
       )}
       {mode === 'chords' && (
@@ -2438,14 +2359,15 @@ function Studio({
             id={timelineId.id}
             title={timelineId.title}
             current={timelineId.id === localId.current ? p : undefined}
-            createOwner={untouched.current && (copied || failed) && timelineId.id === initialId}
+            createOwner={untouched.current && (copied || converted || failed) && timelineId.id === initialId}
             onCreated={() => {
-              if (localId.current === timelineId.id && files.persisted(timelineId.id)) {
+              if (localId.current === timelineId.id && persisted(timelineId.id)) {
                 untouched.current = false
                 status('Sparat lokalt')
               }
             }}
             restore={async (song, copy) => {
+              if (hasLegacy(song)) return newProject(song)
               if (needsRecovery(song)) return recover(song)
               if (copy) await newProject({ ...song, title: song.title.slice(0, 84) + ' (återställd)' })
               else {
@@ -2466,24 +2388,10 @@ function Studio({
           />
         </Modal>
       )}
-      {mode === 'academy' && (
-        <Modal title="Musikskola" large close={close}>
-          <Academy
-            p={p}
-            linked={p.lesson?.task?.exercise}
-            visual={access.prefs.visual}
-            complete={() => {
-              if (p.lesson && !p.lesson.practised)
-                commit({ ...p, lesson: { ...p.lesson, practised: true } }, true)
-            }}
-            back={() => modal('lesson')}
-            add={(s) => add(s)}
-          />
-        </Modal>
-      )}
       {mode === 'projects' && (
         <Modal title="Mina projekt" close={close} large>
           <Projects
+            protectedId={protection?.id}
             active={localId.current}
             song={p}
             history={viewVersions}
@@ -2728,9 +2636,9 @@ function Studio({
               />
             </label>
             <p>
-              Gäller bara nya mikrofoninspelningar i denna profil. MIDI och pianorullen kompenseras
-              automatiskt. Låter tagningen sen? Prova +20 för att flytta den 20 ms tidigare. Noll ger enbart
-              automatisk kompensation.
+              Gäller nya mikrofoninspelningar i den här profilen. Låter tagningen sen? Prova +20 för att
+              flytta den 20 ms tidigare. Noll ger enbart automatisk kompensation. MIDI har en egen justering
+              vid ingången i instrumentpanelen.
             </p>
             <div className="actions">
               <button className="primary">Spara</button>
@@ -3165,11 +3073,11 @@ function Studio({
           <StorageStatus />
           <p>
             I Chrome väljer du Installera i adressfältet eller webbläsarens meny. Om valet saknas kan appen
-            redan vara installerad eller hanteras av skolan.
+            redan vara installerad eller hanteras av en administratör.
           </p>
           <p>
             Dina projekt sparas i den här webbläsarprofilen. Spara en projektfil innan du byter dator eller om
-            skolan rensar lokal lagring.
+            lokal lagring kan komma att rensas.
           </p>
           {installer && (
             <button
@@ -3188,12 +3096,12 @@ function Studio({
       {mode === 'help' && (
         <Modal title="Kom igång" close={close}>
           <p>
-            Välj Skola till vänster för att öva rytm och gehör. Klicka på Versioner under spåren för att
+            Välj Enkelt läge för färre verktyg i samma låt. Klicka på Versioner under spåren för att
             återställa en äldre version av låten eller öppna en kopia.
           </p>
           <p>
-            Ryggsäcken öppnar elevläget med två korta övningar. Importera MIDI-filer i Arkiv och hämta dem via
-            Exportera. Välj Noter för att skriva och skriva ut melodier.
+            Importera MIDI-filer i Arkiv och hämta dem via Exportera. Välj Noter för att skriva och skriva ut
+            melodier.
           </p>
           <p>
             Välj Gitarr för att stämma, spela in eller lägga till förstärkare. Dubbelklicka på ett ljudklipp
@@ -3202,21 +3110,21 @@ function Studio({
           <p>
             Välj tonart i ljudbiblioteket eller lägg in en ljudloop med tonart först. Auto anpassar nya
             loopar. I D-moll blir till exempel en loop i C-dur till F-dur. Passar direkt visar loopar som
-            redan har samma skala. Klicka på klippets tonart för att provlyssna och ändra i halvtoner utan
-            att skapa en ny ljudfil. En stjärna vid tonarten betyder att ett äldre klipp följer tempot i
-            tonhöjd.
+            redan har samma skala. Klicka på klippets tonart för att provlyssna och ändra i halvtoner utan att
+            skapa en ny ljudfil. En stjärna vid tonarten betyder att ett äldre klipp följer tempot i tonhöjd.
           </p>
           <p>
             Öppna ett instrument och välj MIDI för att spela med ett anslutet USB-keyboard. Tillåt MIDI i
-            Chrome. Spela in som med skärmtangenterna.
+            Chrome. Hamnar tonerna för sent när du lyssnar på inspelningen? Klicka på 0 ms bredvid ingången
+            och prova +20 ms. Det flyttar nya MIDI-toner tidigare i tagningen. För snabbare medhörning, prova
+            hörlurar med sladd.
           </p>
           <p>
             Välj Form för att lägga upp låtens delar. I Text kan du skriva låttext och ackord till varje del.
             Master vid huvudvolymen låter dig jämföra ljudprofiler.
           </p>
           <p>
-            I Arkiv → Lärarverktyg kan du hämta en uppgift med låtens spår. Öppna filen via Arkiv → Öppna
-            projekt. Klicka på Uppgift längst ned för att bocka av steg och hämta ett elevsvar.
+            Under Arkiv → Kontrollera enheten kan du prova ljud, mikrofon, projektfiler och omstart utan nät.
           </p>
           <p>
             Välj Arkiv → Nytt projekt för att börja från början. Dra ljud från biblioteket till tidslinjen
@@ -3227,8 +3135,8 @@ function Studio({
             Stoppa inom fem minuter.
           </p>
           <p>
-            Välj Mallar till vänster för att öva med en lektionsuppgift. Ackord skapar redigerbara noter. I
-            Sång kan du spela in, korrigera tonhöjd och jämföra före och efter.
+            Välj Mallar till vänster för att börja med färdiga spår. Ackord skapar redigerbara noter. I Sång
+            kan du spela in, korrigera tonhöjd och jämföra före och efter.
           </p>
           <p>
             Dra från en tom yta eller håll Skift och klicka för att markera flera klipp. Ctrl + A markerar
@@ -3253,7 +3161,9 @@ function Studio({
           <p>
             Klicka på ett instruments spårikon för att skapa ett nytt klipp på samma spår. I pianorullen och
             Beatmaker startar Spela in en tagning från markören. Spela med tangenterna efter inräkningen.
-            Mellanslag stoppar. Välj Lägg till i låten för att behålla det du har spelat.
+            Mellanslag stoppar. Med Auto växer en ny melodi upp till åtta takter, sex i 5/4. Pålägg behåller
+            tidigare toner. Ny tagning ersätter dem när du spelar något. Välj Lägg till i låten för att
+            behålla det du har spelat.
           </p>
           <p>
             Markera toner med Skift och klick, eller alla med Ctrl + A. Flytta med piltangenterna, duplicera
@@ -3261,10 +3171,10 @@ function Studio({
             du dra över flera steg, byta ljud per rad och markera starka slag med Accent.
           </p>
           <p>
-            Öppna Rytmverktyg i Beatmaker för att skapa eller variera en hel takt. Mina beats sparar rytm
-            och slagstyrka i den här webbläsaren. I Trummix ställer du volym och panorering för varje rad.
-            Importera ett ljud på högst 1,25 sekunder till låten för att välja det i radens ljudmeny.
-            Välj Alla och sök efter Sonic Pi i biblioteket för att hitta tabla, glitch och vinyl.
+            Öppna Rytmverktyg i Beatmaker för att skapa eller variera en hel takt. Mina beats sparar rytm och
+            slagstyrka i den här webbläsaren. I Trummix ställer du volym och panorering för varje rad.
+            Importera ett ljud på högst 1,25 sekunder till låten för att välja det i radens ljudmeny. Välj
+            Alla och sök efter Sonic Pi i biblioteket för att hitta tabla, glitch och vinyl.
           </p>
           <p>
             Klicka på Mixer i vänsterkanten. Dra spårens volymreglar och justera panoreringen. Dubbelklicka på
@@ -3320,6 +3230,7 @@ function Studio({
   )
 }
 async function boot() {
+  let original: Awaited<ReturnType<typeof protectSource>> | undefined
   let song,
     failed = false,
     copied = false
@@ -3331,28 +3242,37 @@ async function boot() {
         // Only use an unlocked read to create an independent copy.
         copied = true
       }
+      original = await protectSource(id)
     })
   } catch {
     failed = true
     copied = false
   }
-  const id = copied || !song ? uid() : song.id
+  const converted = !!song && hasLegacy(song.song)
+  if (!converted) {
+    original?.release()
+    original = undefined
+  }
+  const id = copied || converted || !song ? uid() : song.id
   let initial = song?.song ?? fresh()
-  if (copied)
+  if (converted) initial = musicCopy(initial)
+  else if (copied)
     initial = {
       ...initial,
       title: initial.title.replace(/(?: \(flikkopia\))+$/, '').slice(0, 84) + ' (flikkopia)',
     }
-  if (copied || failed) await lockProject(id).catch(() => {})
+  if (copied || converted || failed) await lockProject(id).catch(() => {})
   createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <Studio
         initial={initial}
         initialId={id}
         failed={failed}
-        copied={copied}
+        copied={copied && !converted}
+        original={original}
+        converted={converted}
         tabOnly={copied || song?.tabOnly}
-        stored={!!song?.song && !copied && !song.migrate}
+        stored={!!song?.song && !copied && !converted && !song.migrate}
       />
     </ErrorBoundary>,
   )

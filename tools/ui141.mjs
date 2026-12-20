@@ -78,7 +78,7 @@ try {
   await page.mouse.click(box.x + (box.width + 2) / 16, box.y + 48)
   await page.keyboard.press('s')
   await clips.nth(1).waitFor()
-  await click('Elevläge')
+  await click(old ? 'Elevläge' : 'Enkelt läge')
   await first.press('Enter')
   assert.equal(await first.getAttribute('aria-pressed'), 'true')
   assert.equal(await page.locator('.clipKey').count(), 1)
@@ -96,7 +96,7 @@ try {
     assert.equal((await latest()).stopped, true)
   }
   await checkRegion('Transponera loop', 0, 0.6)
-  if (!old) await click('Avsluta elevläge')
+  if (!old) await click('Avsluta enkelt läge')
   await checkRegion('Tonart för Rain Neon', 0.6, 9)
   const right = await clips.last().locator('.extend:not(.trim)').boundingBox()
   await page.mouse.move(right.x + 2, right.y + 33)

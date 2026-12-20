@@ -1,8 +1,71 @@
-# Najad Studio 0.14.1
+# Najad Studio 0.16.2
 
-**Version 0.14.1, 20 december 2026.** Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome och kontrollera versionen under Arkiv → Installera appen. Vänta på **Redo offline** innan wifi stängs av. Om en uppdatering väntar, stäng alla Najad-fönster och flikar och öppna studion igen.
+**Version 0.16.2, 20 december 2026.** [Öppna studion](https://najad-studio.netlify.app/) eller [läs om Najad](https://najad-musik.netlify.app/). För lokal provning på Windows, starta Starta Najad Studio.bat och öppna http://127.0.0.1:4173/ i Chrome. Kontrollera versionsnumret i Arkiv → Installera appen. Vänta på Redo offline. Stäng alla fönster på samma adress efter en väntande uppdatering och öppna igen.
 
-## Klart i 0.14.1
+## Klart i 0.16.2
+
+- Automatiskt öppnade musikkopior skyddar originalet i Mina projekt medan det är den enda lokalt sparade versionen. För skydd mellan flikar krävs Web Locks och att berörda flikar använder den nya versionen. Äldre låtar med tomt fält kan läsas och titlar hanteras varsammare.
+- Tidiga MIDI-anslag flyttar inte längre resten av tagningen. Med negativ justering kan en tidigt spelad ton räknas när den justerade tiden ligger i klippet. Avbruten inräkning lämnar klippet orört. Fördröjningen låses vid första godkända anslaget.
+- Manuell kvantisering håller hörbara trumslag i det delade klippet. Högerklick, två fingrar på samma trumma, yttersta pianorullsraderna och sena ljudfel har fått egna prov.
+- Enkelt läge visar redigeringsknappar för markerade klipp och använder tillfälligt magnet, åttondelar och normal zoom. Textstudio, effekter och mixer har förbättrat tangentbordsstöd. Fokus, lagringsbesked med stor text och redigerade ackord i notblad och utskrift har rättats.
+- [Granskningen](GRANSKNING.md) och [fyndregistret](FYND.md) beskriver tolv nya och fem återöppnade fynd. Nästa planerade funktionsetapp är 0.17.0.
+
+## Slutprov i 0.16.2
+
+Produktionsbygget med typkontroll, `npm test` med 60 enhetsprov, `npm run test:studio`, kallstart, stage, stretch samt uppgradering från 0.14.1, 0.15.1, 0.16.0 och 0.16.1 gick igenom. Enkelt läge, tonartsbyte och åtta takters inspelning provades även i långsammare profil. Fullständig Chrome-omstart med avstängd server och avstängt nät gav tillbaka låten och fungerande uppspelning. 847 SHA-256-värden stämde. Alla 822 ljud är byteidentiska med 0.16.1 och webbarkivets 848 filer stämmer med bygget.
+
+Det stora offlineprovet med 256 klipp och 131 072 toner gick igenom. Vid en körning med 144 klipp tog det 358 ms från klick till signal första gången och 74 ms vid upprepning. Detta mäter uppspelningsstart i testprofilen. Fysisk Chromebook, akustisk fördröjning, riktigt MIDI-keyboard och skärmläsare återstår för denna version.
+
+## Klart i 0.16.1
+
+- Oberoende granskning med tre underagenter. Sex nya och fyra återöppnade fynd åtgärdades. Se [granskningen](GRANSKNING.md) och [fyndregistret](FYND.md).
+- Inspelningen behåller samma latensvärde efter första anslaget. En provton som släpps under inräkningen kan inte ersätta klippet. Pekare och bokstäver kan hålla samma ton. Pedalen följer rätt MIDI-ingång och kanal vid instrumentbyten. En annan ingång tar inte automatiskt över om ett keyboard kopplas ur.
+- Hållna toner prioriteras framför avklingning när de 32 rösterna är upptagna. Sena trumljud och fel från bortvalda ljud ignoreras. Ett redan schemalagt slag kan fortfarande höras direkt efter byte. Försök igen låg kvar vid fördröjt besked om ledigt utrymme i musprovet.
+- Riktigt Arturia MicroLab öppnades, stängdes och öppnades igen utan nät på Windows. Chrome frigav porten efter både frånkoppling och stängd instrumentpanel. Spelhändelserna i övriga prov var simulerade. Tre mätningar per version gav median 2,3 ms till Web Audio-anrop för första flygeltonen mot 2,7 ms i 0.16.0. Den hörbara fördröjningen på en fysisk Chromebook återstår att mäta.
+- Nästa planerade funktionsetapp är ackordassistenten i 0.17.0 enligt [projektplanen](PROJEKTPLAN.md).
+
+## Slutprov i 0.16.1
+
+Typkontroll och produktionsbygge, `npm test` med 56 enhetsprov, `npm run test:studio`, uppgraderingar från 0.16.0, 0.15.1 och 0.14.1, kallstart, simple150 och key140 med CPU-broms, stretch och stage godkändes i Chrome på Windows. Vid uppgraderingen fanns samma låt med 16 klipp kvar. Projekt och uppspelning fungerade efter fullständig Chrome-omstart med stängd server och avstängt nät. Samtliga 822 ljud avkodades offline och var byteidentiska med 0.16.0. Alla 847 kontrollsummor för förhandscachen stämde. De 848 filerna i Najad-Studio-0.16.1-webb.zip matchade dist med SHA-256. Bygget är 48 232 493 byte.
+
+## Klart i 0.16.0
+
+- De närmaste instrumentljuden förbereds lokalt. Snabba omtag, ackord, pedal, flera MIDI-kanaler och återanslutning har fått egna prov. Spela med USB och datorns tangenter samtidigt. Ljudet från klassiska instrument kan skilja sig något mellan medhörning och uppspelning. En kort kall ton som släpps innan ljudet är klart kan bli tyst under spel, men antecknas ändå vid inspelning.
+- I en ny melodi växer **Auto** upp till åtta takter, sex i 5/4. Välj **Pålägg** eller **Ny tagning** i klipp med toner. Tidiga anslag, snabba omtag och ackord bevaras bättre vid kvantisering. Samma projektformat, gräns på 512 toner per klipp och befintligt ljudbibliotek.
+- **Spela instrument → MIDI → 0 ms** ger en separat justering för nya MIDI-tagningar. Börja på noll. Öka värdet om inspelade toner ligger för sent mot metronomen. Mikrofonen har kvar sin egen inställning. Se [handledningen](README.md).
+- I tre körningar per version med simulerad MIDI och CPU-broms sjönk mediantiden för första flygeltonen från 29,7 till 2,2 ms fram till Web Audio-anropet. [Granskningen](GRANSKNING.md) beskriver mätmetod, begränsningar och [fynd](FYND.md).
+
+## Slutprov i 0.16.0
+
+Produktionsbygget och typkontrollen, `npm test` med 55 enhetsprov, `npm run test:studio`, uppgradering från 0.14.1 och 0.15.1, kallstart, simple150 och key140 med CPU-broms, stretch och stage godkändes i Chrome på Windows. Vid uppgradering fanns samma låt med 16 klipp kvar. Omstart med stängd server och avstängt nät gav lokal uppspelning. Alla 822 ljud avkodades utan nät och var byteidentiska med 0.15.1. Alla 847 kontrollsummor för förhandscachen stämde. De 848 filerna i Najad-Studio-0.16.0-webb.zip matchade dist med SHA-256. Bygget är 48 231 516 byte.
+
+## Klart i 0.15.1
+
+Tre underagenter och huvudagenten granskade 0.15.0. Sex nya fynd och ett återöppnat titelproblem är åtgärdade. Se [granskningen](GRANSKNING.md) och [fyndregistret](FYND.md). Offlinekontrollen fångar filer som försvinner under kontrollen och reagerar när Chrome skulle neka en felmärkt modul. Ljudbiblioteket går att använda även vid stor förstoring. Arkiv behåller klippmarkeringen när menyn stängs med Escape. Aktuella värden är tillgängliga för skärmläsare. Även tidigare kopior med förkortade uppgiftsrubriker får neutrala namn.
+
+## Slutprov i 0.15.1
+
+- Produktionsbygge och typkontroll, npm test med 47 enhetsprov, npm run test:studio, cold-start, simple150 och key140 med --slow, stretch och stage godkända. Alla 822 ljud avkodades utan nät och var byteidentiska med 0.15.0. Samtliga 847 kontrollsummor för förhandscachen stämde. Alla 848 filer i Najad-Studio-0.15.1-webb.zip matchade dist med SHA-256. Bygget är 48 220 389 byte.
+- Uppgradering från både 0.14.1 och 0.15.0 bevarade testprojektet med 16 klipp och vyvalet. Kallstart med helt stängd Chrome, avstängd server och avstängt nät klarade återöppning och uppspelning. Testmiljön använde isolerade profiler, webbläsarens privata filsystem, simulerad MIDI och testmikrofon.
+- Med två rapporterade processorer och CPU-bromsning med faktor fyra klarade stabilitetsprovet 256 klipp och 131 072 toner. En separat serie med 144 klipp i 1024 × 690 gav 530, 215 och 204 ms till uppmätt signal i webbläsaren vid första spelning och 85, 90 och 74 ms vid omspelning. I studiosvitens enstaka körning var motsvarande tider 350 och 76 ms. Tiderna varierar med bland annat ljudkontextens start och bildrutor. De mäter inte fysisk ljudlatens eller MIDI-respons.
+- Prov på fysisk Chromebook med ChromeVox, mikrofon, keyboard och systemets filväljare återstår. Inga ändringar på GitHub eller Netlify.
+
+## Klart i 0.15.0
+
+- Första starten visar en tom tidslinje. Enkelt läge växlar direkt mellan sju och tretton verktyg i samma låt. Valet sparas i profilen. Inga uppgiftssteg eller extra startpaneler.
+- Sex musikmallar, fristående enhetsprov, uppdaterad [offlineguide](public/pilot.html) och webbplats. Musikskola, lärarverktyg, bedömning, uppgifter och distributionspaket för undervisning har tagits bort.
+- En äldre låt med uppgiftsdata får en ny musikkopia utan ärvd filkoppling, svar, kod eller återkoppling. Original, äldre historik och egna texter eller inspelningar kan fortfarande innehålla personliga uppgifter. Kontrollera innehållet och välj ett eget filnamn före delning.
+- [Projektplanen](PROJEKTPLAN.md) beskriver ordningen från 0.15.0 till 1.0. Efter granskningen i 0.15.1 följer instrumentrespons, MIDI och sedan ackordförslag.
+- Det lokala bygget har 848 filer om 48,22 MB, varav 847 ingår i förhandscachen. Ingen ny ljudbank eller extern tjänst.
+
+## Slutprov i 0.15.0
+
+- Typkontroll och produktionsbygge, npm test med 45 godkända enhetsprov, npm run test:studio samt separata prov för uppgradering, kallstart, Enkelt läge med sänkt CPU-hastighet, tonartsanpassning med sänkt CPU-hastighet, tidssträckning, noteditor och gitarr passerade i lokala testprofiler. Även presentationssidan och offlineguiden kontrollerades. Det lokala webbpaketet Najad-Studio-0.15.0-webb.zip har 848 verifierade filer.
+- Efter uppdatering från 0.14.1 bevarades 16 klipp och inställningen för enkel vy. Det gick att välja hela arbetsytan och starta om offline. Ett separat prov stängde Chrome helt och öppnade projektet med avstängd testserver och avstängt nät. Uppspelningen fungerade.
+- Två rapporterade logiska processorer och fyrfaldig CPU-strypning i Chrome. Arbetsytan provades vid 1024 × 650. I ett enskilt uppspelningsprov med 144 klipp vid 1024 × 690 registrerades signal i webbläsaren 471 ms efter klick och 89 ms vid omspelning. Det här mäter varken MIDI-anslag eller ljudutgångens fördröjning. Separat stabilitetsprov med 256 klipp och 131 072 toner klarade sparning utan nät.
+- Prov på fysisk Chromebook, riktiga behörighetsdialoger och ljud via fysiskt MIDI-keyboard och mikrofon återstår. Filproven använde testfiler i Chromes privata filsystem. Inga fjärrkörningar eller publiceringar gjordes.
+
+## Tidigare prov i 0.14.1
 
 - [Prova Poly Pluck ihop med Rain Neon](README.md). I D-moll finns Dm – B♭ – Gm – A bland förslagen. Automatiska ackordnamn följer tonartsbyte när tonerna styrker namnen.
 - Sju fynd i [granskningen](GRANSKNING.md) är åtgärdade. De berörde ackordnamn, sparade tonartsuppgifter, versionshistorik, förlyssning, korta klipp i elevläge och klick vid oktavtransponering.
@@ -33,13 +96,13 @@
 - Studiosviten, scen, tidssträckning, 38 Node-prov och alla webbläsarprov är godkända. Slutet av standardsviten kördes separat efter två korrigeringar av provkoden. Med 144 klipp var medianen till första mätarutslag 1,30 s mot 1,61 s för 0.13.0 i samma simulerade profil. Spridningen var stor. Se [versionsgranskningen](GRANSKNING.md) för provresultat och begränsningar.
 - `Najad-Studio-0.13.1-webb.zip` är verifierat mot `dist` (848 filer). `Najad-Studio-0.13.1-klassrum.zip` innehåller aktuell guide och sex lektionsfiler. Båda arkiven är kontrollerade med SHA-256.
 
-## Återstår inför klassrumspilot
+## Återstående utrustningsprov för 0.16.2
 
-1. Kontrollera skolans enklaste Chromebook med elevprofil, mikrofon, hörlurar och en verklig fil i appen Filer. Prova Skriv över efter minst tio sekunder, nekad behörighet och Spara som. Testerna hittills använder Chromes privata filsystem. Kontrollera Mina filer utan nät och prova även en monterad skolenhet om den används. Kontrollera att en bakgrundsflik återkommer till rätt låt när Chrome har frigjort minne.
-2. Förbered omstartsprovet. Stäng alla fönster, stäng av wifi och starta om enheten. Öppna Pilot i samma profil. Kör grundkontrollen, bekräfta omstarten och prova fil och mikrofon. Hämta rapporten innan du stänger lärarverktygen. Rensa markören. Spela sedan in med testmaterial, byt låt, öppna igen och exportera. Kontrollera också vad som händer vid utloggning och när lagringsutrymmet är litet.
-3. Prova lång inspelning, fysiskt MIDI-instrument, hög ljudbelastning och jämför instrumentklangen vid förlyssning med WAV i hörlurar. Förlyssningen följer samma filterekvation som exporten. En liten nivåskillnad kvarstår i 48 kHz-provet. Lyssna även efter skarvar i tempoanpassade loopar.
-4. Mät första spelningen och minnesbelastningen i en verklig elevprofil med många unika ljud. Gränsen 256 MiB gäller enbart egna ljud i projektet. Prova snabba ackord, fokusbyte, viloläge och sista tonen före automatiskt stopp. En händelse som levereras efter att tagningen stängts kan fortfarande utebli.
+1. Prova på en enklare Chromebook med mikrofon, hörlurar och en verklig fil i appen Filer. Prova Skriv över efter minst tio sekunder, nekad behörighet och Spara som. Kontrollera Mina filer utan nät. Kontrollera att en bakgrundsflik återkommer till rätt låt när Chrome har frigjort minne.
+2. Förbered omstartsprovet under Arkiv → Kontrollera enheten. Stäng alla fönster, stäng av wifi och starta om enheten. Kör grundkontrollen i samma profil, bekräfta omstarten och prova fil och mikrofon. Hämta rapporten, rensa markören och öppna en musikmall. Prova ChromeVox med Arkiv, ljudsökning, fokus och uppläsning av aktuella värden. Växla vy med tangentbord, spela in, spara och exportera WAV. Kontrollera utloggning och litet lagringsutrymme.
+3. Prova Arturia MicroLab på dator och enklare Chromebook med wifi av och hörlurar med sladd. Jämför första ton, snabba figurer, ackord och tagning med och utan komp. Kontrollera återanslutning, positiv och negativ justering och en mikrofontagning som jämförelse. Prova även Försök igen med mus på en långsam enhet vid misslyckad offlineuppdatering. Prova lång inspelning, hög ljudbelastning och jämför instrumentklangen vid förlyssning med WAV i hörlurar. Förlyssningen följer samma filterekvation som exporten. En liten nivåskillnad kvarstår i 48 kHz-provet. Lyssna även efter skarvar i tempoanpassade loopar.
+4. Mät första spelningen och minnesbelastningen i en vanlig profil med många unika ljud. Gränsen 256 MiB gäller enbart egna ljud i projektet. Prova snabba ackord, fokusbyte, viloläge och sista tonen före automatiskt stopp. En händelse som levereras efter att tagningen stängts kan fortfarande utebli.
 5. Lyssna på Reverb vid växling, borttagning och återinsättning samt när flera effekter byter ordning. Kontrollera belastning och klang på spår med överlappande trummor och stereoinspelningar. De använder separata effektkedjor och komprimeras var för sig. Prova också tangentbord och skärmläsare i Beatmaker.
-6. Prova att spara ett beat i en låt och använda det i en annan. Testa ett eget trumljud, trummix och återöppning från projektfil. Ett trimmat trumljud kan behålla hela originalfilen. Beskär i vågformseditorn före delning om material utanför utsnittet ska tas bort. På 1024 × 650 kan nederdelen i trummixen kräva rullning. Kontrollera vad som händer med Mina beats när skolans profil loggas ut.
+6. Prova att spara ett beat i en låt och använda det i en annan. Testa ett eget trumljud, trummix och återöppning från projektfil. Ett trimmat trumljud kan behålla hela originalfilen. Beskär i vågformseditorn före delning om material utanför utsnittet ska tas bort. På 1024 × 650 kan nederdelen i trummixen kräva rullning. Kontrollera vad som händer med Mina beats när profilen loggas ut.
 
 Se [GitHub Actions](https://github.com/elementarpartikel/najad/actions) för testresultat per tidigare incheckning.

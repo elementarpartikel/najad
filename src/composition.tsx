@@ -1,15 +1,5 @@
 import { useEffect, useState } from 'react'
-import {
-  Play,
-  Square,
-  Plus,
-  ChevronLeft,
-  ChevronRight,
-  Trash2,
-  BookOpen,
-  Check,
-  ArrowRight,
-} from 'lucide-react'
+import { Play, Square, Plus, ChevronLeft, ChevronRight, Trash2, ArrowRight } from 'lucide-react'
 import {
   type Note,
   type Sound,
@@ -25,6 +15,7 @@ import {
   find,
   pattern,
 } from './music'
+import { Glyph } from './harbour'
 import { voiceByName } from './bank'
 import { Btn } from './components'
 import { preview, quiet } from './audio'
@@ -308,94 +299,58 @@ export function Chords({ p, add }: { p: Song; add: (s: Sound) => void }) {
   )
 }
 
-export const tasks = [
+const templates = [
   {
-    id: 'beat',
     title: 'Bygg ett beat',
-    level: 'Nybörjare',
-    minutes: 15,
     tempo: 96,
-    focus: 'Hör skillnaden mellan puls och rytm.',
-    steps: [
-      'Spela låten och klappa fyra jämna slag per takt.',
-      'Dubbelklicka på trummorna. Lägg till två slag på virvelraden.',
-      'Spara ändringen. Duplicera klippet med Ctrl + D och ändra slutet i kopian. Lyssna på skillnaden.',
-    ],
+    icon: 'drums',
+    type: 'Breakbeat',
+    sound: 'Två takter trummor med plats för egna slag.',
   },
   {
-    id: 'pop',
     title: 'Fyra popackord',
-    level: 'Nybörjare',
-    minutes: 20,
     tempo: 108,
-    focus: 'Hör hur ackorden fungerar tillsammans.',
-    steps: [
-      'Lyssna på kompet och tysta pianot med M.',
-      'Öppna Ackord. Prova C, G, Am och F med brutet ackord.',
-      'Placera det nya spåret vid början. Jämför de två spelsätten med Solo.',
-    ],
+    icon: 'keys',
+    type: 'Pop',
+    sound: 'Flygel och trummor med ackorden C, G, Am och F.',
   },
   {
-    id: 'voice',
     title: 'Sjung en refräng',
-    level: 'Fortsättning',
-    minutes: 25,
     tempo: 90,
-    focus: 'Spela in en egen melodi över ett komp.',
-    steps: [
-      'Skriv två rader text och nynna till kompet i C-dur.',
-      'Sätt på hörlurar. Gå till början och spela in via Sångstudio.',
-      'Prova Ren röst och Pop. Jämför före och efter och välj den som passar.',
-    ],
+    icon: 'vocals',
+    type: 'Sångkomp',
+    sound: 'Åtta takter mjukt elpiano och lågmälda trummor.',
   },
   {
-    id: 'story',
     title: 'Berätta med ljud',
-    level: 'Nybörjare',
-    minutes: 20,
     tempo: 80,
-    focus: 'Skapa en kort ljudberättelse.',
-    steps: [
-      'Hitta på en berättelse som passar till musiken.',
-      'Spela in berättarrösten och prova Tal i Sångstudio.',
-      'Lägg till två miljöljud. Sänk musiken under talet med en volymkurva.',
-    ],
+    icon: 'sound',
+    type: 'Akustiskt',
+    sound: 'Brutna ackord på harpa med plats för tal och ljud.',
   },
   {
-    id: 'form',
     title: 'Vers och refräng',
-    level: 'Fortsättning',
-    minutes: 30,
     tempo: 116,
-    focus: 'Bygg en låt med olika delar.',
-    steps: [
-      'Lyssna på de fyra takterna. Markera alla klipp med Ctrl + A.',
-      'Duplicera med Ctrl + D och gör den andra delen till en refräng.',
-      'Lägg till en melodi i refrängen och beskriv vad som skiljer delarna åt.',
-    ],
+    icon: 'form',
+    type: 'Poptrio',
+    sound: 'Trummor, piano och en stadig basgång i C-dur.',
   },
   {
-    id: 'mix',
     title: 'Mixa en ensemble',
-    level: 'Fördjupning',
-    minutes: 30,
     tempo: 100,
-    focus: 'Använd balans och rum för att lyfta fram en melodi.',
-    steps: [
-      'Lyssna på spåren ett i taget med Solo.',
-      'Gruppera trummor och bas. Justera gruppvolymen och panorera stråkarna.',
-      'Lägg reverb på fiolen och automatisera mängden. Exportera din mix som WAV.',
-    ],
+    icon: 'mix',
+    type: 'Ensemble',
+    sound: 'Fyra spår med trummor, bas, stråkar och fiol.',
   },
-]
-export function lessonSong(index: number) {
-  const task = tasks[index]
+] as const
+
+export function templateSong(index: number) {
+  const template = templates[index]
   const p: Song = {
     ...fresh(),
-    title: task.title,
-    bpm: task.tempo,
+    title: template.title,
+    bpm: template.tempo,
     tonality: index === 5 ? 'Ingen tonart' : 'C dur',
-    lesson: { id: task.id, done: [] },
   }
   const part = (s: Sound, name: string, len = 16) =>
     p.tracks.push(track(s.kind, [clip(s, 0, p.bpm, len)], name))
@@ -450,69 +405,29 @@ export function lessonSong(index: number) {
 export function Templates({ create }: { create: (song: Song) => void }) {
   return (
     <div className="templates">
-      <p>Välj en övning. Du får en egen låt med färdiga spår och tre uppgifter som du kan bocka av.</p>
+      <p>Välj en mall för att skapa ett nytt projekt. Du kan ändra alla spår och ljud.</p>
       <div>
-        {tasks.map((t, i) => (
+        {templates.map((t, i) => (
           <button
-            key={t.id}
+            key={t.title}
             style={
               {
                 '--accent': ['#b79bff', '#ffbf69', '#ff9286', '#69dfc2', '#f796ca', '#80caff'][i],
               } as React.CSSProperties
             }
-            onClick={() => create(lessonSong(i))}
+            onClick={() => create(templateSong(i))}
           >
             <small>
-              <BookOpen /> {t.level} · {t.minutes} min
+              <Glyph name={t.icon} /> {t.type}
             </small>
             <b>{t.title}</b>
-            <span>{t.focus}</span>
+            <span>{t.sound}</span>
             <strong>
               {t.tempo} BPM <ArrowRight />
             </strong>
           </button>
         ))}
       </div>
-    </div>
-  )
-}
-export function Lesson({ p, change }: { p: Song; change: (p: Song) => void }) {
-  const task = p.lesson?.task ?? tasks.find((t) => t.id === p.lesson?.id)
-  if (!task || !p.lesson) return null
-  const { done, id } = p.lesson
-  return (
-    <div className="lesson">
-      <h3>{task.title}</h3>
-      <p>{task.focus}</p>
-      {p.lesson.task && (
-        <p>
-          {task.minutes} min · {task.steps.length} steg
-        </p>
-      )}
-      {task.steps.map((s, i) => (
-        <button
-          key={i}
-          aria-pressed={done.includes(i)}
-          onClick={() =>
-            change({
-              ...p,
-              lesson: {
-                ...p.lesson!,
-                id,
-                done: done.includes(i) ? done.filter((v) => v !== i) : [...done, i],
-              },
-            })
-          }
-        >
-          <i>{done.includes(i) ? <Check /> : i + 1}</i>
-          {s}
-        </button>
-      ))}
-      <p>
-        {done.length === task.steps.length
-          ? 'Alla uppgifter klara. Lyssna på din låt och spara en projektfil.'
-          : done.length + ' av ' + task.steps.length + ' uppgifter klara'}
-      </p>
     </div>
   )
 }

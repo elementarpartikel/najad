@@ -1,3 +1,4 @@
+import { openDevice } from './openDevice.mjs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -13,9 +14,7 @@ const launch = () => chromium.launchPersistentContext(profile, { channel: 'chrom
 const errors = []
 async function pilot(app, afterRestart) {
   const click = (name) => app.getByRole('button', { name, exact: true }).click()
-  await click('Arkiv')
-  await app.locator('.dropdown').getByText('Lärarverktyg').click()
-  await click('Pilot')
+  await openDevice(app)
   await click('Kör kontroll med ljud')
   // Simulate the user's confirmation. The test does not measure headphones.
   await app.getByLabel('Jag hörde basen i hörlurarna').check({ timeout: 90000 })
@@ -39,7 +38,7 @@ try {
     assert.equal(await app.locator('.clip').count(), 0)
     await app.getByRole('button', { name: 'Lägg till Boom Bap', exact: true }).click()
     await app.getByRole('button', { name: 'Byt projektnamn' }).click()
-    await app.getByLabel('Värde').fill('Skolprojekt')
+    await app.getByLabel('Värde').fill('Nattmusik')
     await app.getByRole('button', { name: 'Spara', exact: true }).click()
     await app.getByText('Sparat lokalt').waitFor()
     const cdp = await ctx.newCDPSession(app)
@@ -57,7 +56,7 @@ try {
     await ctx.setOffline(true)
     app.on('pageerror', (err) => errors.push(err.message))
     await app.goto(url)
-    await app.getByText('Skolprojekt').waitFor({ timeout: 8000 })
+    await app.getByText('Nattmusik').waitFor({ timeout: 8000 })
     await app.getByText('Redo offline').waitFor({ timeout: 8000 })
     assert.equal(await app.locator('.clip').count(), 1)
     assert.match(await app.locator('.clip').innerText(), /Boom Bap/)

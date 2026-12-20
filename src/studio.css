@@ -197,9 +197,7 @@ form select,
   font-size: 17px;
   padding: 0;
 }
-.dock button:last-child {
-  margin-top: auto;
-}
+
 .dock button[aria-pressed='true'] {
   color: #ceafff;
   background: #483961;

@@ -1,3 +1,4 @@
+import { openDevice } from './openDevice.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -38,11 +39,12 @@ try {
   await page.getByText('Sparat lokalt', { exact: true }).waitFor()
   const original = await records()
   assert.equal(original['project:' + original.active].tracks.length, 1)
-  await click('Arkiv')
-  await page.locator('.dropdown').getByText('Lärarverktyg').click()
-  await click('Pilot')
-  await click('Kör kontroll med ljud')
-  await page.getByLabel('Jag hörde basen i hörlurarna').waitFor({ timeout: 90000 })
+  async function check() {
+    await openDevice(page)
+    await click('Kör kontroll med ljud')
+    await page.getByLabel('Jag hörde basen i hörlurarna').waitFor({ timeout: 90000 })
+  }
+  await check()
   assert(await button('Välj provfil').isDisabled())
   const download = async (label) => {
     const [file] = await Promise.all([page.waitForEvent('download'), button(label).press('Enter')])
@@ -86,12 +88,8 @@ try {
   })
   assert.equal(launches, 1)
   await report('ej genomfört')
-  await click('Lektionsbank')
-  await click('Pilot')
   await choose(first)
   await status('Filprovet är klart')
-  await click('Lektionsbank')
-  await click('Pilot')
   await report('samma fil återläst')
 
   const current = await download('Hämta provfil')
@@ -145,11 +143,14 @@ try {
     return [css.cursor, css.boxShadow.includes('inset')]
   })
   assert.deepEqual(style, ['default', false])
-  await click('Lektionsbank')
-  await click('Pilot')
-  await status('Filprovet avbröts')
+  await page.keyboard.press('Escape')
+  await page.locator('dialog').waitFor({ state: 'detached' })
   await page.evaluate(() => window.release())
-  await choose(current)
+  await check()
+  assert(await button('Välj provfil').isDisabled())
+  await report('ej genomfört')
+  const replacement = await download('Hämta provfil')
+  await choose(replacement)
   await status('Läser provfilen')
   await click('Avbryt filprov')
   await status('Filprovet avbröts')
@@ -165,7 +166,7 @@ try {
       return timer(callback, ms, ...args)
     }
   })
-  await choose(current)
+  await choose(replacement)
   await status('Läser provfilen')
   await page.evaluate(() => window.expire())
   await status('Filprovet tog för lång tid')
@@ -174,12 +175,12 @@ try {
     window.release()
   })
   await report('misslyckat')
-  await choose(current)
+  await choose(replacement)
   await status('Filprovet är klart')
   await report('samma fil återläst')
   assert.deepEqual(await records(), original)
   assert.deepEqual(errors, [])
-  console.log('Offline filprov, fel storlek, ändrat innehåll, tidigare prov, flikbyte och oförändrad låt OK')
+  console.log('Offline filprov, fel storlek, ändrat innehåll, tidigare prov, avbrott och oförändrad låt OK')
 } finally {
   await browser.close()
   await server.close()

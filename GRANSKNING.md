@@ -597,3 +597,138 @@ En frekvensanalys av Rain Neon i biblioteket gav stöd för Dm – B♭ – Gm �
 GitHub och Netlify uppdaterades med 77fc76c. Publik huvudsida, demospelare, länk, PWA-manifest och 847 cacheposter verifierades i separat Chrome-profil. Efter omstart offline öppnades det sparade Rain Neon-projektet. Pilotprovet hittade sin markör och Poly Pluck kunde läggas till och spelas upp. Netlifys kontrollsummor för 846 filer var identiska med det lokala bygget. I licenses.txt skilde enbart kommentarmarkeringarna runt abcjs-licensen.
 
 Efter de sju produktfynden återöppnades testproblemet N-008 i GitHub Actions. Ett fördröjt lås i Chrome visade att provet skrev i det gamla sökfältet. Ackordprovet använder nu samma väntan på avslutat projektbyte som de tidigare rättade proven. Fördröjt och normalt byte passerade lokalt. Ingen ändring av appen.
+
+## 0.15.0 · 20 december 2026 · Lokal granskning
+
+Utgångspunkt var 0.14.1 med lokalt uppdaterad produktinriktning. Ett sparat bygge finns i checks/version-0141. Allt provmaterial är syntetiskt. Tre underagenter ansvarade för lagring och projektformat, enhetskontroll och presentation respektive provsviter och kontinuerlig integration. Granskningen av konvertering och arbetsyta gjordes även av andra än författarna.
+
+### Prov och motprov
+
+- En vanlig fil ska behålla sitt namn och sin koppling. Äldre uppgiftsdata ska stanna i källan. Kontrollera filens byte, den nya låtens id, frånkoppling, eget ljud, notmaterial, text och anteckningar. Avbryt öppningen, jämför Ctrl+S med Spara som och kontrollera historiken efter omstart. I ett för stort projekt med 129 spår ska även ett mindre urval vara rent. Precis som tidigare krävs en kontroll av användarens eget innehåll före delning.
+- Vid en oberoende provning med två flikar fick varje kopia egen identitet, ursprunglig lagring behölls och anteckningar fanns kvar. En äldre rubrik som motsvarade uppgiftens titel följde först med. Kopian får nu namnet Musikkopia i det fallet. Enhetstestet kontrollerar även kod i rubriken och att vanliga låttitlar behålls.
+- Den nya verktygsraden granskades oberoende på 1024 × 650. Kontrollera direkt start, fritt byte av vy, tom låt och musikmall med stängd server. Underagentens egna prov omfattade även mindre och större skärmar, större text, kontrast, fil, simulerad mikrofon och guideutskrift. Tangentbords- och hjälpmedelsprov på fysisk enhet återstår.
+- Versionsbytet ändrar ingen av de 822 FLAC-, OGG- och WAV-filerna. De jämfördes byte för byte. Bygget minskade från 48 278 161 till 48 218 316 byte. Av 848 filer ligger 847 i förhandscachen. Guiden stämmer med public/pilot.html. Samtliga filer i det lokala webbpaketet jämfördes med dist via SHA-256.
+
+### Slutprov i 0.15.0
+
+- Typkontroll och produktionsbygge, npm test med 45 godkända enhetsprov, npm run test:studio samt separata prov för uppgradering, kallstart, Enkelt läge med sänkt CPU-hastighet, tonartsanpassning med sänkt CPU-hastighet, tidssträckning, noteditor och gitarr passerade i lokala testprofiler. Även presentationssidan och offlineguiden kontrollerades. Det lokala webbpaketet Najad-Studio-0.15.0-webb.zip har 848 verifierade filer.
+- Efter uppdatering från 0.14.1 bevarades 16 klipp och inställningen för enkel vy. Det gick att välja hela arbetsytan och starta om offline. Ett separat prov stängde Chrome helt och öppnade projektet med avstängd testserver och avstängt nät. Uppspelningen fungerade.
+- Två rapporterade logiska processorer och fyrfaldig CPU-strypning i Chrome. Arbetsytan provades vid 1024 × 650. I ett enskilt uppspelningsprov med 144 klipp vid 1024 × 690 registrerades signal i webbläsaren 471 ms efter klick och 89 ms vid omspelning. Det här mäter varken MIDI-anslag eller ljudutgångens fördröjning. Separat stabilitetsprov med 256 klipp och 131 072 toner klarade sparning utan nät.
+- Prov på fysisk Chromebook, riktiga behörighetsdialoger och ljud via fysiskt MIDI-keyboard och mikrofon återstår. Filproven använde testfiler i Chromes privata filsystem. Inga fjärrkörningar eller publiceringar gjordes.
+
+Nya fynd är testproblemet N-083 och titelhanteringen N-084. Båda är åtgärdade. Inga återöppnade fynd i de prövade flödena. För kvarvarande utrustningsprov och tidigare begränsningar, se [STATUS.md](STATUS.md).
+
+## 0.15.1 · 20 december 2026 · Oberoende granskning
+
+Arbetskopian 0.15.0 sparades under checks/version-0150 före arbetet. Git HEAD avsåg 0.14.1. Tre underagenter granskade arkiv, offline och tillgänglighet. Huvudagenten granskade deras ändringar, kontrollerade Arkiv och Chromes tillgänglighetsträd, uppdaterade uppgraderingsprovet och körde slutproven. En annan granskare läste även service workern och Arkiv-rättningen. Det ledde till motprov med frikopplad cache och kompletterad beskrivning av tempo. Kontrollerna kördes med syntetiska projekt och distribuerade exempel i isolerade profiler.
+
+### Utfall och alternativa förklaringar
+
+- **N-084 återöppnades.** Kort ursprungsrubrik gav redan Musikkopia, men tidigare kopiering kunde lägga till eller kapa flera suffix så att samma rubrik följde med. Nytt enhetsprov föll på den tidigare implementationen. Arkivgranskaren prövade 34 000 kombinationer med en till fyra kopieringar och läste de sju tidigare distribuerade exemplen. Spåren bevarades i samtliga sju efter återläsning. En vanlig fil behåller sin titel. Äldre egna titlar som sammanfaller med uppgiftsdata kan också få namnet Musikkopia. Kontrollera alltid eget material före delning.
+- **N-085 och N-086 gäller offline.** I Chrome avlägsnades ett redan läst ljud under en full kontroll. En extra post höll antalet nycklar oförändrat. 0.15.0 gav grönt trots att hämtningen misslyckades. En separat import med rätt byte och fel innehållstyp avvisades av Chrome utan att tidigare klartecken togs tillbaka. Med 0.15.1 visas varning i båda fallen, reparationen lyckas och en väntande uppdatering kan inte få grönt från äldre aktiv version. Enhetsprov skiljer förlorad post från frikopplat cachehandtag. Ingen frekvens för sådana lagringsfel har uppmätts.
+- **N-087 och N-088 gäller ljudbiblioteket.** Vid 683 × 384 respektive 512 × 325 med större text och hög kontrast ökade resultatytan från 7 respektive 0 till 75 pixlar. Vid 1024 × 650 var den 230 pixlar både före och efter. Kontrollera att Enter når sökningen och att Tab når en synlig träff. Fokus återgår till Ljud efter stängning. Alla sex mallar gick att nå med Tab och stänga med Escape i båda vyerna.
+- **N-089 och N-090 gäller navigering.** I 0.15.0 försvann markeringen när Arkiv stängdes med Escape, fokus lämnade menyn utan att hitta tillbaka till Arkiv och Tab ut lämnade menyn öppen. På slutbygget behölls markeringen och Mina projekt kunde öppnas med Enter. Chromes tillgänglighetsträd visade rätt beskrivningar för projektnamn, offlinestatus, tonart, tempo och taktart. Även efter öppning av Fyra popackord angavs rätt låt, C dur och 108 BPM.
+- **Omfattning.** Sex nya fynd, ett återöppnat och inga övertagna öppna eller kvarstående bekräftade produktfel i dessa prov. Se [fyndregistret](FYND.md). Uppföljning på fysisk utrustning kvarstår.
+
+### Slutprov i 0.15.1
+
+- Produktionsbygge och typkontroll, npm test med 47 enhetsprov, npm run test:studio, cold-start, simple150 och key140 med --slow, stretch och stage godkända. Alla 822 ljud avkodades utan nät och var byteidentiska med 0.15.0. Samtliga 847 kontrollsummor för förhandscachen stämde. Alla 848 filer i Najad-Studio-0.15.1-webb.zip matchade dist med SHA-256. Bygget är 48 220 389 byte.
+- Uppgradering från både 0.14.1 och 0.15.0 bevarade testprojektet med 16 klipp och vyvalet. Kallstart med helt stängd Chrome, avstängd server och avstängt nät klarade återöppning och uppspelning. Testmiljön använde isolerade profiler, webbläsarens privata filsystem, simulerad MIDI och testmikrofon.
+- Med två rapporterade processorer och CPU-bromsning med faktor fyra klarade stabilitetsprovet 256 klipp och 131 072 toner. En separat serie med 144 klipp i 1024 × 690 gav 530, 215 och 204 ms till uppmätt signal i webbläsaren vid första spelning och 85, 90 och 74 ms vid omspelning. I studiosvitens enstaka körning var motsvarande tider 350 och 76 ms. Tiderna varierar med bland annat ljudkontextens start och bildrutor. De mäter inte fysisk ljudlatens eller MIDI-respons.
+- Prov på fysisk Chromebook med ChromeVox, mikrofon, keyboard och systemets filväljare återstår. Inga ändringar på GitHub eller Netlify.
+
+## 0.16.0 · 20 december 2026 · Instrumentrespons och MIDI
+
+### Arbetssätt och motprov
+
+Tre underagenter arbetade med livespel och ljud, MIDI-enheter respektive prestanda och oberoende granskning. Huvudagenten ansvarade för tagningar, pianorulle, kvantisering, integrering och slutprov. Utgångsläget var det lokala produktionsbygget 0.15.1 i en separat katalog. Jämförelsen gäller denna arbetskopia, inte historiken på GitHub.
+
+- Den första granskningen identifierade ett försenat ljud efter släpp, kanal- och pedalproblem och en kollision mellan återanslutning och val av ingång. Samma förlopp kördes på 0.15.1 och den nya koden med simulerade portar i Chrome. Fördröjd avkodning styrdes med en spärr för att skilja ett sent ljud från ett fel på klockan.
+- En annan agent prövade tagningar och kvantisering med egna exempel. Exakta trettiotvådelar vid 200 BPM måste förbli två anslag. Ett C-ackord med bara 6 ms spridning över en mittpunkt ska samlas. När korrigering skulle skjuta flera toner före start begränsas förskjutningen gemensamt. Ångra återställer Auto. Den exporterade filen för blandat spel behöll datorns A i fyra steg även när MIDI spelade utanför den synliga oktaven.
+- En provton som släpptes under inräkningen ersatte innehållet i Ny tagning på ett mellanbygge. I slutprovet blev innehållet oförändrat efter avbrott. En tidig ton som hålls in på första slaget ska fortfarande spelas in. Vid kontroll av sparade positioner låses både klockan och den simulerade ljudfördröjningen, eftersom Chrome kunde ändra sin uppskattning under provet. Den separata responsmätningen använder verklig webbläsartid.
+- Utöver fasta exempel prövar `take160.test.mjs` 10 000 klippta mönster med sex anslag vardera, frö 20261220. Inga nya dubbletter, anslag utanför det hörbara intervallet eller ändrade tonhöjder och styrkor i dessa fall.
+- Felprovet i `regression.mjs` förutsatte en strängomvandling vid varje omritning. Efter optimeringen utlöses det avsiktliga renderingsfelet i klaviaturen. Fortsatt kontroll av stängning och redigering efter felet.
+- I provet av trasig uppdatering kunde Playwright missa Försök igen när knappen försvann eller flyttades. Att invänta lagringsbeskedet var otillräckligt. I ett omprov blev det ingen registrerad aktivering trots att klickkommandot slutfördes. Testservern väntar nu med att byta ut den trasiga filen tills knappen aktiveras med Enter. Provet räknar aktiveringar och kontrollerar samma fel, omstart, cache och återhämtning som tidigare. Musvägen fungerade i tidigare körningar. Det är fortfarande oklart vad som orsakade missen under hög belastning.
+- Tretton nya registrerade fynd N-091–N-103, inklusive två testproblem och följdfel i mellanbyggen. Inga återöppnade fynd och inga kända olösta fel i de verifierade fallen. Se [fyndregistret](FYND.md).
+
+### Mätning utan nät
+
+`response160.mjs` kördes växelvis tre gånger per version med ny Chrome-profil, servern avstängd, nätet frånkopplat, 1024 × 650, två rapporterade processorkärnor och fyrfaldig CPU-broms. Efter instrumentval och anslutning av simulerad MIDI mättes tiden från MIDI-händelsens tidsstämpel till anropet av `AudioBufferSourceNode.start` för Flygel. Alla 39 toner per version startade i ordning. Median i millisekunder med minsta och största observation inom parentes.
+
+| Händelse | 0.15.1 | 0.16.0 |
+| --- | ---: | ---: |
+| Första tonen, 3 prov | 29,7 (28,1–30,5) | 2,2 (2,2–4,2) |
+| Korta toner, 24 anslag | 0,8 (0,4–2,7) | 0,6 (0,4–3,8) |
+| Ackord, 12 anslag | 0,8 (0,6–1,7) | 0,2 (0–0,6) |
+
+Störst skillnad gäller första tonen. Förberedelse kan ske redan under instrumentvalet. Vid omedelbart spel innan avkodningen är färdig kan en mycket kort ton utebli i medhörningen. De följande enskilda tonerna varierade och det långsammaste omtaget tog längre tid än i jämförelseversionen. Tidigare prov med annan belastning varierade kraftigt. Förvänta inte samma tider på andra enheter.
+
+Chrome rapporterade 10 ms för `baseLatency` och 0 eller 48 ms för `outputLatency` på slutbygget. Noll kan vara ett värde innan mätningen är klar. Uppskattningarna ingår inte i tabellen. Mätvärden nära noll begränsas av webbläsarens klockupplösning. USB, ljudkort, hörlurar och faktisk tid tills ljudet hörs behöver mätas på fysisk utrustning.
+
+Ett mellanbygge gav 37 layoutberäkningar per spelprov mot tidigare 20. När senaste anslag och tangentmarkering uppdaterades tillsammans sjönk antalet till 19 i samtliga tre slutprov. En annan agent granskade även tömning av anslagsvärdet vid byte och återställning. Signalmätning med OfflineAudioContext för klassisk bas, piano och synt gav rätt grundton och högst 0,15 dB nivåskillnad i de valda exemplen efter korrigering för medhörningens nivå. Små skillnader i klang och i trumslagets kanter kan finnas kvar.
+
+### Slutprov i 0.16.0
+
+Produktionsbygget och typkontrollen, `npm test` med 55 enhetsprov, `npm run test:studio`, uppgradering från 0.14.1 och 0.15.1, kallstart, simple150 och key140 med CPU-broms, stretch och stage godkändes i Chrome på Windows. Vid uppgradering fanns samma låt med 16 klipp kvar. Omstart med stängd server och avstängt nät gav lokal uppspelning. Alla 822 ljud avkodades utan nät och var byteidentiska med 0.15.1. Alla 847 kontrollsummor för förhandscachen stämde. De 848 filerna i Najad-Studio-0.16.0-webb.zip matchade dist med SHA-256. Bygget är 48 231 516 byte.
+
+Projektprovet med 256 klipp och 131 072 toner fungerade offline. I det separata uppspelningsprovet med 144 klipp gick det 340 ms från klick till första signal och 71 ms vid upprepning. Det gäller uppspelning av ett arrangemang. Tiderna för en spelad MIDI-ton redovisas ovan. Fysisk Chromebook, Arturia MicroLab, pedal och den hörbara latensen är kvar att kontrollera. Ingen publicering.
+
+## 0.16.1 · 20 december 2026 · Oberoende stabilitetsgranskning
+
+### Utgångsläge och metod
+
+Den lokala 0.16.0 sparades i `checks/version-0160` och källkoden i `checks/src-0160`. Tre underagenter undersökte separat ljudmotorn, MIDI och offlineuppdateringar. Huvudagenten granskade inspelningstider, samtidig inmatning, projektfil och fysisk MIDI-anslutning. Därefter läste agenterna varandras och huvudagentens rättningar. Huvudagenten kontrollerade ändringarna och körde om proven på det gemensamma bygget.
+
+Sex nya och fyra återöppnade fynd, samtliga rättade i de provade fallen. Se [N-093, N-094, N-098, N-103 och N-104–N-109](FYND.md). Ett av de återöppnade fynden var tidigare klassat som ett problem med själva provet.
+
+- **Riktig Web MIDI på Windows.** I en isolerad Chrome-profil öppnades det anslutna Arturia MicroLab efter omstart utan nät och med stängd server. I 0.16.0 stod porten fortfarande som öppen en sekund efter både Koppla från MIDI och Stäng. I 0.16.1 bekräftade Chrome stängd port i båda fallen och ny anslutning fungerade. Den automatiserade webbläsaren behövde båda MIDI-behörigheterna för den tillfälliga lokala adressen. Provet kontrollerar att Najad begär och får vanlig MIDI utan SysEx. Inga data skickades till instrumentet.
+- **Simulerade spelhändelser.** Två separata pedaler, omtag på en annan kanal, byte av instrument och bortkoppling med två ingångar prövades även på 0.16.0. Tidigare försvann pedalägaren eller också började Najad lyssna på det andra instrumentet. Manuell växling, återanslutning och första anslutning efter tom lista finns kvar.
+- **Tid och längd.** En styrd förändring på 48 ms i Chromes utgångsuppskattning kortade en ton från två till 1,68 sextondelar i 0.16.0 vid 100 BPM. Följande ton hamnade på 5,68 i stället för 6. Nu är längden två och nästa anslag ligger på 6. En skärmtangent släpptes samtidigt som datorns A fortfarande hölls. Hela längden på tre steg fanns kvar efter export. En tidig provton med −150 ms och stopp efter första slaget lämnar tidigare tagning kvar. Den första uppskattningen kan knytas till ett anslag i sista halva steget av inräkningen, även om den tonen sedan släpps före noll.
+- **Belastning.** Åtta takter med och utan komp provades med styrd ljudklocka, inklusive 128 fyrklanger, 512 toner, automatstopp, filkontroll och omstart offline. Detta provar dataflöde och gränser. Det ersätter inte ett lyssningsprov i verklig tid. Vid många klingande toner prioriterades avklingning för avstängning. När alla hölls blev den äldsta avstängd som tidigare.
+- **Trummor.** Sen avkodning från ett tidigare ljudval gav fel eller extra slag. En annan granskare hittade A → B → A där den första rättningen missade två försenade slag av samma ljud. I slutprovet gav det ett slag. A → A utan byte gav två. Ett pågående val som verkligen misslyckas ger fortfarande felmeddelande. Slag som redan schemalagts för uppspelning kan fortfarande höras direkt efter byte.
+- **Musklick vid reparation.** När en fördröjd uppgift om lite utrymme kom efter nedtryckningen flyttades knappen 10,72 px i 0.16.0. Samma koordinat fem pixlar från nederkanten gav ingen aktivering vid släpp. Vid 1024 × 650 i 0.16.1 låg knappen kvar och aktiverades en gång. Det tidigare provet med Enter kvarstår. Resultatet visar en möjlig orsak till de tidigare missarna. Alla historiska tidsgränsfel har inte kunnat förklaras.
+
+### Jämförelse av respons
+
+Tre växelvisa körningar per version av `response160.mjs`, ny profil, stängd server, avstängt nät, 1024 × 650, två rapporterade kärnor och fyrfaldig CPU-broms. Medianer i ms från simulerad MIDI-händelse till Web Audio-anrop för Flygel.
+
+| Händelse per version | 0.16.0 | 0.16.1 |
+| --- | ---: | ---: |
+| Första ton, 3 prov | 2,7 | 2,3 |
+| Korta toner, 24 anslag | 0,7 | 0,6 |
+| Ackord, 12 anslag | 0,2 | 0,2 |
+
+Alla 39 anslag per version startade i ordning. Skillnaderna är små. Mätningen ger stöd för bibehållen respons i dessa körningar. Chrome rapporterade 10 ms för grundfördröjningen och 0 eller 48 ms för ljudutgången på slutbygget. Ett värde på noll behöver inte betyda att utgången är fördröjningsfri. Tiden för första flygeltonen inkluderar inte fysisk USB-händelse, ljudkort eller hörlurar.
+
+### Slutprov i 0.16.1
+
+Typkontroll och produktionsbygge, `npm test` med 56 enhetsprov, `npm run test:studio`, uppgraderingar från 0.16.0, 0.15.1 och 0.14.1, kallstart, simple150 och key140 med CPU-broms, stretch och stage godkändes i Chrome på Windows. Vid uppgraderingen fanns samma låt med 16 klipp kvar. Projekt och uppspelning fungerade efter fullständig Chrome-omstart med stängd server och avstängt nät. Samtliga 822 ljud avkodades offline och var byteidentiska med 0.16.0. Alla 847 kontrollsummor för förhandscachen stämde. De 848 filerna i Najad-Studio-0.16.1-webb.zip matchade dist med SHA-256. Bygget är 48 232 493 byte.
+
+Projektprovet med 256 klipp och 131 072 toner fungerade utan nät. I det separata arrangemangsprovet med 144 klipp gick det 353 ms från klick till signal vid första uppspelningen och 76 ms vid nästa. Det separata hårdvaruprovet upprepades för exakt vald MicroLab-port i båda versionerna. Toner, pedal och anslagsstyrkor i spelproven var simulerade. Fysisk Chromebook, spel på fysiska tangenter och akustisk fördröjning återstår att kontrollera. Ingen publicering.
+
+Typkontroll och Git-kontrollen av blanktecken gick igenom. Vid separat formatkontroll föreslog Prettier samma radbrytning av det befintliga villkoret för reparation i `src/offline.tsx` i både 0.16.0 och 0.16.1. Den raden lämnades orörd.
+
+## 0.16.2 · Från extern granskning till egna motprov
+
+Utgångsläget var den lokala 0.16.1 med sparat bygge och källkopia, inte Git HEAD. Tre underagenter undersökte arkiv och lagring, ljud och inmatning respektive paneler och tillgänglighet. Huvudagenten granskade ändringarna och ansvarade för skydd av original, Enkelt läge, testfördelning och slutbygge. Underagenterna motgranskade flikskyddet, verktygsraden och kopplingen mellan ljudklocka och tagning.
+
+Alla åtta huvudområden i den inkomna rapporten krävde ändringar. [Fyndregistret](FYND.md) skiljer på delproblemen. Tolv nya och fem återöppnade fynd, inklusive ett i mellanbygget. Inga kvarstående bekräftade fel i de undersökta fallen.
+
+### Vad som gick att återskapa
+
+- I 0.16.1 gick det att radera den enda lagrade låten efter automatisk omvandling. F5 gav därefter ett tomt projekt. `review162.mjs` använder en syntetisk låt, två flikar och ett avbrutet IndexedDB-anrop. Efter rättning krävs en lyckad lokal sparning eller att den beroende sessionen lämnas innan originalet kan raderas. Efter radering och omladdning fanns kopians text kvar. Ett separat prov med tre flikar visade att den andra beroende fliken fortfarande skyddade originalet efter att den första hade sparat. Både Web Locks och den nya koden behövs i flikarna för detta skydd mellan fönster.
+- Äldre titlar och nullmarkering prövades mot sparad kod. Tre av sex arkivprov föll på utgångsversionen. Kodjämförelsen tar nu hänsyn till skiftläge och blanktecken. För en eller två tecken krävs en fristående träff. Det går inte att avgöra avsikten med en fritt skriven titel i samtliga fall.
+- MIDI med ett stegs positiv justering gav tidigare ett senare anslag på 3,9 i stället för 3,0. Vid negativ justering kunde både ettan och ett kort anslag utebli. Den tidigare regeln för N-098 stod delvis i konflikt med det nya kravet. Gränsen för toner följer nu justerad tid. Ett verkligt avbrott under inräkning lämnar föregående klipp orört. Se [beslutet](BESLUT.md).
+- En egen kombination av negativ justering med ändrad utgångslatens visade ett följdfel. Mellanbygget kortade första tonen från 1 till 0,68 sextondelar och flyttade nästa från 2 till 1,68. Slutbygget gav 1 respektive 2 i exporterad projektfil när fördröjningen ökade med 48 ms. Samma godkända anslag styr nu både inspelning och låsning av fördröjningen.
+- Manuell kvantisering flyttade ett hörbart trumslag utanför ett delat klipp. Nu stannar det i klippet och dolda slag lämnas ifred. Sent ljudfel efter tangentsläpp visas om instrumentet fortfarande är valt. En försenad ton eller ett gammalt fel efter instrumentbyte ska fortfarande utebli.
+- I Enkelt läge kontrollerades markerade ljud- och notklipp och återgång till avancerad zoom med avstängd magnet. Textstudio, effekter och mixer återgav fokus, Escape lämnade valt klipp markerat och en underdialog kunde stängas separat. Med större text och 200 px spalt ändrades lagringsbeskedets höjd från cirka 67 till 134 px i 0.16.1. Nu var höjden cirka 134 px hela tiden. Notbladets rubrik kontrollerades i utskriftskopian före simulerad utskrift och efter Ångra.
+
+### Avgränsningar och förebyggande arbete
+
+Normalt högerklick på Klang med korrekt pekarsläpp gav inget ångrafel. Ett avbrutet förlopp gjorde det. Högerklick på klaviaturen och två fingrar på samma trumma var separata fall. Service workerns explicita adress för indexfilen är en förenkling av adresshanteringen. Något separat fel där kunde inte bekräftas. GitHub Actions har nu 33 webbläsarkommandon plus tre extraprover i ena jobbet och 27 plus nio i det andra. Körtiden på GitHub är okänd. Ingen ändring av tidsgräns, inga nya driftberoenden och ingen publicering.
+
+### Slutprov i 0.16.2
+
+Produktionsbygget med typkontroll, `npm test` med 60 enhetsprov, `npm run test:studio`, kallstart, stage, stretch samt uppgradering från 0.14.1, 0.15.1, 0.16.0 och 0.16.1 gick igenom. Enkelt läge, tonartsbyte och åtta takters inspelning provades även i långsammare profil. Fullständig Chrome-omstart med avstängd server och avstängt nät gav tillbaka låten och fungerande uppspelning. 847 SHA-256-värden stämde. Alla 822 ljud är byteidentiska med 0.16.1 och webbarkivets 848 filer stämmer med bygget.
+
+Det stora offlineprovet med 256 klipp och 131 072 toner gick igenom. Vid en körning med 144 klipp tog det 358 ms från klick till signal första gången och 74 ms vid upprepning. Detta mäter uppspelningsstart i testprofilen. Fysisk Chromebook, akustisk fördröjning, riktigt MIDI-keyboard och skärmläsare återstår för denna version.

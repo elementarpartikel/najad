@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Play, Square } from 'lucide-react'
 import { preview, quiet } from './audio'
-import { legacySpeed, loopKey, loopLabel, loopShift, projectKey } from './loopKey'
+import {
+  legacySpeed,
+  loopKey,
+  loopLabel,
+  loopShift,
+  previousAuto,
+  projectKey,
+  withLoopPitch,
+} from './loopKey'
 import type { Clip, Song, Sound } from './music'
 import { Modal } from './components'
 import './loopPitch.css'
@@ -44,10 +52,11 @@ export function LoopPitchDialog({
   close: () => void
   apply: (next: Sound) => void
 }) {
-  const [pitch, setPitch] = useState(sound.loopPitch)
+  const original = previousAuto(sound) ? 'previous' : sound.loopPitch
+  const [pitch, setPitch] = useState<Sound['loopPitch'] | 'previous'>(original)
   const [playing, setPlaying] = useState(false)
   const [failed, setFailed] = useState(false)
-  const next = { ...sound, loopPitch: pitch }
+  const next = pitch === 'previous' ? sound : withLoopPitch(sound, pitch)
   const shift = loopShift(next, p)
   const target = projectKey(p)
   useEffect(() => () => quiet(), [])
@@ -91,10 +100,17 @@ export function LoopPitchDialog({
           onChange={(e) => {
             stop()
             const value = e.target.value
-            setPitch(value === 'auto' ? 'auto' : value === 'legacy' ? undefined : Number(value))
+            setPitch(
+              value === 'auto' || value === 'previous'
+                ? value
+                : value === 'legacy'
+                  ? undefined
+                  : Number(value),
+            )
           }}
         >
           {sound.loopPitch === undefined && <option value="legacy">Oförändrat äldre klipp</option>}
+          {original === 'previous' && <option value="previous">Behåll tidigare Auto</option>}
           <option value="auto">Auto · {target ? 'följ ' + target : 'följ låten när du valt tonart'}</option>
           {Array.from({ length: 25 }, (_, i) => i - 12).map((n) => (
             <option value={n} key={n}>
@@ -104,9 +120,11 @@ export function LoopPitchDialog({
         </select>
       </label>
       <p>
-        {pitch === 'auto' && target && target !== loopLabel(next, p)
-          ? 'Loopen följer låtens parallelltonart och behåller dur eller moll. Ackorden kan ändå skilja sig.'
-          : 'Auto följer låtens tonart. Ett eget värde ligger kvar även om du byter tonart.'}{' '}
+        {pitch === 'previous'
+          ? 'Bibliotekets tonart har rättats. Klippet följer låten som tidigare. Välj Auto för att använda den nya tonarten.'
+          : pitch === 'auto' && target && target !== loopLabel(next, p)
+            ? 'Loopen följer låtens parallelltonart och behåller dur eller moll. Ackorden kan ändå skilja sig.'
+            : 'Auto följer låtens tonart. Ett eget värde ligger kvar även om du byter tonart.'}{' '}
         Tempot och ljudfilen behålls. Provlyssna spelar från klippets början i högst ett varv.
       </p>
       {failed && (
@@ -128,7 +146,7 @@ export function LoopPitchDialog({
             </>
           )}
         </button>
-        <button className="primary" onClick={() => (pitch === sound.loopPitch ? close() : apply(next))}>
+        <button className="primary" onClick={() => (pitch === original ? close() : apply(next))}>
           Använd
         </button>
       </div>

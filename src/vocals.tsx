@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, useMemo } from 'react'
 import { Mic, Play, Square, Upload, AudioLines } from 'lucide-react'
 import { type Song, type Sound, type Clip, keyNames, uid } from './music'
 import { region } from './wave'
-import { decode, unlock, encodeWav, waveform } from './audio'
+import { decode, runningDevice, encodeWav, waveform } from './audio'
 import { Range } from './components'
 
+const playbackError = 'Ljudenheten kunde inte starta. Kontrollera ljudinställningarna.'
 const presets = [
   { name: 'Ren röst', label: 'Lätt korrigering', tune: 0.35, noise: 0.28, high: 0, low: 0, comp: 0, echo: 0 },
   { name: 'Pop', label: 'Tydlig och jämn', tune: 0.78, noise: 0.42, high: 4, low: -3, comp: 4, echo: 0.09 },
@@ -90,13 +91,13 @@ export function Vocals({
     worker = useRef<Worker | null>(null),
     token = useRef(0)
   function stop() {
+    token.current++
     node.current?.stop()
     node.current = null
     listen('')
   }
   function reset() {
     stop()
-    token.current++
     worker.current?.terminate()
     worker.current = null
     set(undefined)
@@ -131,13 +132,16 @@ export function Vocals({
       worker.current?.terminate()
     }
   }, [])
-  function play(b: AudioBuffer, label: string) {
-    const failed = 'Ljudenheten kunde inte starta. Kontrollera ljudinställningarna.'
+  async function play(b: AudioBuffer, label: string) {
     stop()
     if (playing === label) return
+    const id = token.current
+    listen(label)
+    msg((previous) => (previous === playbackError ? '' : previous))
     try {
-      const ac = unlock(),
-        n = ac.createBufferSource(),
+      const ac = await runningDevice()
+      if (id !== token.current) return
+      const n = ac.createBufferSource(),
         g = ac.createGain()
       n.buffer = b
       g.gain.value = song.master * 0.7
@@ -147,10 +151,10 @@ export function Vocals({
       }
       n.start()
       node.current = n
-      msg(previous => previous === failed ? '' : previous)
-      listen(label)
     } catch {
-      msg(failed)
+      if (id !== token.current) return
+      stop()
+      msg(playbackError)
     }
   }
   function settingsChanged() {
@@ -403,7 +407,7 @@ export function Vocals({
             ? 'Det valda klippet ersätts. Du kan ångra.'
             : 'Resultatet hamnar på ett nytt spår vid markören.'}
       </p>
-      <div className="labStatus" role="status">
+      <div className="labStatus" role={status === playbackError ? 'alert' : 'status'}>
         {busy || status}
       </div>
       <div className="actions">

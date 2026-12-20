@@ -5,6 +5,8 @@ for (const name of [
   'src',
   'public',
   'tools/assets.mjs',
+  'tools/harmonyData.mjs',
+  'tools/harmonyData.sha256',
   'tools/synthesize.mjs',
   'tools/worker.js',
   'tools/offline.mjs',

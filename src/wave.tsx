@@ -11,7 +11,7 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import { type Song, type Clip, type Sound, bound, uid } from './music'
-import { decode, source, unlock, encodeWav, waveform } from './audio'
+import { decode, source, runningDevice, encodeWav, waveform } from './audio'
 import { Btn } from './components'
 import { transform } from './transform'
 
@@ -174,7 +174,8 @@ export function Wave({
   const [asSample, mode] = useState(sampler)
   const input = useRef<HTMLInputElement>(null),
     node = useRef<AudioBufferSourceNode | null>(null),
-    version = useRef(0)
+    version = useRef(0),
+    previewRequest = useRef(0)
   const clips = p.tracks.flatMap((t) => t.clips.filter((c) => c.sound.file))
   const samples = Array.from(
     new Map(
@@ -199,6 +200,7 @@ export function Wave({
   const duration =
     (seconds * (edit.action === 'cut' ? 1 - fraction : edit.action === 'keep' ? fraction : 1)) / factor(edit)
   function stop() {
+    previewRequest.current++
     node.current?.stop()
     node.current = null
     hear(false)
@@ -258,22 +260,33 @@ export function Wave({
     }
   }
   async function render(preview: boolean) {
-    if (!buffer || busy) return
     if (playing && preview) {
       stop()
       return
     }
+    if (!buffer || busy) return
     stop()
     warn('')
     const id = ++version.current
-    wait(true)
+    const request = previewRequest.current
+    const cancelled = () => version.current !== id || (preview && request !== previewRequest.current)
     try {
-      if (preview) unlock()
-      const out = await process(buffer, edit, asSample)
-      if (version.current !== id) return
+      let ac: AudioContext | undefined
       if (preview) {
-        const ac = unlock(),
-          n = ac.createBufferSource(),
+        hear(true)
+        ac = await runningDevice().catch(() => {
+          throw Error('Ljudenheten kunde inte starta. Kontrollera ljudinställningarna.')
+        })
+        if (cancelled()) return
+      }
+      // Stopping the audition cannot interrupt an offline render. Keep the
+      // editor busy until it finishes, so another render cannot pile up.
+      wait(true)
+      const out = await process(buffer, edit, asSample)
+      if (cancelled()) return
+      if (ac) {
+        if (ac.state !== 'running') throw Error('Ljudenheten är pausad. Försök igen.')
+        const n = ac.createBufferSource(),
           g = ac.createGain()
         n.buffer = out
         g.gain.value = 0.65 * p.master
@@ -286,7 +299,6 @@ export function Wave({
         }
         n.start()
         node.current = n
-        hear(true)
         return
       }
       const file = 'user-' + uid(),
@@ -309,7 +321,10 @@ export function Wave({
           blob,
         )
     } catch (e) {
-      if (version.current === id) warn(e instanceof Error ? e.message : 'Kunde inte bearbeta ljudet.')
+      if (!cancelled()) {
+        hear(false)
+        warn(e instanceof Error ? e.message : 'Kunde inte bearbeta ljudet.')
+      }
     } finally {
       if (version.current === id) wait(false)
     }
@@ -530,7 +545,7 @@ export function Wave({
       )}
       {buffer && (
         <div className="actions">
-          <button disabled={busy} onClick={() => render(true)}>
+          <button disabled={busy && !playing} onClick={() => render(true)}>
             {playing ? <Square /> : <Play />}
             {playing ? 'Stoppa ljud' : 'Provlyssna'}
           </button>

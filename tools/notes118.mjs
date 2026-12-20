@@ -118,7 +118,25 @@ try {
       await page.evaluate((step) => (window.clock.step = step), last)
       await pressAtClock('h')
     }
-    await btn('Avsluta tagning').click()
+    // Audio is frozen only 6.25 ms into the shortest take. A real queue
+    // delay on Stop would move it back into the count-in and erase the note.
+    // Use the same event clock as the keys. record119 covers queued input.
+    await btn('Avsluta tagning').evaluate((button) => {
+      const event = new MouseEvent('click', { bubbles: true })
+      const now = performance.now()
+      Object.defineProperty(event, 'timeStamp', { value: now })
+      performance.now = () => now
+      try {
+        button.dispatchEvent(event)
+      } finally {
+        delete performance.now
+      }
+    })
+    if (!last && !old)
+      await page
+        .getByText(/^Tagningen innehåller 1 ton\./)
+        .first()
+        .waitFor()
     await page.evaluate(() => (window.clock = null))
     await save()
   }

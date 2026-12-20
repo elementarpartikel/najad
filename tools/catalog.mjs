@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
+const corrections = JSON.parse(fs.readFileSync('src/loopCorrections.json', 'utf8'))
 const data = (name) => JSON.parse(fs.readFileSync('checks/audio/' + name + '.json'))
 const { raw, licenses, packs } = data('electronic'),
   acoustic = data('acoustic'),
@@ -120,6 +121,8 @@ for (const f of raw) {
   if (bpm && Math.abs((meta.duration * bpm) / 60 - beats) > 0.04)
     console.log('Timing', file, beats, (meta.duration * bpm) / 60)
   const loop = isLoop || (bpm && Math.abs((meta.duration * bpm) / 60 - beats) < 0.04)
+  const correction = corrections['@' + id]
+  if (correction) assert.equal(tone, correction.from, file)
   const s = {
     name,
     kind: kind(family),
@@ -130,7 +133,7 @@ for (const f of raw) {
     pack,
     fx: effect || undefined,
     beats: loop ? beats : undefined,
-    key: tone,
+    key: correction?.to ?? tone,
     bpm: bpm || undefined,
   }
   sounds.push(s)

@@ -16,7 +16,7 @@ Sök först efter samma orsak och samma konsekvens. Återanvänd id:t om felet �
 
 Välj den mest specifika styrkta klassen. Låt orsak och status stå som **under utredning** när belägg saknas. Övriga statusar är **öppet**, **rättat**, **verifierat** och **återöppnat**. Ange eventuell begränsning av verifieringen. Ett passerat omprov ensamt förklarar inte varför ett tidigare prov misslyckades.
 
-Vid varje version redovisas nya fynd, återöppnade fynd, övertagna öppna fynd och kvarstående fynd separat. Räkna varje id en gång per grupp. Skilj produktfel från testproblem. Spara kod och frön för reproduktion. Använd aldrig elevmaterial i en felrapport.
+Vid varje version redovisas nya fynd, återöppnade fynd, övertagna öppna fynd och kvarstående fynd separat. Räkna varje id en gång per grupp. Skilj produktfel från testproblem. Spara kod och frön för reproduktion. Använd bara syntetiska projekt och testdata i felrapporter.
 
 ## 0.11.9
 
@@ -266,3 +266,75 @@ Sex nya och fyra återöppnade fynd, verifierade för de beskrivna fallen. N-103
 | N-121 | Arkitekturproblem | Verifierat | Pianorullen kunde skapa toner utanför MIDI efter transponering. | `spel162.mjs` jämför högsta tillåtna nya ton i D-dur med synlig äldre ton utanför intervallet. Gränser vid uppspelning och export även kodgranskade. |
 
 Tolv nya och fem återöppnade fynd. Inga kvarstående bekräftade fel i de provade fallen. Ändringen av adressen i service workern, fördelningen av CI-proven och förtydliganden i dokumentationen är förebyggande. De räknas inte som nya produktfel.
+
+## 0.17.0 · Ackordassistenten
+
+| Id | Huvudklass | Status | Orsak och konsekvens | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-122 | Följdfel | Verifierat | I mellanbygget räckte halva energin för ett osäkert förslag. C och C♯ gav C och Cm trots att bara en ton passade. | Två granskare hittade detta oberoende. `harmony170.test.mjs` kräver avstående för dissonanta par utan gemensam treklang. C och G får fortfarande C och Cm som osäkra alternativ. |
+| N-123 | Följdfel | Verifierat | Motrytm hade sitt första anslag efter ett halvt slag. I en kortare avslutning kunde det enda valda ackordet hamna efter klippets slut. | Två läsgranskningar och jämförelse med första anslagets position. `assistant170.mjs` verifierar en paus följd av A7 i en avslutning på 0,25 slag. Anslaget finns på steg 16 och klippet är 4,25 slag. Normal fyrtakt och andra spelsätt provas separat. |
+| N-124 | Arkitekturproblem | Verifierat | Sidräkningen i mellanbygget kunde erbjuda en sista sida på 0,0000004 slag som inte gick att spara enligt projektets minimilängd. | Kodgranskning och jämförelse med `projectLimits.ts`. `harmony170.test.mjs` och `assistant170.mjs` provar 32,0000004 slag utan extra sida. Vid 32,25 slag finns nästa takt kvar. |
+
+Tre nya fynd under utvecklingen, inga återöppnade fynd och inga kvarstående bekräftade fel i de undersökta fallen. Musikalisk tolkning, upplevd väntetid och faktisk belastning på Chromebook kräver fortsatt utvärdering.
+
+## 0.17.1 · 20 december 2026
+
+Jämförelse med sparad arbetskopia 0.17.0. Sju nya fynd, två återöppnade, inga övertagna öppna fynd. Alla nio är verifierade i de undersökta fallen. Inga kvarstående bekräftade fel i dessa prov. Enskilda mätvärden och tester av följder som redan ingår i ett fynd räknas inte som nya fynd.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-026 | Latent fel | Återöppnat och verifierat | Enter kunde åter lämna fokus på dokumentet när kontrollen försvann eller spärrades, nu i båda ackordverktygen. | `assistant170.mjs` provar bläddring, återställning, flytt åt båda håll, radering, full följd och Rensa. Tab och upprepat Enter får inte starta en spärrad åtgärd. ChromeVox återstår. |
+| N-123 | Följdfel | Återöppnat och verifierat | Motrytm vid en sluttakt på 0,50001 slag placerade anslaget inom klippet men lämnade mindre än en samplingsperiod. Hela kompet kunde bli tyst. | `flow171.mjs --old` gav noll i WAV med tyst källspår. Nytt prov gav topp 6 489. Vid 0,5 slag ligger anslaget kvar på slaget, vid 0,75 och 1 på motslaget. |
+| N-125 | Latent fel | Verifierat | Rubrikkontrollen räknade bara anslag. Ett förlängt ackord i en paus kunde lämna kvar paustecknet efter redigering. Berör samma rubrik som N-076. | `harmony170.test.mjs` förlänger sista pulsen från steg 12 till steg 20. Slut exakt på steg 16, upprepat ackord och egna namn kontrolleras. |
+| N-126 | Latent fel | Verifierat | Rubriken transponerade även förbi MIDI-gränserna trots att spelade toner begränsades till 0 eller 127. Annan orsak än N-076. | `harmony170.test.mjs` testar övre och undre gräns, angränsande giltiga toner, sparat namn och återgång till C. |
+| N-127 | Arkitekturproblem | Verifierat | Ett väntande ljud från en avbruten förlyssning kunde blockera eller fälla nästa försök med samma ljud. N-061 gällde en gammal markering. | `preview170.mjs` fördröjer loop och flygel. Bara det nya försöket startar. Uppvärmning och vanlig uppspelning delar ännu pågående elpianohämtningar. |
+| N-128 | Latent fel | Verifierat | Byte från ett klipp till ett annat och tillbaka raderade manuella ackord och visad sida när delen av dialogen ersattes. | `assistant170.mjs` jämför två klipp med samma ljud, eget A7, paus, återställning av annan sida och byte till Bygg själv. |
+| N-129 | Latent fel | Verifierat | Större text krympte ackordnamn från 24 till 16 px och lämnade delar av informationen vid 12–13 px. | `assistant170.mjs` mäter symboler och stödtext med hög kontrast vid 320, 426 och 512 px. Inget vågrätt spill i dialogen. |
+| N-130 | Latent fel | Verifierat | Fast höjd i Bygg själv klippte nederkanten och fokuslinjen med större text. | Separat jämförelse vid åtta bredder 320–1 024 px. `assistant170.mjs` kontrollerar åtta fyllda takter med större text i hög kontrast. |
+| N-131 | Arkitekturproblem | Verifierat | En saknad assistentmodul ersatte hela ackorddialogen med felsidan och samma importfel återkom efter reparation. Offlinevarningen fungerade redan. | `flow171.mjs` tar bort just modulen i en testprofil. Följden i Bygg själv kan läggas till. Efter reparation och avstängd server ger nytt försök C utan omladdning. Normal start utan nät provas separat. |
+
+## 0.18.0 · 20 december 2026
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-124 | Arkitekturproblem | Återöppnat och verifierat | Avrundning till ljudrutor kunde åter ge en tom sluttakt eller sida, nu för inspelningar. Efter en hel takt bortses från rester under 20 ms i kompets längd. | `queue180.test.mjs` provar 32 slag vid fem tempon och behåller ett extra avslut på 25 ms. `analysis180.mjs` ger fyra takter vid 250 ms upptakt. |
+| N-132 | Arkitekturproblem | Verifierat | Förlyssningen för biblioteket spelade hela det egna ljudet när den återanvändes för ett utsnitt. Det interna anropet fanns före den nya användarvägen. | `preview170.mjs --old` jämför 11 025 ljudrutor med önskade 2 205. Samma start som kompet, slut vid filslut och vanliga loopar provas. |
+| N-133 | Arkitekturproblem | Verifierat | Snabba avbrott kunde starta sex samtidiga ljudavkodningar trots att bara sista resultatet behövdes. | `queue180.test.mjs` med simulerad avkodare. Första och sista anropet körs i turordning. Bara sista skapar en arbetstråd. |
+| N-134 | Arkitekturproblem | Verifierat | Flyttalsavrundning kunde neka exakt 250 ms ljud och första slaget exakt 100 ms före slutet. | `queue180.test.mjs` testar 122–124 BPM, en ljudruta kortare och 199, 200 respektive 201 ms i 300 ms ljud. |
+| N-135 | Arkitekturproblem | Verifierat | En försumbar överlappning med föregående tonprofil gav ett säkert C i en tyst takt. | `chroma180.test.mjs` provar båda sidor om 300 ms, längre tystnad och kort klingande ackord. Kräver minst 100 ms underlag. |
+| N-136 | Arkitekturproblem | Verifierat | Det första förslaget utgick från projektets 100 BPM trots en tydlig puls på 120. Tredje ackordet blev F i stället för Am. | `analysis180.mjs` ger C, G, Am, F i 120 BPM. Låtens 100 BPM kan väljas och analysens tempo återställas. Osäker puls utgår från låtens tempo. |
+| N-137 | Latent fel | Under utredning | Bell Motif och Cathedral-varianten är märkta C i katalog och källnamn. De klingande tonerna stämmer bättre med C♯. Automatisk anpassning till C kan därför låta en halvton för högt. | Import som egen fil och separat mätning av originalets tonstyrkor. Båda förberedda profilerna har stor vikt på C♯, F och G♯. Kontrollera övriga loopar och bevara gamla Auto-klipps klingande tonhöjd vid återimport före eventuell korrigering. |
+
+## 0.18.1 · 20 december 2026
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-137 | Latent fel | Verifierat | I 0.18.0 styrde felaktiga tonarter från källnamnen både sökning, låtens första tonart och Auto. Samma mekanism i Bell Motif, Slow Weight, Cathedral och Low Choir med effektversioner. | `auditKeys181.mjs` jämför två versioner och mäter originalen. `keys181.test.mjs` och `legacy181.mjs --compare` provar ny och tidigare Auto, manuell förskjutning, byte av tonart och WAV. Slow Weights dur är en bibehållen uppgift, en kvint räcker inte för att bevisa dur. |
+| N-138 | Latent fel | Verifierat | I 0.18.0 skrev biblioteket B♭ men sökning efter B♭ missade Brass Fanfare som hittades med Bb. Samma skillnad för C♯ och E♭ i mellanbygget. | `legacy181.mjs --compare` provar båda stavningarna och exakt ljudnamn. Sökte också med och utan svenska diakritiska tecken i separat kontroll. |
+| N-139 | Latent fel | Verifierat | 24 trummönster i 0.18.0 fick Am från samma mall som melodidelarna. Uppgiften hamnade i sökindex trots att trummor saknar tonartsvisning. | `auditKeys181.mjs` räknar 24 före och noll efter. Alla 72 märkta melodiska mönster behåller märkning och toner inom A-moll/C-dur. |
+| N-140 | Latent fel | Verifierat | I 0.18.0 fick rubriken efter analys fokus utan att rullas in i bilden. Vid stor text på smal skärm hamnade den helt eller delvis utanför dialogen. | `analysis181.mjs --old` och nytt bygge, 320 × 460 och 512 × 300 mot 1 024 × 650. Tangentbordsfokus och rubrikens läge kontrollerades. |
+| N-141 | Latent fel | Verifierat | I 0.18.0 tog en fördröjd analys fokus från ett nytt fält användaren valt medan beräkningen pågick. | `analysis181.mjs` fördröjer arbetstråden och flyttar fokus till Klipp. Kontroll med fokus kvar på startknappen går till resultatet. |
+| N-142 | Latent fel | Verifierat | I 0.18.0 delade två olika tempoval en knapp. Upprepat Enter bytte tillbaka från 120 till 100 BPM. Vid eget tempo 115 saknades direktval av låtens tempo. | `analysis181.mjs` prövar 115, förslaget 120, extra Enter och val av 100 på tre skärmstorlekar. Fokus går till tempofältet. |
+| N-007 | Testproblem | Återöppnat och verifierat | I 0.18.1 använde stoppklicket fortfarande verklig kötid i provet med fryst ljudklocka. Den sista tonen kunde då försvinna helt vid simulerat stopp under inräkning. | I jämförelse med 25 ms kötid och fryst respektive framflyttad ljudklocka saknades tonen bara vid fryst klocka. `notes118.mjs` synkroniserar nu också stoppet. Prov med samma tolerans för steg 5,3 och separat `record119.mjs` godkända. |
+
+## 0.18.2 · 20 december 2026
+
+Utgångsläge för samtliga jämförelser nedan är den lokala 0.18.1. N-143 bygger på en konstruerad kombination av äldre uppgifter.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-056 | Arkitekturproblem | Återöppnat och verifierat | Förlyssning i ljudredigering, sång och gitarr kunde starta mot en stillastående ljudklocka. | `device182.mjs` provar utebliven ljudstart, nytt försök, sent svar efter stängning samt gitarr med simulerad mikrofon. |
+| N-084 | Arkitekturproblem | Återöppnat och verifierat | Äldre mallnamn kunde följa med till en musikkopia när lesson.task saknades. | `migrate182.test.mjs` jämför de sex historiska mallarna, egna namn och oförändrat original. |
+| N-116 | Latent fel | Återöppnat och verifierat | Effektbiblioteket förutsatte att öppnaren var dockans knapp. Den saknas i Enkelt läge. | `focus182.mjs` provar spår, mixer, docka, Lägg till spår, byte av spår och borttagen öppnare. |
+| N-143 | Latent fel | Verifierat | En orörd musikkopias original utan info:legacy försvann ur listan efter projektbyte. | `migrate182.mjs` öppnar igen offline, kontrollerar att originalet är orört, tar bort det och provar även en skadad post. |
+| N-144 | Latent fel | Verifierat | Förlorat fönsterfokus mitt i ett drag kunde slå ihop nästa reglageändring med den förra i Ångra. Annan händelse än N-035. | `focus182.mjs` provar fönsterbyte och ångra. `editor121.mjs` provar vanligt fokusbyte under drag. |
+| N-145 | Latent fel | Verifierat | Ackordassistenten tolkade samplertangenter som kända tonhöjder. | `harmony182.test.mjs` jämför fyra grundtangenter och samma tre noter med vanligt instrument. |
+| N-146 | Latent fel | Verifierat | Inspelningar tappade korta ackord när bibliotekets halvslagsgräns tillämpades även på inspelade ljud. | `harmony182.test.mjs` provar 99–600 ms vid fem tempon och 0,49 respektive 0,5 slag i Rain Neon. |
+| N-147 | Latent fel | Verifierat | Egna val följde taktnumret till ett annat ljudavsnitt vid ny taktindelning. | `analysis180.mjs` växlar första slag mellan 250 och 2 250 ms och tempo mellan 100 och 120 BPM. Tidigare val kommer tillbaka på rätt avsnitt. |
+| N-148 | Latent fel | Verifierat | Eget val och Återställ kunde visas för samma ackord som analysen föreslog. | `analysis180.mjs` ändrar tonart tills ett eget Cm är förslaget. Jämför avvikande val och identiskt val. Samma jämförelse används för paus. |
+| N-149 | Latent fel | Verifierat | Vid fullt projekt fick användaren besked först efter arbetet med kompet. | `analysis180.mjs` jämför 127 och 128 spår, varning och infogningsknappar. Förlyssning är fortsatt möjlig. |
+| N-150 | Arkitekturproblem | Verifierat | Passar direkt och ackordanalys förlitade sig på ojämn källmärkning av automatiskt transponerade melodimönster. | `harmony182.test.mjs` provar alla 120 mönster med och utan Am-märkning och i alla valbara tonarter. |
+| N-151 | Latent fel | Verifierat | Äldre effektloopar visade olika tonartsbesked vid olika klippbredder och i verktygsraden. | `analysis180.mjs` kontrollerar smalt klipp och verktygsrad. `harmony182.test.mjs` jämför originaltempo, ändrat tempo och fast tonhöjd. |
+| N-152 | Latent fel | Verifierat | Assistenten följde insättningsordningen fast klipplistan var i tidsordning. | `analysis180.mjs` provar omvänd klippordning. Aktiv markering får fortsatt företräde. |
+| N-153 | Latent fel | Verifierat | Första slag hade missvisande decimalfel, ogiltiga värden saknade maskinläsbar markering och tonartslistan saknade förstärkt kontrast. | `analysis180.mjs` provar decimaler, ogiltigt tempo, rättning och kontrast i rullistan. ChromeVox på fysisk enhet återstår. |
+| N-154 | Latent fel | Verifierat | Versionsnamnet dolde att ett nytt kompspår även ändrade låtens tempo. | `analysis180.mjs` granskar versionsnamn, sparat tempo och Ångra. Gemensam ögonblicksbild behålls. |

@@ -1,4 +1,28 @@
 import { keyNames, roots, transpose, type Song, type Sound } from './music'
+import corrections from './loopCorrections.json'
+
+// Keep the saved Auto reference separate from the key we hear. This also
+// covers IndexedDB snapshots which do not pass through the archive reader.
+const revisions = new Map(Object.entries(corrections))
+function revision(s: Sound) {
+  return s.file && s.beats ? revisions.get(s.file) : undefined
+}
+function usesPreviousKey(s: Sound, change: ReturnType<typeof revision>) {
+  return s.loopPitch === 'auto' && !!change && (s.key === change.from || s.key === undefined)
+}
+export function previousAuto(s: Sound) {
+  return usesPreviousKey(s, revision(s))
+}
+export function withLoopPitch(s: Sound, loopPitch: Sound['loopPitch']): Sound {
+  const change = revision(s)
+  return change ? { ...s, key: change.to, loopPitch } : { ...s, loopPitch }
+}
+export function restoreLoop(known: Sound, stored: Sound): Sound {
+  if (stored.loopPitch === undefined) return known
+  const change = revision(known)
+  if (change && usesPreviousKey(stored, change)) return { ...known, key: change.from, loopPitch: 'auto' }
+  return { ...known, loopPitch: stored.loopPitch }
+}
 
 type KeyContext = Pick<Song, 'tonality'>
 type Key = { root: number; minor: boolean }
@@ -19,7 +43,7 @@ export function projectKey(p: KeyContext) {
   if (i >= 0) return format({ root: i % 12, minor: i >= 12 })
 }
 function tonal(s: Sound) {
-  if (s.kind !== 0 && s.beats && (s.notes || s.file)) return parse(s.key)
+  if (s.kind !== 0 && s.beats && (s.notes || s.file)) return parse(revision(s)?.to ?? s.key)
 }
 export function loopKey(s: Sound) {
   const k = s.file && tonal(s)
@@ -36,15 +60,18 @@ function offset(k: Key, p: KeyContext) {
   return ((transpose(p) - major + 30) % 12) - 6
 }
 export function compatibleLoop(s: Sound, p: KeyContext) {
+  if (!projectKey(p)) return false
+  if (s.notes) return !!s.notes.length && s.kind !== 0 && !s.preset && !s.sampler && !!s.beats
   const k = tonal(s)
-  return !!k && !!projectKey(p) && offset(k, p) === 0
+  return !!k && offset(k, p) === 0
 }
 export function validPitch(value: unknown): value is NonNullable<Sound['loopPitch']> {
   return value === 'auto' || (typeof value === 'number' && Number.isInteger(value) && Math.abs(value) <= 12)
 }
 export function loopShift(s: Sound, p: KeyContext) {
   if (!s.file || !validPitch(s.loopPitch)) return 0
-  const k = tonal(s)
+  const change = revision(s)
+  const k = change && usesPreviousKey(s, change) ? parse(change.from) : tonal(s)
   if (!k) return 0
   return s.loopPitch === 'auto' ? offset(k, p) : s.loopPitch
 }
@@ -52,8 +79,12 @@ export function loopLabel(s: Sound, p: KeyContext) {
   const k = tonal(s)
   return k ? format(k, s.file ? loopShift(s, p) : transpose(p)) : ''
 }
+export function clipKeyLabel(s: Sound, p: KeyContext & Pick<Song, 'bpm'>) {
+  const key = loopLabel(s, p)
+  return legacySpeed(s, p.bpm) ? key + '*' : key
+}
 export function librarySound(s: Sound, p: Song): Sound {
-  return loopKey(s) ? { ...s, loopPitch: p.autoLoops === false ? 0 : 'auto' } : s
+  return loopKey(s) ? withLoopPitch(s, p.autoLoops === false ? 0 : 'auto') : s
 }
 export function firstLoopSetsKey(p: Song) {
   return (
@@ -73,7 +104,7 @@ export function adaptLegacy(p: Song): Song {
       ...t,
       clips: t.clips.map((c) =>
         c.sound.loopPitch === undefined && loopKey(c.sound)
-          ? { ...c, sound: { ...c.sound, loopPitch: 'auto' as const } }
+          ? { ...c, sound: withLoopPitch(c.sound, 'auto') }
           : c,
       ),
     })),

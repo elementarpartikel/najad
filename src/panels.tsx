@@ -30,6 +30,7 @@ const descriptions = [
 ]
 const categories = ['Rum', 'Rum', 'Ton', 'Ton', 'Dynamik', 'Modulering']
 export function Effects({
+  request,
   tracks,
   current,
   choose,
@@ -37,6 +38,7 @@ export function Effects({
   close,
   add,
 }: {
+  request: number
   tracks: Track[]
   current?: Track
   choose: (id: string) => void
@@ -44,7 +46,7 @@ export function Effects({
   close: () => void
   add: () => void
 }) {
-  const panel = usePanelFocus('effect', close)
+  const panel = usePanelFocus('effect', close, request)
   const [query, search] = useState(''),
     [category, filter] = useState('Alla')
   const chain = current?.effects ?? []

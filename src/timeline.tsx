@@ -13,7 +13,7 @@ import { Repeat2 } from 'lucide-react'
 import type { Song, Track, Clip } from './music'
 import { Shape } from './components'
 import { patternTitle } from './patternTitle'
-import { legacySpeed, loopKey, loopLabel } from './loopKey'
+import { clipKeyLabel, legacySpeed, loopKey, loopLabel } from './loopKey'
 
 // A viewport shows at most 17 bars at minimum zoom. Keep a full extra
 // block on either side, without removing any focusable clips from the DOM.
@@ -90,6 +90,7 @@ export const TrackClips = memo(function TrackClips({
     const marked = selectedIds.has(c.id)
     const item = ghost?.id === c.id ? ghost : moving && marked ? { ...c, start: c.start + moving } : c
     const key = loopLabel(c.sound, { tonality })
+    const shownKey = clipKeyLabel(c.sound, { tonality, bpm })
     const title = patternTitle(c.sound, { tonality })
     const keyInfo = legacySpeed(c.sound, bpm)
       ? 'Original ' + key + ', tonhöjden följer tempot'
@@ -119,7 +120,7 @@ export const TrackClips = memo(function TrackClips({
           onKeyDown={(e) => actions.current.key(e, actions.current.track(id), c)}
         >
           <div className="clipTitle" style={editable ? { paddingRight: 60 } : undefined}>
-            {key && !editable && <strong>{key}</strong>}
+            {key && !editable && <strong>{shownKey}</strong>}
             <span>{title}</span>
             {c.sound.beats && <Repeat2 size={12} />}
           </div>
@@ -146,7 +147,7 @@ export const TrackClips = memo(function TrackClips({
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => actions.current.tune(actions.current.track(id), c)}
           >
-            {legacySpeed(c.sound, bpm) ? key + '*' : key}
+            {shownKey}
           </button>
         )}
       </Fragment>

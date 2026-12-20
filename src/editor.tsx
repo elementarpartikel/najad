@@ -666,8 +666,18 @@ export function Pattern({
   })
   useEffect(() => {
     const key = (e: KeyboardEvent) => handleKey(e)
+    // A window switch can swallow the end of a slider drag. Ignore blur
+    // between controls, which can occur at the beginning of a real drag.
+    function endDrag() {
+      mixerDrag.current = 'idle'
+      velocityDrag.current = null
+    }
     window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
+    window.addEventListener('blur', endDrag)
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('blur', endDrag)
+    }
   }, [])
   function drag(e: PointerEvent<HTMLButtonElement>, note: Note) {
     if (recording || e.button !== 0) return

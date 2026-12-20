@@ -1,7 +1,7 @@
 import { roots, transpose, type Song, type Sound } from './music'
 
 type Context = Pick<Song, 'tonality'>
-const intervals: Record<string, number[]> = {
+export const intervals: Record<string, number[]> = {
   '': [0, 4, 7],
   m: [0, 3, 7],
   dim: [0, 3, 6],
@@ -21,15 +21,26 @@ function verifiedChords(s: Sound, p: Context) {
   if (![8, 12, 16, 20].includes(steps)) return undefined
   const pitches = symbols.map(() => new Set<number>())
   const lowest = symbols.map(() => Infinity)
-  for (const [at, n] of s.notes) {
-    const bar = Math.floor(at / steps)
-    if (!pitches[bar]) return undefined
-    pitches[bar].add(n % 12)
-    lowest[bar] = Math.min(lowest[bar], n)
+  const transposition = transpose(p)
+  let outOfRange = false
+  for (const [at, n, duration] of s.notes) {
+    const first = Math.floor(at / steps)
+    if (!pitches[first]) return undefined
+    if (n + transposition < 0 || n + transposition > 127) outOfRange = true
+    // A held note can change the next chord or fill a rest, even without a new attack.
+    const end = Math.min(symbols.length, Math.ceil((at + duration - 1e-7) / steps))
+    for (let bar = first; bar < end; bar++) {
+      pitches[bar].add(n % 12)
+      lowest[bar] = Math.min(lowest[bar], n)
+    }
   }
   const result: string[] = []
   let shift: number | undefined
   for (const [i, symbol] of symbols.entries()) {
+    if (symbol === '–' && !pitches[i].size) {
+      result.push(symbol)
+      continue
+    }
     const parsed = /^([A-G][♯♭]?)(m7♭5|maj7|m7|7|dim|m)?(?:\/([A-G][♯♭]?))?$/.exec(symbol)
     if (!parsed || !pitches[i].size) return undefined
     const root = roots.indexOf(parsed[1]),
@@ -42,14 +53,17 @@ function verifiedChords(s: Sound, p: Context) {
     const shape = intervals[quality]
     if (pitches[i].size !== shape.length || !shape.every((n) => pitches[i].has((root + delta + n) % 12)))
       return undefined
-    const note = (n: number) => roots[(n + delta + transpose(p) + 12) % 12]
+    const note = (n: number) => roots[(n + delta + transposition + 12) % 12]
     result.push(note(root) + quality + (parsed[3] ? '/' + note(bass) : ''))
   }
-  return result.join(' · ')
+  // Playback clamps pitches to MIDI. Keep the original symbols for a later key change.
+  if (outOfRange) return { title: 'Ackord utanför MIDI-området', storedName: s.name }
+  const name = result.join(' · ')
+  return { title: name, storedName: name }
 }
 
 export function patternTitle(s: Sound, p: Context) {
-  return verifiedChords(s, p) ?? s.name
+  return verifiedChords(s, p)?.title ?? s.name
 }
 
 function samePitches(a: Sound, b: Sound) {
@@ -72,9 +86,10 @@ export function editedPattern(initial: Sound, next: Sound, p: Context): Sound {
   if (initial.key && samePitches(initial, next)) result.key = initial.key
   else delete result.key
   const previous = verifiedChords(initial, p)
-  if (previous && (next.name === previous || next.name === initial.name)) {
+  if (previous && (next.name === previous.title || next.name === initial.name)) {
     result.category = 'Ackord'
-    result.name = verifiedChords(result, p) ?? 'Redigerade ackord'
+    const updated = verifiedChords({ ...result, name: initial.name }, p)
+    result.name = updated?.storedName ?? 'Redigerade ackord'
   }
   return result
 }

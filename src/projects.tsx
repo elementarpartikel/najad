@@ -154,7 +154,7 @@ export function Projects({
               </form>
             ) : (
               <div className="projectActions">
-                <small>{new Date(s.changed).toLocaleDateString('sv-SE')}</small>
+                <small>{s.changed ? new Date(s.changed).toLocaleDateString('sv-SE') : 'Äldre projekt'}</small>
                 <Btn label={'Versioner av ' + s.title} disabled={busy} onClick={() => history(s)}>
                   <Glyph name="history" />
                 </Btn>

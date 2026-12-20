@@ -14,7 +14,7 @@ import { drumSource } from './drumSources'
 import { loopKey, loopShift } from './loopKey'
 
 let context: AudioContext
-function device() {
+export function device() {
   if (!context || context.state === 'closed') context = new AudioContext({ latencyHint: 'interactive' })
   return context
 }
@@ -25,7 +25,7 @@ export function unlock() {
 }
 // A suspended device may reject resume(), never settle, or stay suspended.
 // In particular, starting a buffer source is not proof of working audio.
-async function runningDevice(ac = device()) {
+export async function runningDevice(ac = device()) {
   if (ac.state !== 'running') {
     let timer: number | undefined
     try {
@@ -138,8 +138,11 @@ function conditionHit(buf: AudioBuffer) {
     }
   return buf
 }
-function sample(name: string) {
-  return cached(name, async () => {
+function sample(name: string, signal?: AbortSignal) {
+  // Share completed audio globally, but never let a cancelled fetch block
+  // the next audition of the same loop or instrument.
+  return cached(name, load, signal)
+  async function load() {
     const sonic = /^sonic:[a-z0-9_]+$/.test(name)
     const url = sonic
       ? './sonic/' + name.slice(6) + '.flac'
@@ -149,16 +152,20 @@ function sample(name: string) {
           ? './sounds/' + name.slice(1) + '.ogg'
           : './pack/' + encodeURIComponent(name) + '.flac'
     try {
-      const r = await fetch(url)
+      const r = await fetch(url, { signal })
       if (!r.ok) throw Error('Ljudfil saknas')
-      const buf = await decoder.decodeAudioData(await r.arrayBuffer())
+      const bytes = await r.arrayBuffer()
+      signal?.throwIfAborted()
+      const buf = await decoder.decodeAudioData(bytes)
+      signal?.throwIfAborted()
       return sonic ? conditionHit(buf) : buf
     } catch (error) {
+      signal?.throwIfAborted()
       // A decode failure can also mean low memory. Let the worker check the bytes first.
       navigator.serviceWorker?.controller?.postMessage({ verifySound: new URL(url, document.baseURI).href })
       throw error
     }
-  })
+  }
 }
 const patternKeys = new WeakMap<Sound, string>()
 function patternKey(s: Sound) {
@@ -193,12 +200,19 @@ function loopPlan(s: Sound, p: Song) {
   return { seconds, pitch, key: seconds ? s.file + ':' + seconds + ':' + pitch : s.file! }
 }
 export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBuffer> {
+  // Only an audition owns its downloads. Editor playback, warmup and live
+  // keys can all be waiting for the same sample when a transport stops.
+  const fetchSignal = signal === previewJob?.controller.signal ? signal : undefined
   if (s.file) {
     if (p.assets[s.file]) return decode(p.assets[s.file])
     const { seconds, pitch, key } = loopPlan(s, p)
     if (seconds)
-      return cached(key, async () => stretchQueued(await sample(s.file!), seconds, signal, pitch), signal)
-    return sample(s.file)
+      return cached(
+        key,
+        async () => stretchQueued(await sample(s.file!, fetchSignal), seconds, signal, pitch),
+        signal,
+      )
+    return sample(s.file, fetchSignal)
   }
   if (s.sampler && !p.assets[s.sampler.file]) return Promise.reject(Error('Sampling saknas'))
   const shift = s.kind === 0 ? 0 : transpose(p)
@@ -230,6 +244,7 @@ export function source(s: Sound, p: Song, signal?: AbortSignal): Promise<AudioBu
         p.assets,
         s.sampler ? await decode(p.assets[s.sampler.file]) : undefined,
         signal,
+        fetchSignal,
       )
       return buf
     },
@@ -250,7 +265,7 @@ function drumSample(s: Sound, n: number) {
 }
 // Only rendered clips bake in tone. Live keys and the transport share the
 // unfiltered hit even when the timbre slider moves between two strikes.
-function drumBuffer(s: Sound, n: number, assets: Song['assets'], tone = 1) {
+function drumBuffer(s: Sound, n: number, assets: Song['assets'], tone = 1, signal?: AbortSignal) {
   const { file, gain, offset } = drumSample(s, n)
   const view = file.startsWith('user-') ? drumSource(file) : undefined
   const own = view && assets[view.file]
@@ -258,24 +273,28 @@ function drumBuffer(s: Sound, n: number, assets: Song['assets'], tone = 1) {
   const key = 'hit:' + (own ? assetKey(own) + ':' : '') + file + ':' + offset + ':' + gain + ':' + tone
   return (
     lookup(libraryPool, key) ??
-    cached(key, async () => {
-      const buffer = own ? await decode(own) : await sample(file)
-      const src = buffer.getChannelData(0)
-      const right =
-        (own || file.startsWith('sonic:')) && buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : null
-      const start = view?.start ?? Math.round(offset * 44100)
-      if (start >= src.length) throw Error('Trumljudet börjar efter ljudfilens slut')
-      const buf = decoder.createBuffer(1, Math.min(src.length - start, view?.frames ?? 55125), 44100)
-      const data = buf.getChannelData(0)
-      const a = toneCoefficient(tone)
-      let y = 0
-      for (let i = 0; i < data.length; i++) {
-        const value = right ? (src[start + i] + right[start + i]) / 2 : src[start + i]
-        y += (value - y) * a
-        data[i] = y * gain * Math.min(1, i / 12, (data.length - i) / 265)
-      }
-      return buf
-    })
+    cached(
+      key,
+      async () => {
+        const buffer = own ? await decode(own) : await sample(file, signal)
+        const src = buffer.getChannelData(0)
+        const right =
+          (own || file.startsWith('sonic:')) && buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : null
+        const start = view?.start ?? Math.round(offset * 44100)
+        if (start >= src.length) throw Error('Trumljudet börjar efter ljudfilens slut')
+        const buf = decoder.createBuffer(1, Math.min(src.length - start, view?.frames ?? 55125), 44100)
+        const data = buf.getChannelData(0)
+        const a = toneCoefficient(tone)
+        let y = 0
+        for (let i = 0; i < data.length; i++) {
+          const value = right ? (src[start + i] + right[start + i]) / 2 : src[start + i]
+          y += (value - y) * a
+          data[i] = y * gain * Math.min(1, i / 12, (data.length - i) / 265)
+        }
+        return buf
+      },
+      signal,
+    )
   )
 }
 async function sequence(
@@ -285,12 +304,15 @@ async function sequence(
   assets: Song['assets'],
   user?: AudioBuffer,
   signal?: AbortSignal,
+  fetchSignal?: AbortSignal,
 ) {
   signal?.throwIfAborted()
   const job: PatternJob = { sound, bpm, barSteps, signals: [] }
   if (user) job.signals.push(user.getChannelData(0))
   else if (sound.kind === 0) {
-    const buffers = await Promise.all([0, 1, 2, 3, 4].map((n) => drumBuffer(sound, n, assets, sound.tone)))
+    const buffers = await Promise.all(
+      [0, 1, 2, 3, 4].map((n) => drumBuffer(sound, n, assets, sound.tone, fetchSignal)),
+    )
     job.signals = buffers.map((buf) => buf.getChannelData(0))
   } else {
     const voice = sound.voice ? voiceByName.get(sound.voice) : undefined
@@ -302,7 +324,7 @@ async function sequence(
         if (index === -1) index = files.push(zone.file) - 1
         return { ...zone, index }
       })
-      const buffers = await Promise.all(files.map(sample))
+      const buffers = await Promise.all(files.map((file) => sample(file, fetchSignal)))
       job.signals = buffers.map((buf) => buf.getChannelData(0))
     }
   }
@@ -1019,58 +1041,87 @@ export async function play(
   onStart?.(Math.max(0, start - ac.currentTime) + outputDelay(ac))
   return true
 }
-let previewNode: AudioBufferSourceNode | undefined,
-  previewJob: AbortController | undefined,
-  ticket = 0
+let previewJob: { controller: AbortController; nodes: AudioBufferSourceNode[] } | undefined
 export function quiet() {
   stopKeys()
-  ticket++
-  previewJob?.abort()
+  const job = previewJob
   previewJob = undefined
-  previewNode?.stop()
-  previewNode = undefined
+  if (!job) return
+  job.controller.abort()
+  for (const node of job.nodes) node.stop()
 }
-export async function preview(
+export function preview(
   sound: Sound | Sound[],
   p: Song,
   ended: () => void,
   clip?: Pick<Clip, 'offset' | 'len'>,
 ) {
+  // The pitch dialog previews at most one pass. The assistant may need
+  // several passes of the same loop under a longer chord progression.
+  const beats = clip && !Array.isArray(sound) && sound.beats ? Math.min(clip.len, sound.beats) : undefined
+  return playPreview([sound], p, ended, beats, clip?.offset)
+}
+export function previewHarmony(c: Clip, accompaniment: Sound | undefined, p: Song, ended: () => void) {
+  return playPreview(accompaniment ? [c.sound, accompaniment] : [c.sound], p, ended, c.len, c.offset)
+}
+async function playPreview(
+  parts: (Sound | Sound[])[],
+  p: Song,
+  ended: () => void,
+  beats?: number,
+  offset = 0,
+) {
   quiet()
-  const token = ticket
-  const signal = (previewJob = new AbortController()).signal
-  const ready = await Promise.all([
-    runningDevice(),
-    Array.isArray(sound) ? renderPack(sound, p, signal) : source(sound, p, signal),
-  ]).catch((error) => {
-    // A previous preview must not clear a newer selection on a late failure.
-    if (token === ticket) throw error
-  })
-  if (!ready || token !== ticket) return false
-  const [ac, buf] = ready
-  if (ac.state !== 'running') throw Error('Ljudenheten är pausad.')
-  const node = ac.createBufferSource(),
-    gain = ac.createGain()
-  node.buffer = buf
-  node.playbackRate.value =
-    !Array.isArray(sound) && sound.beats ? (buf.duration * p.bpm) / 60 / sound.beats : 1
-  gain.gain.value = 0.5 * p.master * (Array.isArray(sound) ? 1 : clipGain(sound))
-  node.connect(gain).connect(ac.destination)
-  node.onended = () => {
-    if (token === ticket) ended()
-  }
-  if (clip && !Array.isArray(sound) && sound.beats) {
-    // Clip positions are beats. start() takes offset and duration in
-    // buffer seconds, while the gain envelope uses playback seconds.
-    const unit = buf.duration / sound.beats
-    const beats = Math.min(clip.len, sound.beats)
+  const controller = new AbortController()
+  const { signal } = controller
+  const nodes: AudioBufferSourceNode[] = []
+  previewJob = { controller, nodes }
+  try {
+    const [ac, ...buffers] = await Promise.all([
+      runningDevice(),
+      ...parts.map((s) => (Array.isArray(s) ? renderPack(s, p, signal) : source(s, p, signal))),
+    ])
+    if (signal.aborted) return false
+    if (ac.state !== 'running') throw Error('Ljudenheten är pausad.')
+    // Both buffers must be ready before choosing their shared start time.
+    // Keep them separate to reuse the cache and avoid rendering another mix.
     const when = ac.currentTime + 0.005
-    fadeClip(gain.gain, gain.gain.value, when, (beats * 60) / p.bpm)
-    node.loop = true
-    node.start(when, (clip.offset % sound.beats) * unit, beats * unit)
-  } else node.start()
-  previewNode = node
-  return true
+    let remaining = parts.length
+    for (const [i, buf] of buffers.entries()) {
+      const sound = parts[i]
+      const cycle = !Array.isArray(sound) && sound.beats
+      const node = ac.createBufferSource()
+      const gain = ac.createGain()
+      node.buffer = buf
+      node.playbackRate.value = cycle ? (buf.duration * p.bpm) / 60 / cycle : 1
+      gain.gain.value = 0.5 * p.master * (Array.isArray(sound) ? 1 : clipGain(sound))
+      node.connect(gain).connect(ac.destination)
+      node.onended = () => {
+        if (!signal.aborted && --remaining === 0) {
+          previewJob = undefined
+          ended()
+        }
+      }
+      if (beats !== undefined) {
+        // Recordings run at normal speed and end at EOF. Only a loop wraps
+        // and scales buffer seconds independently of the playback envelope.
+        const beat = 60 / p.bpm
+        const unit = cycle ? buf.duration / cycle : beat
+        const start = i === 0 ? (cycle ? offset % cycle : offset) * unit : 0
+        const duration = cycle ? beats * beat : Math.max(0, Math.min(beats * beat, buf.duration - start))
+        fadeClip(gain.gain, gain.gain.value, when, duration)
+        node.loop = !!cycle
+        node.start(when, start, cycle ? beats * unit : duration)
+      } else node.start()
+      nodes.push(node)
+    }
+    return true
+  } catch (error) {
+    // A superseded preview cannot clear a newer selection on a late failure.
+    if (signal.aborted) return false
+    quiet()
+    throw error
+  }
 }
 async function renderPack(parts: Sound[], p: Song, signal: AbortSignal) {
   const ac = new OfflineAudioContext(1, Math.ceil((44100 * 60 * 8) / p.bpm), 44100)

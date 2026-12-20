@@ -370,7 +370,7 @@ export function coastPacks(voices: Map<string, { kind: number; name: string; cat
         category: v.category,
         beats: 8,
         notes: parts[k],
-        key: 'Am',
+        key: k === 0 ? undefined : 'Am',
       }
     })
   })

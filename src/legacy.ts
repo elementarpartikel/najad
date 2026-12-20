@@ -26,6 +26,17 @@ function comparable(text: string) {
   return text.normalize().trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
+// Old built-in templates stored only an id. Keep the historical names
+// independent of future changes to the current music templates.
+const templateTitles = new Map([
+  ['beat', 'Bygg ett beat'],
+  ['pop', 'Fyra popackord'],
+  ['voice', 'Sjung en refräng'],
+  ['story', 'Berätta med ljud'],
+  ['form', 'Vers och refräng'],
+  ['mix', 'Mixa en ensemble'],
+])
+
 function containsField(title: string, field?: string) {
   if (typeof field !== 'string') return false
   const value = comparable(field)
@@ -67,7 +78,7 @@ export function musicCopy(song: Song): Song {
   const { lesson, ...copy } = song
   const title = copy.title.replace(/(?: \((?:flikkopia|musikkopia)\))+$/, '').trim()
   const normalized = comparable(title)
-  const task = lesson?.task?.title
+  const task = lesson && !lesson.task ? templateTitles.get(lesson.id) : lesson?.task?.title
   const privateTitle =
     inheritedTitle(copy.title.trim(), typeof task === 'string' ? comparable(task) : undefined) ||
     [lesson?.code, lesson?.response, lesson?.feedback].some((value) => containsField(normalized, value))

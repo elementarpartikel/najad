@@ -732,3 +732,146 @@ Normalt högerklick på Klang med korrekt pekarsläpp gav inget ångrafel. Ett a
 Produktionsbygget med typkontroll, `npm test` med 60 enhetsprov, `npm run test:studio`, kallstart, stage, stretch samt uppgradering från 0.14.1, 0.15.1, 0.16.0 och 0.16.1 gick igenom. Enkelt läge, tonartsbyte och åtta takters inspelning provades även i långsammare profil. Fullständig Chrome-omstart med avstängd server och avstängt nät gav tillbaka låten och fungerande uppspelning. 847 SHA-256-värden stämde. Alla 822 ljud är byteidentiska med 0.16.1 och webbarkivets 848 filer stämmer med bygget.
 
 Det stora offlineprovet med 256 klipp och 131 072 toner gick igenom. Vid en körning med 144 klipp tog det 358 ms från klick till signal första gången och 74 ms vid upprepning. Detta mäter uppspelningsstart i testprofilen. Fysisk Chromebook, akustisk fördröjning, riktigt MIDI-keyboard och skärmläsare återstår för denna version.
+
+## 0.17.0 · Ackordassistenten
+
+Utgångsläge 0.16.2, commit 82de657, med ren arbetskatalog och en sparad kopia av bygget. Tre underagenter ansvarade för ljudprofiler, ackordtolkning respektive synkron förlyssning. Huvudagenten byggde gränssnitt, koppling till redigerbara spår och projektprov. Arbetet granskades korsvis, med separat kontroll av tidsgränser, tempo och avbrott. Tre nya fynd N-122–N-124 åtgärdades och inga tidigare fynd återöppnades. Se [fyndregistret](FYND.md).
+
+### Musikaliska motprov
+
+- Alla 123 tonartsmärkta loopar kontrollerades i tolv transponeringar. En andra jämförelse i skilda taktarter, med klippta och upprepade delar samt förskjutning mellan −12 och +12 halvtoner gav 12 300 överensstämmande fall. Detta provar om intervallen och osäkerhetsbedömningen följer tonartsbytet.
+- Fyra takter per loop i 4/4 gav 492 takter. 258 fick ett tydligare förslag, 145 ett osäkert och 89 inget förslag. 205 av takterna fick även ett alternativ. Detta är ingen uppmätt träffsäkerhet. En ensam baston med kraftiga övertoner kan exempelvis likna en treklang. Ett byte mitt i takten kan ge en tvetydig tolkning.
+- I syntetiska motprov gav 24 dur- och molltreklanger i motfas rätt grundton och ackordtyp. Tystnad gav inga förslag. Ett C tillsammans med G kan stödja både dur och moll. För C tillsammans med C♯ gav den första implementationen samma förslag, men efter rättning avstår den.
+- Rain Neon i D-moll gav Dm · B♭ · Gm · A med A7 i sista takten som alternativ. I C-dur gav både Auto-loopen och det infogade brutna kompet Am · F · Dm · E. Marimba Groove i originaltonarten gav C · F · C · G med osäker andra takt. En 9,6 sekunders WAV med Rain Neon och brutna Poly Pluck-ackord kontrollerades för ljud i samtliga takter och provlyssnades i en nedmixad version. Det ersätter inte prov med hörlurar på riktig enhet.
+
+### Flöden och belastning
+
+- Kontrollsummor för ljud och profiler kontrollerades mot ändrade ljudbyte, ändrade vikter och ofullständiga rader. Två lokala genereringar med olika radslut gav samma filer. Tre nya testområden gäller profiler och tolkning, motorns förlyssning och hela användarflödet. Inga personliga ljud användes.
+- `assistant170.mjs --slow --screens` öppnade assistenten för första gången efter att testservern stängts och nätverket kopplats från i Chrome. Två rapporterade processorkärnor, fyra gångers CPU-broms och 1024 × 650. Vi kontrollerade även 512 × 380 med större text och hög kontrast. Åtta takter fick plats vid normal text i 1024 × 650. Den lilla vyn kräver rullning.
+- En del av en loop på 36,25 slag med start 3,75 och förskjutning 4 fick ett nytt komp från 35,75 till 40. Ackordet efter en paus började på steg 16 trots Motrytm. Byte till C-dur gav rubriken – · E7. Enskilda notklipp, editorernas metadata, tidigare ackordval, radering via Ångra, Gör om, export och omladdning kontrollerades separat.
+- Slutbygget omfattar 48 373 760 byte, en ökning med 138 250 byte från 0.16.2. Assistentens separata skript är cirka 42 kB gzip. Alla 849 filer i offlineförteckningen stämde mot lokala SHA-256-värden. Alla 822 ljud var identiska med 0.16.2. Webbarkivets 850 filer inklusive service workern stämde med bygget.
+
+### Slutprov i 0.17.0
+
+Produktionsbygget med typkontroll, 70 enhetsprov, hela `npm test`, `npm run test:studio`, kallstart, stage, stretch samt uppgradering från 0.16.2, 0.16.0, 0.15.1 och 0.14.1 gick igenom. Testlåten behöll 16 klipp och spelade offline efter varje uppgradering. Projektprovet med 256 klipp och 131 072 toner fungerade. I ett annat prov med 144 klipp mättes 353 ms från klick till signal vid första starten och 89 ms vid nästa.
+
+I ett separat prov stängdes hela Chrome-profilen och den lokala servern efter installation och sparande av Rain Neon. Efter omstart utan nät öppnades assistenten för första gången. Med två rapporterade processorkärnor och 4× CPU-broms tog det cirka 585 ms från klick till bildrutan med fyra ackord, 27 ms nästa gång. Vid Lyssna tillsammans var tiden till Web Audio-anrop 308 respektive 5 ms. Båda ljuden fick samma starttid. Det nya kompspåret sparades och gick att spela efter omladdning. Detta är enskilda mätningar i Chrome på Windows. Fysisk Chromebook, akustisk fördröjning och verklig minnesbelastning på den enheten återstår. Inget har publicerats.
+
+## 0.17.1 · Oberoende granskning av lokala 0.17.0
+
+Tre underagenter undersökte ackord och tonarter, ljudmotorn respektive tillgänglighet och klippbyten. Huvudagenten sparade källkod, verktyg och det aktuella produktionsbygget före ändringar. Git HEAD var 0.16.2. Jämförelsen gäller det lokala 0.17.0. Granskarna läste varandras lösningar, och huvudagenten kontrollerade ändringar och prov i den gemensamma arbetskopian.
+
+**Sju nya fynd och två återöppnade** i [fyndregistret](FYND.md). N-026 gäller förlorat tangentbordsfokus i fler kontroller. N-123 gäller samma tysta slutackord som tidigare vid en ny klippgräns. Inga öppna fynd togs över från förra versionsgranskningen. Samtliga nio är rättade i de provade fallen.
+
+### Vad som gick att motbevisa
+
+- Analysen behöver inte få ny teori för att lösa rubrikfelen. I referensprovet följde själva ackordförslagen tonhöjd och överlapp. Däremot läste rubriken enbart anslagen, och förutsatte att alla transponerade toner gick att spela. Två fasta prov föll på den sparade koden. Ett separat kontrollprov med 60 480 kombinationer per version av ackord, pauser, omvändningar, tonarter, spelsätt och taktarter gav rätt resultat i båda versionerna. Det säger inget om träffsäkerheten i godtycklig inspelad musik.
+- Förlyssningen och tidslinjen använde samma start och förskjutning före spårmix. Ljudgranskaren prövade 84 syntetiska jämförelser vid 44,1 och 48 kHz. Felet uppstod när nästa försök fick vänta på samma avbrutna hämtning. Ett mellanbygge ökade antalet samtidiga hämtningar för ett kallt instrument och förkastades. Det fasta provet kräver två väntande hämtningar även när uppspelningen tillkommer.
+- Ett steg inom klippet garanterade inte att ett kort slutackord hördes. Med första takten tom, tyst källspår, A7 och Motrytm var WAV helt tyst vid 0,50001 slags avslutning i 0.17.0. Nu är den uppmätta toppen 6 489 i 16 bitar. Vid 0,75 och 1 slag behålls motslaget. Redigering i pianorulle och återimport bevarade klipplängden.
+- Ett saknat assistentskript gav korrekt varning från service workern. Själva dialogen tappade ändå användarens påbörjade följd, och samma fel återkom efter en lyckad reparation. Nu fungerar Bygg själv under felet. Efter reparation med nätet påslaget stängdes servern och nätet av igen. En ny dialog öppnade assistenten med förslaget C utan omladdning.
+- I tangentbordsprovet gick det ofta att tabba vidare redan i 0.17.0. Kontroll av aktivt element efter varje Enter avslöjade att själva fokusmarkeringen försvann. Byte mellan två klipp som delar samma ljud provar att de får egna val. Paus och oförändrat förslag har olika betydelse. Höjd och textstorlek kontrollerades också med större text och hög kontrast.
+
+### Begränsningar
+
+Gammal, redigerad musik med ett eget eller redan missvisande namn döps inte om automatiskt när en tidigare ackordföljd inte kan verifieras. Utkasten i assistenten hör till den öppna dialogen. En avkodning som redan startat kan dra processortid en kort stund efter ett avbrott. Inget fysiskt prov med ChromeOS, ChromeVox, hörlurar eller enhetens verkliga minnesgräns ingår.
+
+### Slutprov i 0.17.1
+
+Produktionsbygget med typkontroll, 72 enhetsprov, hela `npm test`, `npm run test:studio`, kallstart, stage och stretch gick igenom. Uppgradering från 0.17.0, 0.16.2, 0.15.1 och 0.14.1 bevarade testlåtens 16 klipp och offlineuppspelning. Även det stora projektprovet med 256 klipp och 131 072 toner fungerade. För en annan låt med 144 klipp tog det 337 ms till utslag på Web Audio-mätaren och 78 ms vid nästa start.
+
+I en isolerad Chrome-profil på Windows stängdes hela Chrome och testservern efter installation och sparande av Rain Neon. Efter omstart utan nät tog öppning av assistenten 192–215 ms till första bildrutan med fyra förslag och 45–48 ms vid nästa försök, med två rapporterade kärnor och fyrdubbel CPU-tid. Med Poly Pluck tog det 311–317 respektive 3–4 ms till Web Audio-anrop. Starttiderna sammanföll. Kompspåret fanns kvar efter omladdning och låten spelades offline. Detta är två prov på samma dator. Fysisk Chromebook, ChromeVox, akustisk fördröjning och faktisk minnesbelastning på enheten återstår.
+
+De 123 profilerna och samtliga 848 filer i offlinemanifestet verifierades. De 822 ljudfilerna är identiska med 0.17.0. Slutbygget omfattar 48 375 426 byte, en ökning med 1 666 byte. Kontrollsummorna och service workern var oförändrade efter en sista formatering av ljudkoden och ombygge. Det lokala webbarkivets 849 filer inklusive service workern stämde med slutbygget.
+
+## 0.18.0 · Analys av egna ljud, 20 december 2026
+
+Utgångspunkt var den lokala arbetskopian 0.17.1. Källkod, verktyg och bygge sparades separat före ändringarna. Git HEAD var 0.16.2. Tre underagenter delade upp puls, tonanalys och förlyssning. De korsgranskade även varandras områden och huvudagentens integrering. Huvudagenten kontrollerade ändringarna, lade till gränsprov och körde slutbygget. Inga användarfiler användes.
+
+### Fynd och försök att motbevisa dem
+
+Sex nya fynd. N-132–N-136 och ett återöppnat N-124 rättades. N-137 gäller äldre biblioteksdata och står under utredning. De rättade felen gäller den nya användarvägen och mellanbyggen. Detaljer och klassning finns i [fyndregistret](FYND.md).
+
+- En annan agent prövade 1 012 kombinationer av klipp, tempo, startförskjutning och taktart med verkliga beräkningsfunktioner och simulerade anrop i Node. Start, längd och noter stämde. Den jämförelsen omfattade inte lagring. I Chrome öppnades därför en projektfil med två sammanhängande bitar i omvänd lagringsordning. Efter tempobyte började andra biten och kompet på slag 7,5. Kompet var 12 slag och WAV-källan byteidentisk.
+- Förlyssningen av egna ljud var tidigare ingen användarfunktion i assistenten. Ett direkt prov mot den gamla interna ljudvägen visade att den spelade alla 11 025 ljudrutor vid önskat utsnitt på 2 205. Ny väg spelar utsnittet utan att börja om vid filslut. Vanlig förlyssning utan utsnitt och loopar som ska upprepas kontrollerades också.
+- Det var möjligt att få sex parallella avkodningar även om gränssnittet förkastade gamla svar. I provet med blockerad avkodare kördes därefter bara första och sista anropet, ett i taget. I webbläsaren kontrollerades även överförda buffertar och att tråden stannar efter resultat, avbrott, stängning och byte till Bygg själv.
+- En tyst takt kunde få ett säkert C när en flyttalsrest normaliserades. Tystnad runt 300 ms och 2,4 s, en ensam ton, kromatik, bredbandigt brus och korta klingande ackord prövades separat. En extra takt av en enda avrundad ljudruta provades mot ett verkligt avslut på 25 ms.
+- Ett första prov med låtens 100 BPM mot 120 BPM gav F i stället för Am. Nu ger en tydlig puls rätt inledande taktindelning i provet. Med motfas mellan stereokanalerna gav provet fortfarande C, G, Am, F och 251 ms mot 250 ms. Bytet till 100 BPM och tillbaka krävde ingen ny analys. Ett separat svep av syntetiska jämna pulser täckte 50–200 BPM. Sådana pulser är enklare att tolka än inspelad musik.
+
+### Slutprov
+
+- Produktionsbygge, `npm test` med 91 godkända enhetsprov och efterföljande webbläsarprov. Alla 822 ljud gick att avkoda offline. Uppdatering från 0.14.1, 0.15.1, 0.16.2 och 0.17.1 bevarade testprojektet med 16 klipp och offlineuppspelning i var sin profil.
+- I `cold-start.mjs --harmony` stängdes Chrome och servern före ny start utan nät. Rain Neon gav fyra förslag. En ny inspelning av en syntetisk Dm-treklang via MediaRecorder gav Dm. Det testar inspelningsvägen utan fysisk mikrofon. I Chrome med två rapporterade logiska processorer och fyrdubbel CPU-tid tog det cirka 219 och 43 ms att visa Rain Neon första respektive andra gången. Till Web Audio-start tog det 363 och 3 ms. Detta mäter inte ljudkortets latens.
+- I `analysis180.mjs --slow` tog 90 s syntetiskt stereoljud 404 ms från knapptryck till visat resultat i en körning på 1 024 × 650 px. Importen var redan gjord. En fil på 90,2 s avvisades för analys. I ett nytt prov tog samma analys 383 ms. Infogning från takt nio vid byte till 100 BPM gav 32 slag på rätt plats. Efter ytterligare tre klipp behövde första klippet analyseras igen och behöll både Fmaj7 och 217 ms.
+- `npm run test:studio`, vanligt omstartsprov, instrumentrespons, ackordassistent, Enkelt läge och tonartsanpassning med CPU-broms samt stretch och stage godkända. I 144-klippsprovet offline tog det 346 ms till första uppmätta signal och 75 ms vid nästa start. Enstaka mätvärden i Chrome, utan garanti för fysisk hårdvara.
+- Alla 849 filer i offlineförteckningen stämde mot sina SHA-256-värden. Samtliga 822 ljud var identiska med 0.17.1. Offlinebygget inklusive service worker växte med 16 295 byte till 48 391 721 byte. Alla 850 filer i det lokala webbarkivet jämfördes med bygget.
+
+### Musikaliska motprov och kvarstående osäkerhet
+
+En separat åttatakters WAV med bas, brutna ackord och slagverk gav 120 BPM och C, G, Am, F två gånger. Tre OGG-filer från biblioteket importerades också med vanliga filväljaren utan förberedda svar. Rain Neon gav Dm och Marimba Groove möjlig C. Båda saknade tydlig puls. Med 66 respektive 110 BPM och första slaget vid noll blev följderna Dm, B♭, Gm, A respektive C, F, C, G.
+
+Bell Motif gav osäkra 168 BPM mot märkta 84 och möjlig C♯. En annan beräkning på vänsterkanalens signal jämförde sinus och cosinus för MIDI-toner 40–97 i kvartssekunder. Tonstyrkan summerad över oktaver var cirka 3 797 för C♯ mot 234 för C. Även de befintliga tonprofilerna för torr och våt version visar C♯, F och G♯. Källnamnen i `public/sounds/sources.json` anger C. N-137 behöver en separat kompatibilitetskontroll. `storage.ts` hämtar på nytt bibliotekets tonart när en fil öppnas. En tyst ändring av katalogen skulle kunna ändra uppspelningen av tidigare projekt i Auto. Katalog och ljud lämnades orörda.
+
+Fysisk Chromebook, ChromeVox, verkligt minnestryck och inspelning med riktig mikrofon återstår. CPU-bromsen simulerar varken dessa förhållanden eller en bestämd hastighet i arbetstråden.
+
+## 0.18.1 · Oberoende granskning av analys och tonartsuppgifter, 20 december 2026
+
+Utgångspunkt var den oincheckade arbetskopian 0.18.0. Git HEAD låg på 0.16.2. Före ändring sparades källkod, verktyg och produktion i separata provkataloger. Tre underagenter granskade ljudkatalogen, projektkompatibilitet respektive gränssnittet för ljudanalys. Huvudagenten kontrollerade kod, prov och motprov samt byggde gemensam dist. Katalog- och filgranskarna kontrollerade ändringarna i tonartslogik, sökning och fokus. Bara syntetiska projekt och lokala biblioteksljud användes.
+
+### Fynd
+
+Ett övertaget öppet fynd N-137 blev verifierat för åtta biblioteksfiler. Fem nya fynd N-138–N-142 rättades och verifierades. Inga återöppnade produktfel. Ett återöppnat testproblem N-007 rättades. Inga kvarstående bekräftade fel i de undersökta fallen. Två olika fokusproblem kunde återskapas i 0.18.0. Båda har andra orsaker än N-026. Här fick resultatrubriken fokus utanför bilden eller tog över från en annan kontroll. Se [fyndregistret](FYND.md).
+
+### Kontroll av biblioteket
+
+Alla 220 poster med tonartsuppgift i 0.18.0 ingick. Av dem var 123 ljudloopar, 72 melodiska notmönster och ett basljud. Resterande 24 trummönster hade ärvt Am från samma mall som melodidelarna. De ingick därför i fritextsökning på Am. Den märkningen är borttagen i nya mönster. De melodiska mönstrens toner ryms inom C-dur/A-moll. Det bekräftar tonförrådet. Vilken ton som uppfattas som hemton kan variera. Autokorrelation av stabila delar i Sonic Pi-basen gav cirka 48,5 Hz, förenligt med G1.
+
+`auditKeys181.mjs` avkodade varje märkt OGG-fil i Chrome utan nät. En separat spektrumanalys vid 8 192 Hz jämfördes med källnamnen, de förberedda tonprofilerna och en oberoende genomgång med appens tonanalys på ljudet. Original och motsvarande effektversion jämfördes. Rain Neon och Marimba Groove behöll sina tonarter. Ljudfiler och redan beräknade tonprofiler är byteidentiska med 0.18.0.
+
+| Ljudpar | Ändring | Underlag och osäkerhet |
+| --- | --- | --- |
+| Bell Motif, även Cathedral | C till C♯ | De tydligaste tonerna är C♯, F och G♯. Samma förskjutning i båda versionerna. F är här samma klingande ton som E♯. |
+| Slow Weight, även Endless Pad | D till E♭ | E♭ och B♭ dominerar. Även en svag mycket låg D-komponent hör till mätbilden. Ingen entydig ters. Behåll därför källans durangivelse och korrigera grundtonen. |
+| Cathedral, även Endless Pad | A till Am | Tydligt C tillsammans med A och E. Den svaga C♯-komponenten räcker inte för A-dur. |
+| Low Choir, även Half Speed Dream | D till Dm | D och A med F snarare än F♯ även efter effektbearbetning. |
+
+Vid jämförelse med tolv skalor fick en annan skala mer än 14 procentenheters försprång i 12 av 123 fall före rättning och fem efter. Det är en signal för granskning, inget mått på antalet fel. I Bells och Bells · Cathedral kan G, B och D bilda dominanten i C-moll. Fold Bass har stark E och inslag av F, vilket inte fastställer en ny grundton. Tape Chords och Tape Chords · Cassette växlar mellan bland annat C och C♯ med D, G och A i basen. De fem behåller källangivelsen. Flerstämmighet, böjda toner och effekter gör att enskilda loopar fortfarande bör provlyssnas med övriga spår.
+
+### Motprov i tidigare och ny version
+
+- En oberoende jämförelse i Node använde åtta ljud, 26 lägen för projektets tonart och 27 lägen för klippets transponering i lokal representation och efter en respektive två filåterställningar. Samtliga 16 848 jämförelser bevarade transponering och väntad visning.
+- I Chrome utan nät exporterades WAV från samma syntetiska projekt i båda byggena. Alla åtta äldre Auto-klipp gav byteidentiskt ljud, även jämfört med en fast referens. I F♯-dur ligger tidigare Bell Motif på −6 halvtoner och ny Auto på +5. Det avslöjar fel vid oktavgränsen. Ett uttryckligt byte av ett klipp påverkade bara det klippet. Ångra återställde ljudet. Omladdning, delad ljudreferens, automatisk och manuell transponering, saknad tidigare tonartsuppgift, blandning av nya och äldre klipp samt upprepad återimport ingick.
+- I 0.18.0 gav Bb träff på Brass Fanfare men B♭ gav ingen. I det nya bygget hittade båda stavningarna samma ljud. C♯ och E♭ testades även med C# och Eb.
+- Med stor text och hög kontrast i 0.18.0 låg den fokuserade rubriken utanför bilden vid 320 × 460 och delvis utanför vid 512 × 300. Vid 1 024 × 650 syntes den redan. Alla tre fungerar i det nya bygget. Ett fördröjt svar lät användaren behålla fokus i klippväljaren. Vid 115 BPM gick det att välja såväl 100 som 120 BPM. Två Enter i följd ändrade inte tillbaka tempot.
+
+### Slutprov och avvikelse
+
+- Produktionsbygge och typkontroll godkända. 94 av 94 enhetsprov godkända. Vid första körningen av `npm test` uteblev ett anslag i `notes118.mjs`. Omedelbar omkörning gick igenom. Återstående del av test:offline och hela test:editing kördes därefter i följd och godkändes.
+- **N-007.** Underagentens läsning och huvudagentens kontroll visade att stoppets tidsstämpel i provet inte följde de simulerade tangenttrycken. Vid 120 BPM låg den frysta ljudklockan 0,05 steg eller 6,25 ms efter start. Med en kontrollerad kötid på 25 ms och stillastående ljudklocka tolkades stoppet som steg −0,15. Ett stopp under inräkning ska avbryta tagningen. Med samma kötid och 25 ms framflyttad ljudklocka sparades tonen på steg 5,3. Noll kötid och fryst klocka gav också 5,3. Den verkliga kötiden vid första avvikelsen loggades inte. Det rättade provet använder samma klocka för tangenter och stopp. Det kontrollerar även att tagningen innehåller en ton före sparning. Positionens tolerans är oförändrad. Rättat prov och det separata realtids- och köprovet `record119.mjs` godkända. Inspelningskoden lämnades orörd.
+- Hela `npm run test:studio`, extra prov för instrumentinspelning, tonartsanpassning, tidssträckning, scenverktyg, enkelt läge och ackordassistent godkända. Uppdatering från 0.14.1, 0.15.1, 0.16.2, 0.17.1 och 0.18.0 bevarade testprojektet med 16 klipp och offlineuppspelning. Både vanligt omstartsprov och `cold-start.mjs --harmony` med stängd server och omstartad Chrome utan nät fungerade. Även en ny tagning via MediaRecorder med syntetisk mikrofon gav Dm.
+- I Chrome med två rapporterade logiska processorer och CPU-broms tog analys av 90 s syntetiskt stereoljud 405 ms från knapptryck till svar. Med 144 klipp tog det 346 ms till första uppmätta signal och 90 ms vid nästa uppspelning. Resultaten gäller enskilda mätningar. En riktig Chromebook med avstängt wifi, ChromeVox, begränsat minne och fysisk mikrofon återstår.
+- En separat körning av katalogverktyget med utdata i provkatalogen gav identisk katalog. Endast åtta tonartsfält skiljer den från 0.18.0. Samtliga 822 ljud gick att avkoda offline. Alla 849 poster i offlineförteckningen stämde mot sina SHA-256-värden. Bygget inklusive service worker växte med 1 192 byte till 48 392 913 byte. Alla 850 filer i Najad-Studio-0.18.1-webb.zip stämmer med det lokala bygget.
+
+## 0.18.2 · Uppföljning av den externa granskningen, 20 december 2026
+
+### Underlag och ansvar
+
+Jämförelsen gäller den sparade lokala arbetskopian 0.18.1. Git HEAD låg kvar på 0.16.2. Vi använde syntetiska projekt och separata Chrome-profiler. Tre underagenter undersökte ljudstart, projektmigrering respektive fokus och reglage. Granskaren av fokus läste också ljudändringarna och påpekade risker vid väntande mikrofonåtkomst och avbrott. Arkivgranskaren kontrollerade fokusändringarna. Ljudgranskaren kontrollerade assistenten. Huvudagenten kontrollerade kod, motprov och gemensamt bygge.
+
+Tolv nya id:n N-143–N-154 och tre återöppnade N-056, N-084 och N-116 verifierades. Inga öppna id:n övertogs från 0.18.1. Inga bekräftade fel från rapporten kvarstår. Vi räknar skilda orsaker för sig även när de står under samma punkt i rapporten. Hjälp, dokumentation och testfördelning redovisas separat. Att ett fel hittats nu säger inte vilken version som införde det.
+
+### Resultat och motprov
+
+- En syntetisk samplertreklang gav samma säkra C i 0.18.1 oavsett fyra olika grundtangenter. Det visar att analysen saknade underlag för tonhöjden. En verklig inspelning behöver inte ens vara stämd. Den vanliga nottreklangen ger fortsatt C. Ett ljud i Sampler hänvisas till Bygg själv.
+- En inspelad treklang på 250 ms vid 50 BPM passerade längdkravet men försvann vid nästa kontroll. I `harmony182.test.mjs` följer antalet slag av verklig tid och tempo. Under 100 ms avstår analysen. Kortare än ett slag visas som osäkert. Rain Neon använder fortfarande bibliotekets gräns. Ett halvt slag behöver inte ge samma ackord som hela takten. Därför kontrolleras att förslaget finns och är osäkert, utan krav på Dm.
+- `analysis180.mjs --before182` jämfördes med nytt bygge. Flytt av första slaget från 250 till 2 250 ms lämnade förr kvar Am över ett G. Nu visas G och det egna Am kommer tillbaka vid återgång. Ändring av tonart kan göra ett eget Cm och förslaget lika. Då försvinner den överflödiga återställningsknappen. Prov med åtta indelningar, sju egna pauser, tio mellanvärden och en nionde redigering visar att den äldsta indelningen faller bort först när den nionde används.
+- Kontroll av två klipp infogade i omvänd tidsordning, 127 och 128 spår, smal effektloop, verktygsrad, hög kontrast, decimalfel och versionshistorik. Ett kompspår med tempobyte återgick med ett enda Ångra. Gör om, sparning, omladdning och ljudfilens innehåll kontrollerades. Hjälpen gick att läsa med avstängd server.
+- Filtreringen för melodiska notmönster gav 72 i C-dur och noll i D-moll i jämförelseversionen. Alla 120 följer redan projektets tonart. Provet jämför alla valbara tonarter och låter samma toner ha respektive sakna Am-märkning. De 123 märkta ljudlooparna kontrollerades igen offline. Samma fem tvetydiga resultat som i 0.18.1 ger inga nya belägg för att ändra tonarterna.
+- `focus182.mjs` prövar effektbiblioteket även när det redan är öppet och när öppnaren försvunnit. I trummixen testades fönsterbyte mitt under dragning följt av piltangent och Ångra. Utfallet ändrades från 100 till förväntade 60. Tidigare prov av fokusflytt inom fönstret gick igenom.
+- `device182.mjs` simulerar en ljudenhet som inte startar. Förut kunde ljudredigering, sång, gitarrklipp och referenston starta tyst. Nu visas ett fel. Nytt försök, sent svar efter stängning och frigjord mikrofon prövades. Det säger inget om drivrutiner på verkliga enheter.
+- `migrate182.mjs` reproducerar luckan med en syntetisk post song utan info:legacy och med äldre metadata. Att en installerad äldre version skulle ha skapat just denna kombination är inte belagt. Listan kan nu visa originalet efter byte från orörd musikkopia. Även skadad post, borttagning och återöppning provades. Sex historiska mallnamn prövades mot egna namn, suffix och projektfil.
+
+### Kontroller i Windows och Chrome
+
+- Typkontroll och produktionsbygge, 100 av 100 enhetsprov, test:offline, test:editing, test:studio, båda kallstarterna, två uppgraderingar, auditKeys181, stage och stretch godkända. Alla 822 ljud kunde avkodas utan nät. GitHub Actions har nu tre separata jobb med tonartsgranskning och kallstart av ackordanalysen. Jobben provades lokalt. Ingen publicering eller fjärrkörning gjordes.
+- Sist förtydligades texten i Kom igång. I det ombyggda paketet tog analys av 90 sekunder syntetisk stereo 453 ms med två rapporterade processorkärnor och fyrfaldig CPU-broms. Det är ett enskilt Chrome-prov. Fysisk Chromebook, ChromeVox, mikrofon och faktisk minnespress återstår.
+- Efter ombygget godkändes analys och hjälp offline, jämförelse av äldre Auto och WAV med 0.18.0, båda kallstarterna samt uppdatering från 0.16.2 och 0.18.1 med 16 klipp och offlineuppspelning. Fokus, migrering, ljudenhet och grundprovet kördes också om. De 849 filerna i offlineförteckningen matchade sina SHA-256-värden. Alla 822 ljud var identiska med 0.18.1. Inklusive service worker omfattar bygget 48 396 898 byte, en ökning med 3 985 byte. Alla 850 filer i Najad-Studio-0.18.2-webb.zip verifierades mot dist.

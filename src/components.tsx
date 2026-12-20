@@ -314,6 +314,8 @@ function typeOf(s: Sound) {
 const searchText = (s: string) =>
   s
     .toLowerCase()
+    .replaceAll('♯', '#')
+    .replaceAll('♭', 'b')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
 const aliases: Record<string, string> = {
@@ -647,8 +649,8 @@ export function Library({
             {targetKey ? (
               <Btn
                 label="Visa bara kompatibla loopar"
-                title="Visa loopar i låtens tonart eller parallelltonart före anpassning"
-                aria-description="Passar direkt i låtens tonart eller parallelltonart före anpassning"
+                title="Visa ljudloopar i låtens tonart eller parallelltonart och notmönster som följer låten"
+                aria-description="Visar ljudloopar som passar utan anpassning och notmönster som följer låtens tonart."
                 aria-pressed={compatible}
                 onClick={() => {
                   if (active) {

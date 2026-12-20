@@ -18,6 +18,8 @@ import { useDialogSignal } from './components'
 
 function description(before: Song, after: Song) {
   if (before.title !== after.title) return 'Före namnbyte'
+  if (after.tracks.length > before.tracks.length && before.bpm !== after.bpm)
+    return 'Före nytt spår och tempobyte'
   if (before.tracks.length !== after.tracks.length)
     return before.tracks.length > after.tracks.length ? 'Före borttaget spår' : 'Före nytt spår'
   if (before.tonality !== after.tonality) return 'Före tonartsbyte'

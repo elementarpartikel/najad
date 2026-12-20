@@ -1,0 +1,52 @@
+.chordModes,
+.chordModes button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chordModes {
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+}
+.chordModes button {
+  color: var(--soft);
+  border: 1px solid var(--line);
+  min-height: 36px;
+  height: auto;
+  padding: 7px 12px;
+}
+.chords .chordModes button[aria-pressed='true'] {
+  background: #21444a;
+  border-color: #38746e;
+  color: var(--foam);
+}
+.chordModes span {
+  color: var(--soft);
+  margin-left: 4px;
+}
+.chordModes button svg {
+  width: 17px;
+}
+.chords button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.5;
+}
+.chords .palette button[aria-disabled='true']:hover {
+  background: #383249;
+}
+.chords .palette button:focus-visible {
+  outline-offset: -4px;
+}
+.largeRead .chords .sequence > div {
+  height: auto;
+  min-height: 87px;
+  padding-bottom: 6px;
+}
+@media (max-width: 680px), (max-height: 680px) {
+  .chordModes span {
+    display: none;
+  }
+  .chordModes {
+    margin-bottom: 10px;
+  }
+}

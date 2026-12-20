@@ -1,5 +1,5 @@
 import { compact, fitCycle } from './projectState'
-import { loopKey, validPitch } from './loopKey'
+import { loopKey, restoreLoop, validPitch } from './loopKey'
 import { drumSource } from './drumSources'
 import {
   normalizeStored,
@@ -101,7 +101,31 @@ export async function overview() {
   const store = (await db).transaction('session', 'readonly').objectStore('session')
   return new Promise<Summary[]>((resolve, reject) => {
     const req = store.getAll(IDBKeyRange.bound('info:', 'info;'))
-    req.onsuccess = () => resolve(req.result.sort((a, b) => b.changed - a.changed))
+    req.onsuccess = () => {
+      const rows: Summary[] = req.result.sort((a, b) => b.changed - a.changed)
+      if (rows.some((row) => row.id === 'legacy')) return resolve(rows)
+      // An untouched music copy never writes metadata for its original.
+      // Read the old key in this snapshot without changing it or 'active'.
+      const original = store.get(songKey('legacy'))
+      original.onerror = () => resolve(rows)
+      original.onsuccess = () => {
+        const song: Song | undefined = original.result
+        // A damaged unindexed entry must not hide the healthy indexed songs.
+        if (
+          song &&
+          typeof song.title === 'string' &&
+          Number.isFinite(song.bpm) &&
+          Array.isArray(song.tracks)
+        ) {
+          try {
+            rows.push(summary(song, 'legacy', 0))
+          } catch {
+            // Leave an unreadable original untouched.
+          }
+        }
+        resolve(rows)
+      }
+    }
     req.onerror = () => reject(req.error)
   })
 }
@@ -213,20 +237,24 @@ export async function detachSong(song: Song) {
   for (const [id, blob] of Object.entries(song.assets)) assets[id] = await detachFile(blob)
   return { ...song, assets }
 }
-function putProject(store: IDBObjectStore, p: Song, id: string, activate: boolean) {
-  // Never write the original under a different title or silently migrate it in place.
-  if (hasLegacy(p)) throw new IncompatibleProject('Öppna låten som en musikkopia först.')
-  const span = Math.max(0.001, end(p))
-  const info: Summary = {
+function summary(p: Song, id: string, changed: number): Summary {
+  const length = end(p)
+  const span = Math.max(0.001, length)
+  return {
     id,
     title: p.title,
-    changed: Date.now(),
+    changed,
     tracks: p.tracks.length,
-    seconds: (end(p) * 60) / p.bpm,
+    seconds: (length * 60) / p.bpm,
     bpm: p.bpm,
     lanes: p.tracks.slice(0, 8).map((t) => t.kind),
     layout: p.tracks.slice(0, 8).map((t) => t.clips.slice(0, 80).map((c) => [c.start / span, c.len / span])),
   }
+}
+function putProject(store: IDBObjectStore, p: Song, id: string, activate: boolean) {
+  // Never write the original under a different title or silently migrate it in place.
+  if (hasLegacy(p)) throw new IncompatibleProject('Öppna låten som en musikkopia först.')
+  const info = summary(p, id, Date.now())
   store.put(compact(p), songKey(id))
   store.put(info, 'info:' + id)
   if (activate) store.put(id, 'active')
@@ -585,7 +613,7 @@ export async function openArchive(file: Blob): Promise<Song> {
           const known = library.find((l) => l.file === s.file)
           if (!known) throw missingSound()
           if (s.loopPitch !== undefined) check(!!loopKey(known))
-          c.sound = s.loopPitch === undefined ? known : { ...known, loopPitch: s.loopPitch }
+          c.sound = restoreLoop(known, s)
         }
       } else {
         // In 0.9 an omitted velocity in an exercise could be serialized as JSON null.

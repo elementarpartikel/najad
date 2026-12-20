@@ -1,4 +1,4 @@
-# Najad Studio 0.16.2
+# Najad Studio 0.18.2
 
 Spela in, redigera och mixa musik i Chrome. Najad fungerar offline efter installationen, utan konto. Dina låtar sparas lokalt i webbläsarprofilen.
 
@@ -8,17 +8,38 @@ Spela in, redigera och mixa musik i Chrome. Najad fungerar offline efter install
 
 Välj **Mallar** till vänster eller **Arkiv → Musikmallar** för att börja med en av sex låtar. Du kan ändra alla spår. Välj **Arkiv → Öppna exempellåt** för att lyssna på *Midnattsljus*.
 
-## Prova Poly Pluck med Rain Neon
+## Hitta ackord i en egen inspelning
 
-1. Börja med en tom låt i 4/4 och lägg till **Rain Neon**. Kontrollera att låten står i **D moll** och att klippet visar **Dm**.
-2. Öppna **Ackordverktyg** och välj **D moll**, **Poly Pluck**, **Brutet ackord** och **Grundläge**. Låt **Fyrklanger** vara av.
-3. Välj **Dm – B♭ – Gm – A** under **Prova en följd** och tryck på **Lägg till ackordspår**. Lägg båda klippens början vid samma taktstreck. Spela de fyra takterna i en slinga.
+1. Spela in eller importera ljud och markera klippet. Välj **Ackord → Ackordassistent → Analysera klipp**. Du kan avbryta. Ljudet stannar på din enhet.
+2. Jämför de gula taktstrecken med anslagen i vågformen. Om inspelningen börjar med en upptakt, sätt **Första slag (ms)** där den första hela takten börjar. Tiden räknas från klippets början. Justera tempot om strecken hamnar längre och längre från slagen.
+3. Prova **Tonart för förslag** om två ackord verkar lika rimliga. Välj själv ackord eller paus i varje takt. Jämför **Bara klippet** och **Lyssna tillsammans**. Du kan byta instrument utan att göra om analysen.
+4. Lägg till kompet för takterna du ser. Om du valt ett annat tempo visar knappen att hela låten byter tempo. Välj i stället knappen för låtens BPM om du vill behålla det gamla tempot. Ångra tar bort det nya spåret och återställer eventuellt tempobyte i ett steg.
 
-Lyssna efter ciss i sista takten. Den tonen i A-dur leder vidare till D i början. I andra takten innehåller G-dur ett B som ligger en halvton från B♭ i loopen. Prova att jämföra. Tonartsanpassningen flyttar hela ljudet lika många halvtoner. Den kan därför inte byta ett enskilt ackord i en ljudinspelning.
+Analysen ändrar inget i låten. Ett tillagt komp sparas som vanliga redigerbara toner. Inspelningen behåller sin hastighet och tonhöjd. Analys och egna förslag finns bara medan rutan är öppen. Om du växlar mellan fler än tre analyserade klipp kan du behöva analysera ett klipp igen. När du ändrar tempo eller första slaget flyttas taktstrecken. Gå tillbaka till samma tempo och första slag för att få tillbaka dina egna ackord och pauser. Rutan minns upp till åtta sådana kombinationer per klipp medan den är öppen.
 
-Vid tonartsbyte följer automatiska ackordnamn de klingande tonerna. Om du redigerar tonerna så att namnet inte längre stämmer kan du ge klippet ett eget namn.
+Vid 128 spår kan du fortfarande lyssna. Frigör ett spår innan du börjar arbeta med ett nytt komp. För instrument skapade i Sampler styr tangenterna uppspelningshastigheten. Välj ackord på gehör i **Bygg själv** eftersom tonhöjden i ditt ljud kan vara en annan än tangentens.
 
-## Att prova i 0.16.2
+Välj minst en kvarts sekund ljud. En sista del av en takt kan ge ett förslag från 100 ms om det finns tillräckligt med ljud. Lyssna extra noga på korta förslag. Hela källfilen får vara högst 90 sekunder och 24 MiB i mono eller stereo. För längre filer kan du använda ljudredigeraren för att skapa ett nytt kortare ljud. Att dela på tidslinjen behåller hela källfilen.
+
+Najad letar efter en jämn puls på 50–200 BPM och använder låtens taktart. Tempot kan bli dubbelt eller hälften så snabbt. Det första hörbara slaget är inte alltid ettan i takten. Dur och moll med samma toner kan vara svåra att skilja åt. Lyssna särskilt noga på musik som växlar tempo eller har flera ackord i samma takt.
+
+## Ackordassistenten · prova Rain Neon med Poly Pluck
+
+1. Börja med en tom låt i 4/4 och lägg till **Rain Neon**. Loopen ger låten tonarten D-moll.
+2. Markera klippet. Välj **Ackord → Ackordassistent** eller **Redigera → Ackordassistent**. Du kan också byta spår och klipp i rutan.
+3. Välj **Poly Pluck** och **Brutet ackord**. Växla mellan **Bara klippet** och **Lyssna tillsammans**. Förslaget är **Dm · B♭ · Gm · A**. Lyssna på en takt med dess spelknapp. Prova **A7** i sista takten och lyssna efter hur ciss leder tillbaka till D.
+4. Välj ett eget ackord eller en paus i valfri takt. Dina val och den senaste sidan finns kvar per klipp så länge rutan är öppen. **Återställ** tar fram de ursprungliga förslagen för takterna du ser.
+5. Välj **Lägg till kompspår**. Det nya spåret börjar där det valda avsnittet börjar och får samma längd. Dubbelklicka på klippet för att ändra tonerna. Ångra tar bort hela tillägget i ett steg.
+
+Assistenten visar en möjlig tolkning per takt, räknat från klippets början. **Osäkert** betyder att flera ackord kan passa eller att det finns få tydliga toner. **Inget förslag** lämnar en paus tills du väljer själv. Ett ackord kan bytas mitt i en takt och övertoner kan lura analysen. Lyssna innan du bestämmer dig.
+
+Ackordassistenten fungerar offline för alla 123 tonartsmärkta ljudloopar och vanliga melodiska notklipp. Trummönster och omärkta biblioteksloopar saknar förberedd analys. Du kan arbeta med upp till åtta takter åt gången, sex i 5/4. Bläddra med pilarna i längre klipp. Bara den visade delen läggs till när du skapar ett spår. Om mindre än en sextondelsnot skulle höras av det första anslaget i Motrytm börjar slutackordet på slaget.
+
+Om assistenten saknas efter ett fel i offlinepaketet kan du fortsätta i **Bygg själv**. Lägg till din följd innan du stänger rutan. Anslut till nätet, välj **Kontrollera offline → Försök igen** och vänta på **Redo offline**. Öppna sedan ackordverktyget igen.
+
+Kompet är vanliga noter som följer projektets tonart. Om du senare ändrar en enskild loops tonhöjd eller byter ut den kan du öppna assistenten igen och jämföra. Dina redan sparade noter skrivs aldrig om av en ny analys.
+
+## Enkelt läge och äldre låtar
 
 - I Enkelt läge kan du markera ett klipp och välja **Redigera toner** eller **Redigera ljudklipp**. Rutnätet fäster vid åttondelar och zoom återgår till normal storlek. Dina egna inställningar kommer tillbaka när du lämnar läget.
 - När en äldre låt öppnas som musikkopia vid start skyddas originalet i Mina projekt. Gör en ändring och vänta på **Sparat lokalt** om du vill behålla kopian i Najad. Kontrollera kopian innan du raderar originalet.
@@ -27,12 +48,27 @@ Vid tonartsbyte följer automatiska ackordnamn de klingande tonerna. Om du redig
 
 1. Lägg till **Rain Neon** i en tom låt. Låten får då tonarten D-moll. Det fungerar också om du redan har lagt trummor. Du kan själv välja **Tonart** i biblioteket eller vid spelkontrollerna. Välj **Ingen tonart** om du vill förhindra det första automatiska valet.
 2. Sök efter **Marimba Groove**. Med **Auto på** visas **C → F**. Förhandslyssna och klicka på namnet eller dra in loopen. Den höjs fem halvtoner med oförändrat tempo. F-dur är parallelltonart till D-moll. De delar toner, men ackord och frasering kan ändå krocka. Prova att lyssna tillsammans.
-3. Välj **Passar direkt** för att bara se märkta loopar vars ursprungliga tonart eller parallelltonart passar utan anpassning. Stäng av filtret för att hitta andra loopar igen.
+3. Välj **Passar direkt** för att se ljudloopar som redan passar i låtens tonart eller parallelltonart. Filtret visar också de 120 melodiska notmönstren som automatiskt följer låtens tonart. Stäng av filtret för att hitta andra loopar igen.
 4. Klicka på tonarten i ljudklippet eller markera klippet och välj **Transponera loop** i verktygsraden. Prova **Auto**, **0 · originaltonart** eller ett eget värde mellan −12 och +12 halvtoner. **Provlyssna** spelar loopen. **Använd** sparar valet för det klippet. Ctrl+Z ångrar. Inga nya ljudfiler skapas.
 
 Auto för nya ljudloopar ändras i projektinställningarna. Befintliga Auto-klipp fortsätter att följa låtens tonart. Manuella värden ligger kvar. Välj **Låt även äldre tonartsmärkta loopar följa låten** om du vill anpassa tidigare projekt. På vissa äldre effektloopar följer tonhöjden tempot. En stjärna vid tonarten markerar dessa klipp.
 
-123 ljudloopar i biblioteket har tonart. Trummor, egna inspelningar och ljud utan tonartsuppgift får ingen automatisk förskjutning. Notklipp följer projektets tonart som tidigare. Stora ändringar kan påverka klangen. Använd 0.14.0 eller senare när du delar låtar med anpassade loopar. Äldre appar kan ignorera inställningen.
+123 ljudloopar i biblioteket har tonart. Trummor, egna inspelningar och ljud utan tonartsuppgift får ingen automatisk förskjutning. Notklipp följer projektets tonart som tidigare. Stora ändringar kan påverka klangen. Versioner före 0.14.0 kan ignorera inställningen.
+
+### Rättade tonarter i 0.18.1
+
+| Loop och dess effektversion | Tidigare märkning | Ny märkning |
+| --- | --- | --- |
+| Bell Motif | C | C♯ |
+| Slow Weight | D | E♭ |
+| Cathedral | A | Am |
+| Low Choir | D | Dm |
+
+Du kan söka med både **C♯** och **C#**, eller **E♭** och **Eb**. Prova att lägga till Bell Motif i en tom låt med Auto på. Låten får då C♯-dur. Väljer du C-dur sänks den nya loopen en halvton.
+
+Ett äldre Auto-klipp behåller sin tidigare transponering och fortsätter följa tonartsbyten. Tonartsnamnet på klippet visar nu vad som klingar. Klicka på det och öppna **Transponera loop**. Låt **Behåll tidigare Auto** vara valt för att behålla ljudet. Vill du byta kan du välja **Auto**, provlyssna och klicka på **Använd**. Det ändrar bara det klippet. Du kan ångra med Ctrl+Z.
+
+När du delar en låt med de nya Auto-inställningarna bör mottagaren ha minst 0.18.1. Äldre appar utgår från sin egen katalog. Om du vill att mottagaren ska höra exakt din mix kan du också skicka en WAV-fil.
 
 ## Så arbetar du med filer och ljud
 
@@ -63,7 +99,7 @@ Den lokala adressen fungerar bara på datorn som kör servern. Använd samma adr
 
 ## Installera på Chromebook
 
-Kontrollera att **Arkiv → Installera appen** visar **0.16.2** och att det står **Redo offline** innan du stänger av wifi. Om du redan använder Najad, spara först en projektfil och följ anvisningarna för uppdatering nedan.
+Kontrollera att **Arkiv → Installera appen** visar **0.18.2** och att det står **Redo offline** innan du stänger av wifi. Om du redan använder Najad, spara först en projektfil och följ anvisningarna för uppdatering nedan.
 
 1. Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome med nätverket på. Vid egen drift kan du i stället lägga innehållet i `dist` på en statisk HTTPS-webbserver som enheten når. Använd en stabil adress som slutar med snedstreck och behåll mappstrukturen.
 2. Kontrollera att servern levererar `sw.js` som JavaScript och `manifest.webmanifest` som `application/manifest+json`. Låt webbläsaren kontrollera om `sw.js` och `index.html` har ändrats. En inloggningssida eller omdirigering som ersätter en ljudfil eller ett skript kan förstöra offlinefunktionen. Zip-filen och dubbelklick på index.html kan inte installera en PWA.
@@ -74,7 +110,7 @@ Vid fel väljer du **Kontrollera offline → Försök igen** när du har nät. N
 
 ### Uppdatera från tidigare versioner
 
-Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.16.2** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
+Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.18.2** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
 
 ### Prova utan wifi
 
@@ -173,7 +209,7 @@ Bearbetningen görs lokalt i mono efter inspelningen. Använd en ensam röst uta
 
 ### Ackordverktyg
 
-Välj **Ackord**. Klicka på en ackordruta för att lyssna och på plus för att lägga till. Prova gärna **C – G – Am – F** i C-dur. Förslagen ersätter följden i verktyget. Varje ackord får en takt. Använd pilarna för att flytta och papperskorgen för att ta bort en takt. Tonart, fyrklanger och vändning gäller nya ackord. Instrument och spelsätt gäller hela följden.
+Välj **Ackord → Bygg själv**. Klicka på en ackordruta för att lyssna och på plus för att lägga till. Prova gärna **C – G – Am – F** i C-dur. Förslagen ersätter följden i verktyget. Varje ackord får en takt. Använd pilarna för att flytta och papperskorgen för att ta bort en takt. Tonart, fyrklanger och vändning gäller nya ackord. Instrument och spelsätt gäller hela följden.
 
 Välj **Lyssna på följden** och sedan **Lägg till ackordspår**. Följden börjar vid spelhuvudet. Dubbelklicka för att redigera noterna i pianorullen. Du kan skapa flera klipp för längre följder. Ett klipp rymmer åtta takter eller sex i 5/4.
 

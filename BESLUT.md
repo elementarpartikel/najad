@@ -160,3 +160,42 @@ Vid konvertering av äldre arkiv får skydd av automatiskt ärvda rubriker före
 - Vi ändrar gränsdragningen från 0.16.1 för negativ MIDI-justering. Det går inte att avgöra om en kort ton under inräkningen var ett prov eller ett avsett tidigt anslag. Vi behåller den när den justerade tiden ligger i tagningen. Ett faktiskt stopp under inräkningen lämnar ändå föregående klipp orört. Ny tagning kan ångras. Positiv justering begränsas individuellt vid start, så tidiga omtag behåller sin ordning och senare toner får tillbaka hela justeringen.
 - Enkelt läge använder magnet, ett halvt fjärdedelsslag och normal zoom medan kontrollerna är dolda. Egna val finns kvar när man lämnar läget. På ett ändrat ackordklipp med osäker analys visar notbladet Redigerade ackord tills en säker rubrik finns.
 - De två befintliga CI-jobben delar nu på webbläsarproven. Båda delarna körs fortfarande av `npm test` lokalt och den separata studiosviten körs som förut. Behåll 30 minuter per jobb tills det finns mätningar från GitHub.
+
+## 0.17.0 · Förslag till komp utan nät
+
+- Assistenten delar dialog med det manuella ackordverktyget. Den som bara vill bygga ackord kan fortsätta som tidigare. En ny låt öppnas med samma tomma tidslinje. Det går att växla mellan Bygg själv och Ackordassistent utan att tappa den manuella följden. Valen i assistenten hör till det aktuella klippet och behålls när man bläddrar mellan dess delar. Ett annat klipp startar en ny analys.
+- Vi räknar ut tonprofilerna på utvecklingsdatorn och checkar in dem med koden vid nästa publicering. Vanliga byggen kontrollerar att profiler, analysfunktion och källjud hör ihop. Detta håller Chrome, ljudavkodning och spektralanalys utanför den ordinarie byggkedjan på Netlify och utanför analysen på användarens dator. Inga nya ljud eller driftsberoenden har tillkommit.
+- Ett klipp får ett förslag per takt räknat från klippets start. En kort avslutning behåller sin längd på tidslinjen. Motrytm får ett anslag på slaget om hela den sista delen tar slut före eller vid första motslaget. Större klipp delas upp i högst åtta takter per val, inom projektformatets gräns på 32 fjärdedelsslag. Användaren lägger bara till den del som visas.
+- När flera tolkningar ligger nära kan man prova ett alternativ direkt. På svagt underlag visar vi osäkerhet eller lämnar en paus. Antalet takter med förslag säger inget om musikalisk träffsäkerhet. Egen inspelad ljudsignal, tempoanalys och ackordbyten inom samma takt ligger utanför denna version.
+- Komp sparas som vanliga noter på ett nytt spår. Originalklippet och projektformatet förblir oförändrade. Förlyssningen spelar de två klippens ljud med gemensam start. Spårens mix, effekter och övrigt arrangemang hörs vid ordinarie uppspelning.
+
+## 0.17.1 · Jämförelse, avbrott och korta slutackord
+
+- Egna ackord och sidval hör till respektive klipp medan dialogen är öppen. Instrument och spelsätt gäller hela verktyget. Lägg till kompspår sparar den synliga delen som tidigare. Ingen ny projektdata eller permanent historik över provlyssningar tillkommer.
+- Om mindre än en sextondelsnot återstår av första motslaget får det sista ackordet börja på slaget. Vid exakt tre fjärdedels slag behålls motslaget. Detta är en musikalisk avvägning. Att förlänga klippet skulle ändra arrangemanget.
+- Ett avbrutet ljudprov får avbryta sina egna hämtningar. Färdiga buffertar återanvänds. Instrumentförberedelse och vanlig uppspelning delar fortfarande väntande hämtningar. En avkodning som redan startat i webbläsaren kan slutföras i bakgrunden.
+- Assistentens kod och tonprofiler laddas först när verktyget väljs. Den lilla stilmallen ingår i huvudstilen så att en separat misslyckad stilhämtning inte kan förstöra återöppning efter reparation. Ett fel vid första öppningen lämnar Bygg själv tillgängligt. Ny dialog försöker igen utan att tvinga fram omladdning eller riskera osparad musik.
+- Vid en gräns stannar fokus på den nyss använda knappen. Åtgärden spärras även för upprepade tangenttryck. Flytta följer med ackordet. Vid borttagning går fokus till ett kvarvarande ackord eller första plusknappen.
+
+## 0.18.0 · Analys där musiken redan finns
+
+- Lägg analysen av egna ljud i Ackordassistenten. Låt användaren starta och avbryta den. Inget ljud skickas iväg och ingen analys körs vid import, start eller vanlig uppspelning. Befintliga bibliotekssvar och läsning av noter finns kvar.
+- Visa en möjlig puls, första slag, tonart och ett ackord per takt. En tydlig puls får styra provlyssningen från början. Vid tveksam puls används låtens BPM. Taktarten hämtas ur projektet. Första anslaget kan vara en upptakt, så visa taktstrecken och låt användaren korrigera start och tempo.
+- Najad har ett tempo för hela låten. Ett annat tempo i assistenten gäller först bara för förlyssning. Om användaren väljer det vid infogning anger knappen tempobytet och hela ändringen går att ångra tillsammans. En tonart i analysen får bara påverka förslagen. En användare ska kunna prova komp utan att transponera en pågående låt.
+- Begränsa hela källfilen till 24 MiB och 90 sekunder mono eller stereo. Web Audio behöver avkoda hela filen även om ett klipp är kortare. Överför bara valt utsnitt till en tillfällig arbetstråd. Spara högst tre analysprofiler och låt användarens val överleva ny analys medan rutan är öppen. Projektformatet är oförändrat.
+
+## 0.18.1 · Rättade tonarter med bevarad uppspelning
+
+- Utgå från klingande ljud vid ursprungligt tempo. Jämför två mätmetoder med källnamn, tonernas fördelning, harmonik och motsvarande effektversion. En annan skala med högre träff räcker inte för att ändra en tonart. Behåll märkningen om materialet lika gärna kan vara lånade ackord, en dominant eller övertoner.
+- Fyra par korrigeras i katalogen. Bell Motif har C♯, F och G♯. Slow Weight har tydlig E♭ och B♭ och behåller den ursprungliga uppgiften om dur eftersom tersen är osäker. Cathedral har A, C och E. Low Choir har D, F och A. För de två sistnämnda ändras därför dur till moll. Källnamn och ljudfiler förblir orörda.
+- Befintliga Auto-klipp ska klinga likadant även om användaren byter låtens tonart senare. Ett fast antal halvtoner skulle låsa den rörliga anpassningen. Behåll därför varje äldre klipps sparade referens. Visad tonart och ackordanalys utgår från det verkliga ljudet. Ge användaren ett tydligt val i Transponera loop. Ingen tyst omskrivning av sparade låtar, versioner eller anslutna filer.
+- Behåll det befintliga filformatet. Ny Auto i ett rättat klipp kräver minst 0.18.1 för likadan anpassning hos mottagaren. Äldre appar slår upp sin tidigare katalog vid läsning. WAV ger samma färdiga mix oavsett mottagarens version.
+- Sökfältet accepterar samma ♯ och ♭ som visas vid ljuden. Ta bort nedärvd Am-märkning på de 24 trummönstren. Trumrader beskriver instrument och kan inte användas för att sluta sig till tonart.
+
+## 0.18.2 · Egna val hör till en bestämd del av ljudet
+
+- När användaren flyttar första slaget eller ändrar tempot kan samma taktnummer avse en annan ackordväxling. Spara sidläge och egna ackord per klipp, tempo och starttid inom dialogen. Då går det att jämföra och byta tillbaka. Spara högst åtta använda indelningar per klipp. Inmatning i ett fält förbrukar ingen plats i sig. Förändrad tonart behåller samma tider. Visa bara avvikande val som egna.
+- Samplerns grundtangent är en hastighetsreferens. Användaren får välja ackord själv tills det finns stöd för att analysera hur ett sådant instrument faktiskt låter. Att gissa originaltonen från grundtangenten skulle även ge fel för ostämda ljud.
+- Samma tidskrav i millisekunder gäller alla inspelningar oavsett tempo. Bibliotekets grövre profiler behåller sin egen halvslagsgräns. Filtret Passar direkt följer hur mönstren spelas. Det kräver inga nya källtonarter för mönster som saknar märkning.
+- Vid 128 spår behåll möjligheten att lyssna och visa före redigering att inget nytt spår får plats. Ingen automatisk radering eller överskrivning. Egna val i dialogen försvinner vid stängning.
+- Visa ett saknat äldre projektindex genom att läsa originalet i samma transaktion. Läsning ska varken byta startprojekt eller skriva om ett äldre original. Vi vet inte hur vanligt det kombinerade databasfallet är.

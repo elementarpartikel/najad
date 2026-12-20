@@ -10,6 +10,7 @@ import { region } from './wave'
 const riff = { ...presets.find((s) => s.name === 'Elgitarr ren')!, name: 'Gitarriff', preset: false }
 const strings = [40, 45, 50, 55, 59, 64]
 const frequency = (n: number) => 440 * 2 ** ((n - 69) / 12)
+const playbackError = 'Ljudenheten kunde inte starta. Kontrollera ljudinställningarna.'
 export function Guitar({
   p,
   current,
@@ -41,6 +42,7 @@ export function Guitar({
   const sample = example?.sound ?? riff
   const asset = p.assets[sample.file ?? sample.sampler?.file ?? '']
   const referenceTone = useRef<OscillatorNode | undefined>(undefined)
+  const referenceRequest = useRef(0)
   const nearest = hz ? Math.round(69 + 12 * Math.log2(hz / 440)) : 0
   const cents = hz ? Math.round(1200 * Math.log2(hz / frequency(nearest))) : 0
   function off() {
@@ -63,7 +65,7 @@ export function Guitar({
   function audioFailed() {
     disconnect()
     preview(false)
-    info('Ljudenheten kunde inte starta. Kontrollera ljudinställningarna.')
+    info(playbackError)
   }
   // React effects can also run after the device was closed or disconnected.
   function withAudio(setup: () => void | (() => void)) {
@@ -76,14 +78,18 @@ export function Guitar({
     }
   }
   async function connect() {
-    try {
-      audio.unlock()
-    } catch {
-      audioFailed()
-      return
-    }
     wait(true)
     info('')
+    try {
+      await audio.runningDevice()
+    } catch {
+      if (mounted.current) {
+        wait(false)
+        audioFailed()
+      }
+      return
+    }
+    if (!mounted.current) return
     try {
       const stream = await navigator.mediaDevices.getUserMedia(microphone)
       if (!mounted.current) {
@@ -92,6 +98,14 @@ export function Guitar({
       }
       source.current = stream
       stream.getAudioTracks()[0].onended = disconnect
+      // The audio device may have been suspended during the permission prompt.
+      try {
+        await audio.runningDevice()
+      } catch {
+        if (source.current === stream) audioFailed()
+        return
+      }
+      if (source.current !== stream) return
       mic(stream)
     } catch {
       disconnect()
@@ -103,7 +117,7 @@ export function Guitar({
   useEffect(
     withAudio(() => {
       if (!live) return
-      const ac = audio.unlock(),
+      const ac = audio.device(),
         input = ac.createMediaStreamSource(live),
         analyser = ac.createAnalyser()
       analyser.fftSize = tunerWindow(ac.sampleRate)
@@ -127,7 +141,7 @@ export function Guitar({
   useEffect(
     withAudio(() => {
       if (!active) return
-      const input = audio.unlock().createGain()
+      const input = audio.device().createGain()
       testInput.current = input
       return () => {
         input.disconnect()
@@ -139,16 +153,28 @@ export function Guitar({
   useEffect(
     withAudio(() => {
       if (!live || !monitor) return
-      const stream = audio.unlock().createMediaStreamSource(live)
-      stream.connect(testInput.current!)
-      return () => stream.disconnect()
+      const ac = audio.device()
+      const stream = ac.createMediaStreamSource(live)
+      let alive = true
+      void audio
+        .runningDevice(ac)
+        .then(() => {
+          if (alive) stream.connect(testInput.current!)
+        })
+        .catch(() => {
+          if (alive) audioFailed()
+        })
+      return () => {
+        alive = false
+        stream.disconnect()
+      }
     }),
     [live, monitor],
   )
   useEffect(
     withAudio(() => {
       if (!active) return
-      const ac = audio.unlock(),
+      const ac = audio.device(),
         input = testInput.current!,
         out = ac.createGain()
       out.gain.value = 0.28 * p.master
@@ -170,16 +196,18 @@ export function Guitar({
     withAudio(() => {
       if (!test) return
       const input = testInput.current!
-      const loop = audio.unlock().createBufferSource()
+      const ac = audio.device()
+      const loop = ac.createBufferSource()
       let alive = true,
         started = false
       // A cut pattern can cross the original loop boundary. Render just the
       // excerpt in that case. Recordings use native loop points to avoid a copy.
       const cut = example && sample.beats && example.len < sample.beats
       const buffer = cut ? region(example, p) : audio.source(sample, p)
-      buffer
-        .then((buffer) => {
+      Promise.all([buffer, audio.runningDevice(ac)])
+        .then(([buffer]) => {
           if (!alive) return
+          if (ac.state !== 'running') return audioFailed()
           loop.buffer = buffer
           loop.loop = true
           let start = 0
@@ -205,7 +233,7 @@ export function Guitar({
         .catch(() => {
           if (!alive) return
           preview(false)
-          info('Kunde inte provspela klippet.')
+          info(ac.state === 'running' ? 'Kunde inte provspela klippet.' : playbackError)
         })
       return () => {
         alive = false
@@ -216,24 +244,31 @@ export function Guitar({
     [test, example, sample, asset, p.bpm, p.tonality, p.meter],
   )
   function stopReference() {
+    referenceRequest.current++
     referenceTone.current?.stop()
     referenceTone.current = undefined
   }
   useEffect(() => stopReference, [p.master])
-  function reference(n: number) {
+  async function reference(n: number) {
     stopReference()
     if (!p.master) return
-    const ac = audio.unlock(),
-      osc = ac.createOscillator(),
-      gain = ac.createGain()
-    const now = ac.currentTime
-    osc.frequency.value = frequency(n)
-    gain.gain.setValueAtTime(0.085 * p.master, now)
-    gain.gain.exponentialRampToValueAtTime(0.0001 * p.master, now + 1.25)
-    osc.connect(gain).connect(ac.destination)
-    osc.start()
-    referenceTone.current = osc
-    osc.stop(now + 1.25)
+    const request = referenceRequest.current
+    try {
+      const ac = await audio.runningDevice()
+      if (referenceRequest.current !== request) return
+      const osc = ac.createOscillator(),
+        gain = ac.createGain()
+      const now = ac.currentTime
+      osc.frequency.value = frequency(n)
+      gain.gain.setValueAtTime(0.085 * p.master, now)
+      gain.gain.exponentialRampToValueAtTime(0.0001 * p.master, now + 1.25)
+      osc.connect(gain).connect(ac.destination)
+      osc.start()
+      referenceTone.current = osc
+      osc.stop(now + 1.25)
+    } catch {
+      if (referenceRequest.current === request) audioFailed()
+    }
   }
   return (
     <div className="stage guitarLab">
@@ -334,10 +369,10 @@ export function Guitar({
             key={n}
             title="Lyssna på strängen"
             aria-pressed={nearest === n}
-            onClick={withAudio(() => {
+            onClick={() => {
               info('')
-              reference(n)
-            })}
+              void reference(n)
+            }}
           >
             {noteName(n)}
           </button>

@@ -15,7 +15,7 @@ import {
 import { createRoot } from 'react-dom/client'
 import { projectReducer, projectState, withTrack, fitCycle, soundFiles } from './projectState'
 import { useDragReset } from './drag'
-import { needsRecovery, checkCurveLimits } from './projectLimits'
+import { needsRecovery, checkCurveLimits, maxTracks } from './projectLimits'
 import { protectSource, lockProject, ProjectInUse } from './projectLock'
 import {
   PanelsTopLeft,
@@ -93,7 +93,7 @@ import {
 } from './music'
 import { Btn, Range, Library, Modal, tint, icons, ErrorBoundary } from './components'
 import { BarNumbers, TrackClips, useClipActions } from './timeline'
-import { adaptLegacy, librarySound, loopKey, loopLabel, withFirstKey } from './loopKey'
+import { adaptLegacy, librarySound, loopKey, clipKeyLabel, withFirstKey } from './loopKey'
 import { LoopPitchDialog, LoopSettings } from './loopPitch'
 import { patternTitle, editedPattern } from './patternTitle'
 import * as audio from './audio'
@@ -206,6 +206,7 @@ function Studio({
   const [taking, protect] = useState(false)
   const access = useAccess()
   const [unsaved, dirty] = useState(false)
+  const [effectRequest, requestEffects] = useState(0)
   const [fx, effectsView] = useState(false),
     [advancedDivision, divide] = useState(0.5)
   const [book, openBook] = useState(false)
@@ -227,6 +228,7 @@ function Studio({
     openBook(false)
     effectsView(effects)
     show(open)
+    if (open && effects) requestEffects((n) => n + 1)
     if (open && !effects) setLibraryStart((prev) => ({ group, request: prev.request + 1 }))
     if (effects && !current && p.tracks.length) focus(p.tracks[0].id)
   }
@@ -595,8 +597,8 @@ function Studio({
     return false
   }
   function canAdd(t?: Track) {
-    if (!t && p.tracks.length >= 128)
-      return explainLimit('Låten har redan 128 spår. Ta bort ett spår eller använd ett befintligt spår.')
+    if (!t && p.tracks.length >= maxTracks)
+      return explainLimit(`Låten har redan ${maxTracks} spår. Ta bort ett spår eller använd ett befintligt spår.`)
     if (t && t.clips.length >= 2000) return explainLimit('Spåret rymmer 2 000 klipp. Välj ett annat spår.')
     return true
   }
@@ -763,13 +765,25 @@ function Studio({
   function add(
     sound: Sound,
     t?: Track,
-    at = cursor.current,
+    at: number | { part: Clip; bpm: number } = cursor.current,
     asset?: Blob,
     guitar?: { amp?: Amp },
     delay = 0,
   ) {
     if (record || !canAdd(t)) return false
-    const c = clip(librarySound(sound, p), at, p.bpm)
+    const base = typeof at === 'number' || at.bpm === p.bpm ? p : tempo(p, at.bpm)
+    const c =
+      typeof at === 'number'
+        ? clip(librarySound(sound, p), at, p.bpm)
+        : clip(sound, at.part.start, base.bpm, at.part.len)
+    if (typeof at !== 'number' && base !== p) {
+      // Changing tempo moves adjacent cuts together. Anchor the backing to the
+      // adjusted source and commit tempo and backing as a single undoable edit.
+      const source = base.tracks.find((t) => t.clips.some((x) => x.id === at.part.id))
+        ?.clips.find((x) => x.id === at.part.id)
+      if (!source) return false
+      c.start = source.start + Math.max(0, at.part.offset - source.offset)
+    }
     const trim = (delay * p.bpm) / 60
     if (trim < 0) c.start -= trim
     if (trim > 0 && c.len > trim + 0.01) {
@@ -790,8 +804,8 @@ function Studio({
     const edited = { ...dest, ...guitar, clips: [...dest.clips, c] }
     if (
       !commit({
-        ...withFirstKey(p, sound),
-        tracks: t ? p.tracks.map((a) => (a === t ? edited : a)) : [...p.tracks, edited],
+        ...withFirstKey(base, sound),
+        tracks: t ? base.tracks.map((a) => (a === t ? edited : a)) : [...base.tracks, edited],
         assets: asset ? { ...p.assets, [sound.sampler?.file ?? sound.file!]: asset } : p.assets,
       })
     )
@@ -1714,7 +1728,7 @@ function Studio({
                   disabled={blocked}
                   onClick={() => dialog('tune')}
                 >
-                  {loopLabel(chosen.sound, p)}
+                  {clipKeyLabel(chosen.sound, p)}
                 </Btn>
               )}
               {chosen?.sound.file && (
@@ -2079,6 +2093,7 @@ function Studio({
         )}
         {panel && !book && fx && (
           <Effects
+            request={effectRequest}
             tracks={p.tracks}
             current={current ?? p.tracks[0]}
             choose={(id) => {
@@ -2321,9 +2336,14 @@ function Studio({
           <Templates create={(song) => void newProject(song)} />
         </Modal>
       )}
-      {mode === 'chords' && (
+      {(mode === 'chords' || mode === 'harmony') && (
         <Modal title="Ackordverktyg" close={close} large>
-          <Chords p={p} add={(s) => add(s)} />
+          <Chords
+            p={p}
+            chosen={chosen}
+            startAssistant={mode === 'harmony'}
+            add={(s, at) => add(s, undefined, at)}
+          />
         </Modal>
       )}
       {mode === 'vocals' && (
@@ -2482,6 +2502,10 @@ function Studio({
             >
               <Clipboard />
               Klistra in <kbd>Ctrl V</kbd>
+            </button>
+            <button onClick={() => dialog('harmony')}>
+              <AudioWaveform />
+              Ackordassistent
             </button>
             <button onClick={() => dialog('groups')}>
               <Layers3 />
@@ -3109,9 +3133,13 @@ function Studio({
           </p>
           <p>
             Välj tonart i ljudbiblioteket eller lägg in en ljudloop med tonart först. Auto anpassar nya
-            loopar. I D-moll blir till exempel en loop i C-dur till F-dur. Passar direkt visar loopar som
-            redan har samma skala. Klicka på klippets tonart för att provlyssna och ändra i halvtoner utan att
-            skapa en ny ljudfil. En stjärna vid tonarten betyder att ett äldre klipp följer tempot i tonhöjd.
+            loopar. I D-moll blir till exempel en loop i C-dur till F-dur. Passar direkt visar ljudloopar
+            som redan har samma skala och melodiska notmönster som följer låtens tonart.
+          </p>
+          <p>
+            Klicka på klippets tonart för att lyssna och ändra i halvtoner. En stjärna betyder att
+            tonhöjden följer tempot. Behåll tidigare Auto bevarar ljudet i äldre klipp vars tonartsuppgift
+            har rättats. Välj Auto för att använda den rättade uppgiften.
           </p>
           <p>
             Öppna ett instrument och välj MIDI för att spela med ett anslutet USB-keyboard. Tillåt MIDI i
@@ -3135,8 +3163,18 @@ function Studio({
             Stoppa inom fem minuter.
           </p>
           <p>
-            Välj Mallar till vänster för att börja med färdiga spår. Ackord skapar redigerbara noter. I Sång
-            kan du spela in, korrigera tonhöjd och jämföra före och efter.
+            Välj Mallar till vänster för att börja med färdiga spår. I Sång kan du spela in, korrigera
+            tonhöjd och jämföra före och efter.
+          </p>
+          <p>
+            Markera ett klipp och välj Ackord → Ackordassistent. Lyssna på föreslagna ackord, byt dem takt
+            för takt och lägg till ett redigerbart kompspår. För egna inspelningar och importerade ljud
+            väljer du Analysera klipp. Hela ljudfilen får vara högst 90 sekunder och 24 MiB. Analysen sker
+            på din enhet.
+          </p>
+          <p>
+            När du ändrar tempo eller första slaget flyttas taktstrecken. Byt tillbaka för att få fram
+            dina egna ackord igen. Rutan minns upp till åtta taktindelningar per klipp tills du stänger den.
           </p>
           <p>
             Dra från en tom yta eller håll Skift och klicka för att markera flera klipp. Ctrl + A markerar

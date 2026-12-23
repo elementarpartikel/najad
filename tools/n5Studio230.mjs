@@ -134,9 +134,14 @@ try {
   await cutoff.focus()
   await page.keyboard.down('f')
   await lit(4)
+  const key = page.locator('.keyboard button').filter({ has: page.locator('b', { hasText: /^F$/ }) })
+  assert.equal(await key.getAttribute('aria-pressed'), 'true')
   await click('Stoppa låten')
   await lit(0)
-  const key = page.locator('.keyboard button').filter({ has: page.locator('b', { hasText: /^F$/ }) })
+  // Session cleanup releases the keyboard in a separate React effect.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  )
   assert.equal(await key.getAttribute('aria-pressed'), 'false')
   const box = await key.boundingBox()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height - 6)

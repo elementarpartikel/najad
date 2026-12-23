@@ -28,13 +28,14 @@ import {
   trackKind,
 } from './music'
 import { hasLegacy, musicCopy } from './legacy'
+import { clearMicDrafts, clearSavedMicDrafts } from './micDraft'
 import { version } from '../package.json'
 
 import type { Link } from './projectFiles'
 import { voiceByName } from './bank'
 import { synthVoice } from './synth'
 
-const db = new Promise<IDBDatabase>((resolve, reject) => {
+export const db = new Promise<IDBDatabase>((resolve, reject) => {
   const req = indexedDB.open('najad-studio', 1)
   req.onupgradeneeded = () => req.result.createObjectStore('session')
   req.onsuccess = () => resolve(req.result)
@@ -227,6 +228,7 @@ export function removeLocal(id: string, active: string) {
       store.delete('info:' + id)
       store.delete(songKey(id))
       store.delete(versionRange(id))
+      clearMicDrafts(store, id)
     }
   })
 }
@@ -298,7 +300,9 @@ function checkLocalWrite(p: Song) {
 function putProject(store: IDBObjectStore, p: Song, id: string, activate: boolean) {
   checkLocalWrite(p)
   const info = summary(p, id, Date.now())
-  store.put({ ...compact(p), tracks: storedTracks(p.tracks) }, songKey(id))
+  const saved = compact(p)
+  store.put({ ...saved, tracks: storedTracks(saved.tracks) }, songKey(id))
+  clearSavedMicDrafts(store, id, saved.assets)
   store.put(info, 'info:' + id)
   if (activate) store.put(id, 'active')
 }
@@ -425,14 +429,34 @@ export async function readVersion(id: string, v: Revision): Promise<Song> {
 // Keep ordinary files readable in older versions. Dense arrangements can share immutable
 // patterns by referring to a previous full sound in track order. Never expand nested references.
 const maxHeader = 16_000_000
+// Only known writers that could re-export a newer local song get an exception.
+// 0.10.3 introduced appVersion. Before 0.21, writers copied Song.version as-is.
+const v1Writers = new Set([
+  '0.10.3',
+  ...Array.from({ length: 10 }, (_, i) => '0.11.' + i),
+  '0.12.0', '0.12.1', '0.12.2', '0.12.3',
+  '0.13.0', '0.13.1',
+  '0.14.0', '0.14.1',
+  '0.15.0', '0.15.1',
+  '0.16.0', '0.16.1', '0.16.2',
+  '0.17.0', '0.17.1',
+  '0.18.0', '0.18.1', '0.18.2', '0.18.3',
+  '0.19.0', '0.19.1',
+  '0.20.0', '0.20.1', '0.20.2',
+])
+function writerLimit(writer: string) {
+  if (v1Writers.has(writer)) return 1
+  if (writer === '0.21.0' || writer === '0.21.1') return 2
+  if (writer === '0.22.0' || writer === '0.22.1') return 3
+  return 5
+}
 // Use the oldest reader that can reproduce the mix. Local songs stay at version 1.
-function archiveVersion(song: Omit<Song, 'assets'>, writer?: string) {
-  const supports = (since: string) => !writer || writer.localeCompare(since, 'en', { numeric: true }) >= 0
+function archiveVersion(song: Omit<Song, 'assets'>, limit = 5) {
   // Older file readers and writers reject this target, including disabled or dormant curves.
   if (song.tracks.some((t) => t.automation?.Filterfrekvens !== undefined)) return 5
-  if (supports('0.23.0') && song.tracks.some((t) => t.instrument !== undefined)) return 4
-  if (supports('0.22.0') && (song.returns !== undefined || song.tracks.some((t) => t.sends !== undefined)))
-    return 3
+  if (limit >= 4 && song.tracks.some((t) => t.instrument !== undefined)) return 4
+  if (limit >= 3 && (song.returns !== undefined || song.tracks.some((t) => t.sends !== undefined))) return 3
+  if (limit < 2) return 1
   const mixed = song.tracks.some((t) =>
     t.clips.some((c) => c.mix !== undefined || c.comp !== undefined || c.takeLead !== undefined),
   )
@@ -792,10 +816,11 @@ export async function openArchive(file: Blob): Promise<Song> {
       )
     }
   }
-  // An older app can re-export a local song with intact but unknown track
+  // An older app can re-export a local song with intact but unknown clip or track
   // settings. Accept only the version that writer would have chosen.
   check(
-    song.version === archiveVersion(p) || (knownVersion && song.version === archiveVersion(p, appVersion)),
+    song.version === archiveVersion(p) ||
+      (knownVersion && song.version === archiveVersion(p, writerLimit(appVersion))),
   )
   p.version = 1
   check(end(p) < 100000)

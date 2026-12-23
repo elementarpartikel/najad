@@ -448,6 +448,7 @@ footer {
 }
 .keyboard button,
 .padBoard button {
+  transition: none;
   flex-direction: column;
   touch-action: none;
   gap: 5px;

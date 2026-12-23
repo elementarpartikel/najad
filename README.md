@@ -1,4 +1,4 @@
-# Najad Studio 0.24.2
+# Najad Studio 0.24.3
 
 Spela in, redigera och mixa musik i Chrome. Najad fungerar offline efter installationen, utan konto. Dina låtar sparas lokalt i webbläsarprofilen.
 
@@ -10,6 +10,8 @@ Välj **Mallar** till vänster eller **Arkiv → Musikmallar** för att börja m
 
 ## Spela Najad N-5
 
+För snabbast respons, använd högtalarna eller hörlurar med sladd. Med fokus på **Förinställning N-5** kan du spela med tangenterna på klaviaturen och byta klang med piltangenterna. Håll **Skift** när du drar ett reglage för att finjustera. På skjutreglagen för tid motsvarar en pixel då en millisekund.
+
 1. Välj **Spela instrument → N-5**. Håll A, D och G samtidigt i **Varm stråkklang** och dra ratten **Frekvens** uppåt. Du kan också spela med flera fingrar på skärmen eller ansluta ett MIDI-klaviatur med hållpedal via **MIDI**.
 2. Välj **Kort pluck** eller **Bas** för att prova andra ljud. Ställ in oscillatorerna, subbasen och bruset. Volymkurvan formar tonens styrka och filterkurvan styr hur ljus den är under tiden den klingar.
 3. **Skapa N-5-spår** sparar klangen och instrumentvolymen även när du bara har provspelat. Klicka på spårets instrumentikon för att öppna det igen. Finns det musik i låten kan du öva med **Spela med låten** utan att skriva in noter.
@@ -17,6 +19,8 @@ Välj **Mallar** till vänster eller **Arkiv → Musikmallar** för att börja m
 5. N-5 har fem röster per spår. Klipp och livespel delar röster och effekter. Prova **Fx → Chorus** och **Mixer → Delade effekter → Rum**. Med **Spårmeny → Duplicera spår** kan du göra en andra klang av samma noter.
 
 ### Spela in ett filtersvep
+
+När du flyttar en punkt med nedhållen piltangent räcker en ångring för hela rörelsen. Med fokus i automationsbanan eller på ett mixerreglage kan du trycka Delete eller Backspace utan att ta bort markerade klipp i låten.
 
 1. Öppna ett N-5-klipp med **F2**. Välj **Pålägg** om du vill spela med de befintliga tonerna. Välj **Spela in filter** och tryck sedan på **Spela in**.
 2. Efter inräkningen drar du **Ljushet** i Enkelt eller **Frekvens** i Studie eller Avancerat. Du kan spela nya toner samtidigt eller låta klippet spela som det är. När funktionen är på styr du filtret för hand under tagningen.
@@ -280,6 +284,12 @@ Dubbelklicka på ett ljudklipp. Välj att behålla, tysta eller klippa bort mark
 Öppna mastering på masterkanalen i mixern, klicka på **Master** vid huvudvolymen eller välj **Exportera → Välj mastering**. Välj Balanserad, Pop, Varm, Dans eller Tal. Provlyssna på upp till åtta takter från markören. Växla mellan Före och Efter medan musiken spelar och justera styrkan. **Använd mastering** sparar profilen i låten. Stäng av mastering i samma fönster för att återgå till originalmixen.
 
 Profilerna använder EQ, kompressor och mjuk toppbegränsning på stereomixen. **Automatisk nivå vid WAV-export** justerar den färdiga filens högsta samplingsvärde mot −1 dBFS med högst 12 dB höjning. Detta är toppnormalisering. Det garanterar inte samma upplevda ljudstyrka mellan låtar. Uppspelningen i studion inkluderar profilen, medan den slutliga nivåjusteringen sker först vid export.
+
+### Om fliken stängs under en mikrofoninspelning
+
+Najad försöker spara ljudet i delar lokalt under inspelning av röst, instrument och gitarr. När projektet med inspelningen har sparats lokalt försvinner den tillfälliga kopian. Om fliken stängs innan dess kan en kopia ligga kvar i samma webbläsarprofil. Den kan vara ofullständig. Om inga ljuddelar hunnit sparas eller om lagringsutrymmet tagit slut kan kopian saknas.
+
+Välj **Arkiv → Avbrutna inspelningar**. Hämta filen, lyssna på den och lägg in den i rätt låt med **Arkiv → Importera ljud**. Kontrollera att ljudet finns där innan du väljer **Ta bort kopian**. En hämtning raderar inget. När ett helt lokalt projekt raderas tar Najad även bort dess räddningskopior. På delade datorer kan den som använder samma profil komma åt kvarvarande ljud.
 
 ### Sångstudio
 

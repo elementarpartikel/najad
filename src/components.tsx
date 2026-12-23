@@ -1,4 +1,5 @@
 import { useProfileList } from './profileList'
+import type { LiveValue } from './liveValue'
 import {
   Component,
   useLayoutEffect,
@@ -7,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   memo,
   type RefObject,
   type CSSProperties,
@@ -782,12 +784,27 @@ export function Library({
     </aside>
   )
 }
+function PlayKey({
+  midiKeys,
+  note,
+  pressed,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  label: string
+  midiKeys: LiveValue<number[]>
+  note: number
+  pressed: boolean
+}) {
+  const midi = useSyncExternalStore(midiKeys.subscribe, () => midiKeys.read().includes(note))
+  return <Btn {...props} aria-pressed={pressed || midi} />
+}
+
 export function Keyboard({
   sessionId,
   audition,
   power,
   input,
-  midiKeys = [],
+  midiKeys,
   sound,
   p,
   base,
@@ -802,7 +819,7 @@ export function Keyboard({
   sessionId: number
   audition?: number
   input: import('./audio').KeyInput
-  midiKeys?: number[]
+  midiKeys: LiveValue<number[]>
   enter: (n: number, stamp?: number) => void
   leave: (n: number, stamp?: number) => void
   fail: () => void
@@ -864,7 +881,7 @@ export function Keyboard({
       e.ctrlKey ||
       e.altKey ||
       e.metaKey ||
-      e.target instanceof HTMLSelectElement ||
+      (e.target instanceof HTMLSelectElement && !e.target.hasAttribute('data-play-keys')) ||
       (e.target instanceof HTMLInputElement && e.target.type !== 'range')
     )
       return
@@ -904,12 +921,14 @@ export function Keyboard({
         const left = ((white - (black ? 0.31 : 0)) * 100) / 15
         if (!black) white++
         return (
-          <Btn
+          <PlayKey
             key={n}
             className={black ? 'black' : ''}
             style={drum ? {} : { left: left + '%' }}
             label={'Spela ' + caption}
-            aria-pressed={down.includes(n) || midiKeys.includes(n)}
+            midiKeys={midiKeys}
+            note={n}
+            pressed={down.includes(n)}
             onPointerDown={(e) => {
               if (e.button !== 0) return
               e.currentTarget.setPointerCapture(e.pointerId)
@@ -926,7 +945,7 @@ export function Keyboard({
           >
             <b>{bindings[i]}</b>
             <small>{caption}</small>
-          </Btn>
+          </PlayKey>
         )
       })}
     </div>

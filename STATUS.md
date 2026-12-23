@@ -1,6 +1,22 @@
-# Najad Studio 0.24.2
+# Najad Studio 0.24.3
 
-**Najad Studio 0.24.2, 23 december 2026.** Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome. Kontrollera 0.24.2 i Arkiv → Installera appen och vänta på Redo offline. Vid väntande uppdatering, stäng alla fönster på samma adress och öppna igen. För lokal körning, starta med [Starta Najad Studio.bat](Starta%20Najad%20Studio.bat) och öppna http://127.0.0.1:4173/.
+**Najad Studio 0.24.3, 23 december 2026.** Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome. Kontrollera 0.24.3 i Arkiv → Installera appen och vänta på Redo offline. Vid väntande uppdatering, stäng alla fönster på samma adress och öppna igen. För lokal körning, starta med [Starta Najad Studio.bat](Starta%20Najad%20Studio.bat) och öppna http://127.0.0.1:4173/.
+
+## Klart i 0.24.3
+
+- **Livespel.** MIDI, tangenter och rösträknare kan uppdateras utan att hela pianorullen ritas om. Ett snabbt tryck på N-5 får minst 5 ms före utsläpp även när anslag och släpp kommer i samma ljudblock. Längderna i låtar och WAV är oförändrade. Lyssna förbereder 400 ms av N-5 i förväg och klarade provet med en paus på 250 ms.
+- **Reglage.** Med fokus i N-5:s klanglista spelar bokstäver toner och pilar väljer klang. Håll Skift för att finjustera skjutreglagen. För tider ger en pixel en millisekund. Delete och Backspace på mixern eller i Automatisering tar inte längre bort markerade klipp. En hållen pil på en kurvpunkt går att ångra i ett steg.
+- **Äldre projekt.** Filer som en äldre version har exporterat på nytt kan öppnas med bevarade klippnivåer, toningar och tagningar. Återexport i 0.18.3 gav identisk WAV efter öppning i 0.24.3.
+- **Mikrofon.** Vid avbrott, öppna Arkiv → Avbrutna inspelningar på samma adress och i samma webbläsarprofil. Välj Hämta inspelning och därefter Arkiv → Importera ljud. Delar som ännu inte hunnit sparas kan saknas. Kontrollera ljudet innan du tar bort kopian. Andra användare av samma profil kan också nå den. Najad tar bort kopian när projektet med inspelningen har sparats.
+- Tre underagenter gjorde oberoende granskningar och motprov. Se [fyndregistret](FYND.md) och [versionsgranskningen](GRANSKNING.md).
+
+## Slutprov och kvarstående arbete i 0.24.3
+
+- Typkontroll och bygge, 215 enhetsprov, samtliga huvudsviter, tidigare jämförelser, 21 uppgraderingar och sex omstartsprov godkända. Alla 850 filer i offlinelistan verifierade. 48 550 057 byte inklusive sw.js och 822 oförändrade ljudfiler. Vite varnar för huvudfilens storlek på 500,30 kB.
+- **MIDI.** 768 simulerade anslag och lika många släpp. I notvyn med fyrfaldig CPU-broms sjönk medianen från 4,7–5,5 till 0,2–0,5 ms fram till att anslaget skickades till ljudtråden. Med två rapporterade kärnor var båda redan snabba. Längsta väntan i panelen var 49,3 ms. Detta mäter inte den fysiska ljudutgången.
+- **144 klipp.** 120 ordinarie och 24 extra starter. Direktjämförelsen med två N-5-spår gav 348 ms i median mot 359,5 ms i 0.24.2, omspelning 74,5 mot 74 ms. Stor spridning i övriga prov, som mest 2 768 ms. Ett prov nådde inte Redo offline på 60 s. Hela serien gick igenom vid omkörning med samma tidsgräns.
+- **Livespel.** Tre tiominutersprov offline med 5 166 anslag totalt, inklusive körning med aktiv filterkurva, chorus, rum och komp. Vid extremt korta omtag under cirka 0,55 ms kan luckor förekomma. Fysisk Chromebook med wifi av, USB-MIDI, ljudutgång, kontroll av knaster och anslagsfördröjning, styrplatta, pekskärm, 125 procent zoom och ChromeVox återstår.
+- Nästa utvecklingsetapp är **0.25.0 med Najad Mono och gemensam instrumentgrund** enligt [projektplanen](PROJEKTPLAN.md).
 
 ## Klart i 0.24.2
 
@@ -15,7 +31,6 @@
 - Typkontroll och bygge, 212 enhetsprov, alla tre huvudsviter, tidigare jämförelser, 20 uppgraderingar och sex omstartsprov godkända. Alla 850 filer i offlinelistan verifierade. 48 543 941 byte inklusive sw.js och 822 oförändrade ljudfiler.
 - **144 klipp.** 120 växelvisa starter. Med två N-5-spår gav direktjämförelsen 356 ms i median för 0.24.2 mot 345 ms för 0.24.0, omspelning 75 respektive 73 ms. Längsta starten i alla serier tog 682 ms, varav 399 ms för ljudmiljön. Två fulla filterkurvor gav 481 ms vid första starten i ett separat prov.
 - **Livespel.** Tre godkända tiominutersprov offline i bromsad Chrome med 352 femstämmiga ackord vardera. Sista provet omfattade även aktiv filterkurva med chorus, rum och komp. Fysisk Chromebook med wifi av, hörlurar, USB-MIDI, kontroll av knaster och anslagsfördröjning, styrplatta, pekskärm, 125 procent zoom och ChromeVox återstår.
-- Nästa utvecklingsetapp är **0.25.0 med Najad Mono och gemensam instrumentgrund** enligt [projektplanen](PROJEKTPLAN.md).
 
 ## Klart i 0.24.1
 

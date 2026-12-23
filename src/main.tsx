@@ -1,4 +1,5 @@
 import { requestInput } from './microphone'
+import { listMicDrafts, protectMic } from './micDraft'
 import {
   Fragment,
   useMemo,
@@ -109,6 +110,7 @@ import { LoopPitchDialog, LoopSettings } from './loopPitch'
 import { patternTitle, editedPattern, editedClip } from './patternTitle'
 import * as audio from './audio'
 import {
+  db,
   downloadProject,
   localSong,
   rememberTab,
@@ -122,7 +124,7 @@ import {
   detachFile,
   IncompatibleProject,
 } from './storage'
-import { RecoverProject, RecoverTake } from './recovery'
+import { RecoverProject, RecoverTake, MicDrafts } from './recovery'
 import { useProjectFiles, type Link } from './projectFiles'
 import { useOffline, retryOffline, StorageStatus } from './offline'
 import { version } from '../package.json'
@@ -253,6 +255,20 @@ function Studio({
   const [overwrite, setOverwrite] = useState<Link>()
   const [large, setLarge] = useState<Song>()
   const [unplaced, setUnplaced] = useState<Blob>()
+  const [hasDrafts, setDrafts] = useState(false)
+  useEffect(() => {
+    let active = true
+    void listMicDrafts(db)
+      .then((drafts) => {
+        if (!active || !drafts.length) return
+        setDrafts(true)
+        notify('En avbruten inspelning finns under Arkiv → Avbrutna inspelningar.')
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
   function recover(song: Song) {
     close()
     setLarge(song)
@@ -991,6 +1007,7 @@ function Studio({
     setWaitingMic(true)
     wait('Väntar på mikrofonen… Stoppa eller Esc avbryter.')
     let stream: MediaStream | undefined
+    let backup: ReturnType<typeof protectMic> | undefined
     try {
       stream = await requestInput(request.signal)
       if (request.signal.aborted) return
@@ -1010,21 +1027,30 @@ function Studio({
         notify('Inspelningen är klar efter fem minuter.')
       }
       rec.ondataavailable = (e) => {
-        if (e.data.size) chunks.push(e.data)
+        if (e.data.size) {
+          chunks.push(e.data)
+          backup?.append(e.data)
+        }
         if (performance.now() >= deadline) finish()
       }
-      rec.onstop = () => {
+      rec.onstop = async () => {
         clearTimeout(timer)
-        if (mic.current !== rec) return
+        if (mic.current !== rec) {
+          void backup?.finish()
+          return
+        }
         stream!.getTracks().forEach((t) => t.stop())
+        wait('Bearbetar inspelning…')
         mic.current = null
         active.current = false
         audio.halt()
         setRec(false)
         setRun(false)
         draw(at, true)
-        void addFile(
-          new Blob(chunks, { type: rec.mimeType }),
+        const blob = new Blob(chunks, { type: rec.mimeType })
+        await backup?.finish(blob)
+        await addFile(
+          blob,
           guitar
             ? 'Gitarr'
             : voice === 'take'
@@ -1050,6 +1076,9 @@ function Studio({
             (MediaTrackSettings & { latency?: number }) | undefined
           delay = latency + (input?.latency || 0) + adjustment() / 1000
           rec.start(1000)
+          backup = protectMic(db, localId.current, p.title, () => {
+            notify('Inspelningen fortsätter utan fullt kraschskydd. Kontrollera ledigt utrymme.')
+          })
           mic.current = rec
           deadline = performance.now() + duration
           timer = window.setTimeout(finish, duration)
@@ -1065,6 +1094,7 @@ function Studio({
     } catch {
       if (request.signal.aborted) return
       mic.current = null
+      void backup?.finish()
       stream?.getTracks().forEach((t) => t.stop())
       halt()
       notify(
@@ -1528,6 +1558,8 @@ function Studio({
       if (k === 'd') editClip('copy')
     } else if (k === 'delete' || k === 'backspace') {
       e.preventDefault()
+      if (e.target instanceof Element && e.target.closest('input, .autoRow, .console, .rail, [role="slider"]'))
+        return
       editClip('delete')
     } else if (k === 's' && !ctrl) editClip('split')
     else if (k === 'home') halt(true)
@@ -1683,6 +1715,10 @@ function Studio({
                 <button onClick={() => viewVersions()}>
                   <Glyph name="history" />
                   Versionshistorik
+                </button>
+                <button onClick={() => dialog('micDrafts')}>
+                  <AudioLines />
+                  Avbrutna inspelningar{hasDrafts && <span aria-hidden="true"> •</span>}
                 </button>
                 <button onClick={() => dialog('new')}>
                   <FilePlus />
@@ -2206,7 +2242,7 @@ function Studio({
                             width={length * bar}
                             grid={snap ? division : 0}
                             blocked={blocked}
-                            set={(patch) => change(t, patch)}
+                            set={(patch, key) => change(t, patch, key)}
                           />
                         )}
                       </>
@@ -2509,6 +2545,7 @@ function Studio({
       )}
 
       {mode === 'take' && unplaced && <RecoverTake blob={unplaced} close={close} />}
+      {mode === 'micDrafts' && <MicDrafts close={close} report={setDrafts} />}
       {mode === 'recover' && large && <RecoverProject song={large} close={close} open={newProject} />}
       {mode === 'structure' && (
         <Modal title="Låtstruktur" large close={close}>

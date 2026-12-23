@@ -12,12 +12,13 @@ import {
 } from './n5'
 import './n5Panel.css'
 import { N5Favorites } from './N5Favorites'
+import { type LiveValue, useLiveValue } from './liveValue'
 
 type Props = {
   base: N5Patch
   patch: N5Patch
   change: (patch: N5Patch, key: string) => void
-  mask: number
+  mask: LiveValue<number>
   track: string
 }
 const waveforms = {
@@ -87,6 +88,7 @@ function Control({
     y: number
     target: number
     fine: boolean
+    travel: number
   } | null>(null)
   const [min, max] = n5Limits[param]
   const [label, step, unit] = settings[param]
@@ -102,7 +104,7 @@ function Control({
         : text
   const ratio = (value - min) / (max - min)
   const hint = fader
-    ? 'Dra uppåt eller nedåt.'
+    ? 'Dra uppåt eller nedåt. Håll Skift för finjustering.'
     : 'Dra uppåt eller åt höger för att öka. Håll Skift för finjustering.'
   return (
     <div className="n5Control" data-param={param} title={name + ' · ' + hint}>
@@ -134,18 +136,32 @@ function Control({
           }}
           aria-orientation={fader ? 'vertical' : 'horizontal'}
           onChange={(e) => set(e.currentTarget.valueAsNumber)}
-          ref={fader ? undefined : stopTap}
+          ref={stopTap}
           onPointerDown={(e) => {
-            if (fader || e.button !== 0 || drag.current) return
+            if (e.button !== 0 || drag.current) return
             e.preventDefault()
             e.currentTarget.focus({ preventScroll: true })
             e.currentTarget.setPointerCapture(e.pointerId)
+            // The rotated fader has a 12px thumb. Measure its travel once per gesture.
+            const rect = fader ? e.currentTarget.getBoundingClientRect() : null
+            const travel = rect ? Math.max(1, rect.height - 12) : 150
             drag.current = {
               id: e.pointerId,
               x: e.clientX,
               y: e.clientY,
               target: value,
               fine: e.shiftKey,
+              travel,
+            }
+            if (rect && !e.shiftKey) {
+              // Preserve track clicks and the grab offset inside the thumb.
+              const slider = e.currentTarget
+              const position = rect.bottom - e.clientY - 6
+              if (Math.abs(position - ratio * travel) > 6) {
+                slider.valueAsNumber = min + (position / travel) * (max - min)
+                drag.current.target = slider.valueAsNumber
+                slider.dispatchEvent(new Event('input', { bubbles: true }))
+              }
             }
           }}
           onLostPointerCapture={(e) => {
@@ -160,7 +176,10 @@ function Control({
               d.target = slider.valueAsNumber
               d.fine = e.shiftKey
             }
-            const delta = ((e.clientX - d.x + d.y - e.clientY) * (max - min)) / (e.shiftKey ? 1500 : 150)
+            const distance = d.y - e.clientY + (fader ? 0 : e.clientX - d.x)
+            const scale = (max - min) / d.travel
+            // One pixel per millisecond for envelope times, 10× finer otherwise.
+            const delta = distance * (d.fine ? (fader && unit === ' ms' ? step : scale / 10) : scale)
             d.x = e.clientX
             d.y = e.clientY
             // Reversing at an end stop should respond without retracing the overshoot.
@@ -204,6 +223,26 @@ function filterLabel(m: number) {
 }
 const factory = n5Presets.map((p) => n5Identity(p.patch))
 
+function Voices({ mask }: { mask: LiveValue<number> }) {
+  const bits = useLiveValue(mask)
+  const voices = [1, 2, 3, 4, 5]
+  const active = voices.filter((n) => bits & (1 << (n - 1)))
+  return (
+    <div
+      className="n5Voices"
+      role="img"
+      aria-label={active.length ? 'Aktiva röster ' + active.join(', ') : 'Inga aktiva röster'}
+    >
+      Röster{' '}
+      {voices.map((n) => (
+        <b key={n} className={active.includes(n) ? 'lit' : ''}>
+          {n}
+        </b>
+      ))}
+    </div>
+  )
+}
+
 export function N5Panel({ base, patch, change, mask, track }: Props) {
   const [view, choose] = useState<View>('Avancerat')
   const [paused, pause] = useState<N5Patch>()
@@ -215,8 +254,6 @@ export function N5Panel({ base, patch, change, mask, track }: Props) {
     const selected = n5Identity(p)
     if (selected !== n5Identity(patch) || selected !== n5Identity(base)) change(p, 'preset')
   }
-  const voices = [1, 2, 3, 4, 5]
-  const active = voices.filter((n) => mask & (1 << (n - 1)))
   const mode = patch.bandpass ? 'Bandpass' : filterLabel(patch.morph ?? 0)
   function dial(
     param: Exclude<Param, 'octave' | 'fine' | 'level' | 'attack' | 'decay' | 'sustain' | 'release'>,
@@ -307,7 +344,9 @@ export function N5Panel({ base, patch, change, mask, track }: Props) {
         <strong>N-5</strong>
         <span title={track}>Spår · {track}</span>
         <select
+          data-play-keys
           aria-label="Förinställning N-5"
+          aria-description="Välj klang med piltangenterna. Spela med bokstavstangenterna."
           value={preset}
           onChange={(e) => load(n5Presets[+e.currentTarget.value].patch)}
         >
@@ -328,18 +367,7 @@ export function N5Panel({ base, patch, change, mask, track }: Props) {
           ))}
         </select>
         <N5Favorites patch={patch} load={load} />
-        <div
-          className="n5Voices"
-          role="img"
-          aria-label={active.length ? 'Aktiva röster ' + active.join(', ') : 'Inga aktiva röster'}
-        >
-          Röster{' '}
-          {voices.map((n) => (
-            <b key={n} className={active.includes(n) ? 'lit' : ''}>
-              {n}
-            </b>
-          ))}
-        </div>
+        <Voices mask={mask} />
       </div>
       <div className="n5Views" role="group" aria-label="Panelvy">
         {views.map((v) => (
@@ -510,9 +538,9 @@ export function N5Panel({ base, patch, change, mask, track }: Props) {
         </div>
       )}
       <div className="n5Hint">
-        {view === 'Enkelt' ? 'Dra uppåt för att öka. ' : 'Håll Skift för att finjustera en ratt. '}Tryck på
-        värdet för att återställa det. Välj Spela in filter för att spela in rörelser på Ljushet eller
-        Filterfrekvens. Övriga rattar gäller hela spåret.
+        {view === 'Enkelt' ? 'Dra uppåt för att öka. ' : 'Håll Skift för att finjustera reglagen. '}
+        Tryck på värdet för att återställa det. Välj Spela in filter för att spela in rörelser på Ljushet
+        eller Filterfrekvens. Övriga rattar gäller hela spåret.
       </div>
     </div>
   )

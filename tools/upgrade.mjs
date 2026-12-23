@@ -60,6 +60,7 @@ const previous = [
   '0.23.2',
   '0.24.0',
   '0.24.1',
+  '0.24.2',
 ].includes(process.argv[2])
   ? process.argv[2]
   : '0.9'
@@ -112,6 +113,7 @@ const startsEmpty = [
   '0.23.2',
   '0.24.0',
   '0.24.1',
+  '0.24.2',
 ].includes(previous)
 const port = 4192,
   url = 'http://127.0.0.1:' + port + '/'
@@ -168,6 +170,7 @@ try {
     '0.23.2',
     '0.24.0',
     '0.24.1',
+    '0.24.2',
   ].includes(previous)
   if (checkSimple) {
     const name = previous === '0.14.1' ? 'Elevläge' : 'Enkelt läge'
@@ -188,6 +191,7 @@ try {
       '0.23.2',
       '0.24.0',
       '0.24.1',
+      '0.24.2',
     ].includes(previous)
       ? { name, pressed: true }
       : { name: 'Avsluta ' + name.toLowerCase() }
@@ -222,7 +226,7 @@ try {
   await page.getByText('Min gamla låt').waitFor({ timeout: 5000 })
   await page.getByText('Redo offline').waitFor({ timeout: 10000 })
   const guide = await page.evaluate(async () => (await fetch('./pilot.html')).text())
-  assert(guide.includes('Najad Studio · 0.24.2'))
+  assert(guide.includes('Najad Studio · 0.24.3'))
   assert.match(guide, /Installera och använd Najad offline/)
   assert.doesNotMatch(guide, /pilotguide|klassrum|elevläge|lärarverktyg/i)
   if (checkSimple) {
@@ -325,6 +329,7 @@ try {
       '0.23.2',
       '0.24.0',
       '0.24.1',
+      '0.24.2',
     ].includes(previous)
   ) {
     const project = before.find((key) => key.startsWith('project:'))
@@ -361,7 +366,7 @@ try {
   await page.getByRole('button', { name: 'Arkiv', exact: true }).click()
   await page.getByRole('button', { name: 'Tillgänglighet', exact: true }).waitFor()
   console.log('Verifierade migrering och radering i testprofilen utan kvarvarande kopia.')
-  console.log(previous + ' → 0.24.2 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
+  console.log(previous + ' → 0.24.3 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
 } finally {
   await browser.close()
   await server.close()

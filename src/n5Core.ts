@@ -138,6 +138,7 @@ class Voice {
   velocity = 0
   monitorPower = 0
   id = 0
+  pendingOff = false
   order = 0
   age = 0
   random = 0
@@ -159,6 +160,9 @@ class Voice {
   offset = 0
   get level() {
     return this.amp.value * this.velocity
+  }
+  get released() {
+    return this.pendingOff || this.amp.released
   }
 }
 
@@ -219,9 +223,9 @@ export class N5Core {
         break
       }
       if (
-        other.amp.released
-          ? !v.amp.released || other.level < v.level
-          : !v.amp.released && other.order < v.order
+        other.released
+          ? !v.released || other.level < v.level
+          : !v.released && other.order < v.order
       )
         v = other
     }
@@ -230,6 +234,7 @@ export class N5Core {
     v.offset = v.last
     v.fade = v.last ? 1 : 0
     v.id = id
+    v.pendingOff = false
     v.order = ++this.order
     v.age = v.low = v.band = v.lfo = 0
     v.a.phase = v.b.phase = v.sub.phase = 0
@@ -244,13 +249,19 @@ export class N5Core {
     v.driftPhase = note * 2.4
   }
 
-  off(id: number) {
+  off(id: number, minAge = 0) {
     for (const v of this.voices)
       if (v.order && v.id === id) {
+        // A short tap can be stolen immediately, even during its minimum gate.
+        if (v.age < minAge) {
+          v.pendingOff = true
+          return minAge - v.age
+        }
         v.amp.off()
         v.filter.off()
         if (!v.age && !v.fade) v.order = 0
       }
+    return 0
   }
 
   private control(v: Voice, frequency: number) {

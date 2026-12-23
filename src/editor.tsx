@@ -55,6 +55,7 @@ import { barHits, drumColumn, replaceBar, wholeBar } from './beats'
 import { DrumMix, PersonalDrums } from './drumMix'
 
 import { useMidi, midiAdjustment } from './midi'
+import { liveValue } from './liveValue'
 import { Take, addNotes, keptNotes, quantizeNotes, pair, recordingBars, snap, snapInClip } from './take'
 type Session = ReturnType<typeof editorTransport>
 type SliderGesture = {
@@ -196,7 +197,8 @@ export function Pattern({
   const filterTake = useRef<FilterTake | null>(null)
   const [liveCutoff, setLiveCutoff] = useState<number>()
   const [panel, setPanel] = useState(!!target?.instrument)
-  const [mask, voicesOn] = useState(0)
+  const [mask] = useState(() => liveValue(0))
+  const voicesOn = mask.set
   const [sampler, custom] = useState(initial?.sampler ?? preset?.sampler)
   const [voice, pick] = useState(initial?.voice || preset?.voice || '')
   const [studio, showStudio] = useState<'button' | 'list' | null>(null)
@@ -358,7 +360,8 @@ export function Pattern({
       const pitch = pendingPitch.current
       pendingPitch.current = null
       if (pitch !== null) reveal(pitch)
-      if (takeRef.current) refresh((v) => v + 1)
+      // The panel has no draft notes to draw. Still show the take limit.
+      if (takeRef.current && (matrix.current || takeRef.current.full)) refresh((v) => v + 1)
     })
   }
   const notesRef = useRef(notes)

@@ -28,7 +28,7 @@ try {
   const ready = () => page.locator('.offline.ok').waitFor({ timeout: 90000 })
   const screen = async (label) => {
     if (process.argv.includes('--screens'))
-      await page.screenshot({ animations: 'disabled', path: 'checks/v242-final-' + label + '.png' })
+      await page.screenshot({ animations: 'disabled', path: 'checks/v243-final-' + label + '.png' })
   }
   await page.goto(server.resolvedUrls.local[0])
   await ready()

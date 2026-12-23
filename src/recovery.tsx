@@ -1,9 +1,86 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Modal } from './components'
 import { pads, type Song } from './music'
 import { personalNames } from './drumSources'
 import { hasLegacy, legacyNotice } from './legacy'
-import { audioBytes, detachSong, download, maxAudio, selectedTracks } from './storage'
+import { audioBytes, db, detachSong, download, maxAudio, selectedTracks } from './storage'
+import { discardMicDraft, discardUnplaced, listMicDrafts, readMicDraft, type MicDraft } from './micDraft'
+
+function downloadTake(blob: Blob, name: string) {
+  download(blob, name, blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm')
+}
+
+export function MicDrafts({ close, report }: { close: () => void; report: (found: boolean) => void }) {
+  const [rows, setRows] = useState<MicDraft[]>()
+  const [error, warn] = useState('')
+  const [busy, wait] = useState(false)
+  const done = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    let active = true
+    void listMicDrafts(db)
+      .then((list) => {
+        if (active) {
+          setRows(list)
+          report(!!list.length)
+        }
+      })
+      .catch(() => warn('Kunde inte läsa inspelningarna.'))
+    return () => {
+      active = false
+    }
+  }, [report])
+  async function handle(row: MicDraft, discard: boolean) {
+    if (discard && !confirm('Ta bort räddningskopian för ”' + row.title + '” från den här enheten?')) return
+    wait(true)
+    warn('')
+    try {
+      if (discard) {
+        await discardMicDraft(db, row)
+        const next = rows!.filter((d) => d !== row)
+        setRows(next)
+        report(!!next.length)
+      } else {
+        const blob = await readMicDraft(db, row)
+        downloadTake(blob, row.title + ' – inspelning ' + row.time)
+      }
+    } catch {
+      warn('Kunde inte nå inspelningen. Öppna listan igen och kontrollera att den finns kvar.')
+    } finally {
+      wait(false)
+      done.current?.focus()
+    }
+  }
+  return (
+    <Modal title="Avbrutna inspelningar" close={close} preventClose={busy}>
+      <p role="status">
+        {error ||
+          (!rows
+            ? 'Läser…'
+            : !rows.length
+              ? 'Inga avbrutna inspelningar finns här.'
+              : 'Hämta ljudet och använd Importera ljud för att lägga in det i en låt. Slutet kan saknas. Kontrollera filen innan du tar bort kopian.')}
+      </p>
+      {rows?.map((row) => (
+        <div key={row.id}>
+          <strong>{row.title}</strong> · {new Date(row.time).toLocaleString('sv-SE')}
+          <div className="actions">
+            <button disabled={busy} onClick={() => handle(row, false)}>
+              Hämta inspelning
+            </button>
+            <button disabled={busy} onClick={() => handle(row, true)}>
+              Ta bort kopian
+            </button>
+          </div>
+        </div>
+      ))}
+      <div className="actions">
+        <button ref={done} aria-disabled={busy} onClick={() => !busy && close()}>
+          Klar
+        </button>
+      </div>
+    </Modal>
+  )
+}
 
 export function RecoverProject({
   song,
@@ -125,7 +202,11 @@ export function RecoverTake({ blob, close }: { blob: Blob; close: () => void }) 
     <Modal
       title="Spara din tagning"
       close={() => {
-        if (saved || confirm('Släng tagningen utan att hämta den?')) close()
+        if (saved) close()
+        else if (confirm('Släng tagningen utan att hämta den?')) {
+          void discardUnplaced(db, blob).catch(() => alert('Kontrollera kopian i Avbrutna inspelningar.'))
+          close()
+        }
       }}
     >
       <p>
@@ -136,11 +217,7 @@ export function RecoverTake({ blob, close }: { blob: Blob; close: () => void }) 
         <button
           className="primary"
           onClick={() => {
-            download(
-              blob,
-              'Tagning',
-              blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm',
-            )
+            downloadTake(blob, 'Tagning')
             set(true)
           }}
         >

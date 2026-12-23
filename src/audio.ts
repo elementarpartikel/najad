@@ -1079,6 +1079,7 @@ export function halt() {
 function frameTime(ac: AudioContext, delay: number) {
   return Math.round((ac.currentTime + delay) * ac.sampleRate) / ac.sampleRate
 }
+const loopAhead = () => (document.hidden ? 1.25 : 0.4)
 export async function play(
   p: Song,
   from: number,
@@ -1172,7 +1173,7 @@ export async function play(
   let nextPass = region?.end ?? Infinity
   const tick = () => {
     if (!live || token !== serial) return
-    const until = (ac.currentTime + (document.hidden ? 1.25 : 0.4) - origin) / seconds
+    const until = (ac.currentTime + loopAhead() - origin) / seconds
     if (region) {
       const size = region.end - region.start
       // Resume at the audible offset after a throttled timer, without replaying missed attacks.
@@ -1607,8 +1608,13 @@ export function editorTransport(
       if (!drums) void updatePatch(s)
       const until = Math.min(recording ? total : Infinity, now + 0.115 / unit)
       if (backing && target && !recording) {
+        // Queue N-5 and its automation together, with the same margin as the
+        // timeline. Drum hits and the click keep their shorter edit window.
+        // A split clip can be only a millionth of a beat long. Bound work
+        // per tick and keep the original phase when catching up below.
+        const passUntil = Math.min(player ? now + loopAhead() / unit : until, Math.max(0, now) + 64 * total)
         if (nextCurve + total <= now) nextCurve = Math.floor(now / total) * total
-        while (nextCurve < until) {
+        while (nextCurve < passUntil) {
           const late = Math.max(0, now - nextCurve)
           n5Pass(nextCurve + late, late)
           backing.scheduleCurves({

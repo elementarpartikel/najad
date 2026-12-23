@@ -66,7 +66,8 @@ export function projectReducer(state: State, action: Edit): State {
   if (action.type === 'commit') {
     if (action.song === song) return state
     const { at, key } = action
-    const merge = key && key === state.key && at - state.at <= 500
+    // Curve arrows get a unique key per press. The first repeat can be delayed by the OS.
+    const merge = key && key === state.key && (key.startsWith('curveArrow:') || at - state.at <= 500)
     return {
       song: compact(action.song.tracks.length < song.tracks.length ? pruneGroups(action.song) : action.song),
       past: merge ? past : [...past.slice(-39), song],

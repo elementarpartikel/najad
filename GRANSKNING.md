@@ -1438,3 +1438,70 @@ Medianer i ms till första mätarutslag, min–max och omspelning. JavaScript-he
 - Offline- och studiosviter, tonartsgranskning, stage och stretch godkända i ren kopia. 211 enhetsprov där. Det 212:e provet kräver sparade källor från 0.23.2 och ingick i de lokala slutproven. Arkivjämförelserna för spel221 och klang242 kontrollerades separat. Ny uppgradering från 0.18.3 bevarade alla 16 klipp och offlineuppspelningen.
 - Efter första pushen stannade [redigeringsjobbet](https://github.com/elementarpartikel/najad/actions/runs/51358318844) i mixer220.mjs. N-273 kunde visas genom att fördröja begäran om projektlås med 500 ms. Provet väntar nu in rätt låt och stängd dialog innan det trycker Enter. Samma krav på fokus, mixer och sparade data. Både det fördröjda och det normala provet gick igenom lokalt.
 - I [nästa körning](https://github.com/elementarpartikel/najad/actions/runs/51360511916) gick mixerprovet igenom. N-274 i n5Studio230.mjs visades med en separat observation av rösträknaren och F-tangentens markering. Vid stopp gick fyra röster till noll, därefter slocknade markeringen. Normalprov i ren kopia och motprov med CPU-broms gick igenom efter att provet inväntat omritningen. Inga ändringar i ljudet eller appen.
+
+## 0.24.3 · Livespel, redigering och inspelningsskydd · 23 december 2026
+
+Utgångsversion 0.24.2 i checks/version-0242 och checks/src-0242. Tre underagenter granskade ljud, redigering och lagring och gjorde oberoende motprov. Huvudagenten kontrollerade ändringarna och körde om proven på slutbygget. Bluetooth och fysisk ljudutgång ingår inte. Nio nya fynd N-275–N-283, varav N-283 gällde kostnaden för mycket korta omtag efter ändrad framförhållning. N-216 om äldre skrivare och N-037 om asynkrona prov återöppnades. Alla verifierade i [fyndregistret](FYND.md).
+
+### Simulerad MIDI i N-5
+
+Chrome offline i 1 366 × 768 med Bas och fyrfaldig CPU-broms. En separat arbetstråd tidsstämplade inmatningen. Provet mätte tiden tills huvudtråden skickade anslaget till N-5. Varje mätning omfattade 48 toner per vy. Alla 768 anslag hade rätt tonhöjd, unikt id inom serien och exakt ett motsvarande släpp. Ingen dubbeltrigger. Tabellen visar median, 95:e percentil och längst tid i ms i körordning. Loggar i checks/v243-midi8-1.log till -4.log och checks/v243-midi2-1.log till -4.log.
+
+| Rapporterade kärnor | Version | Noter, median / p95 / max | Panel, median / p95 / max |
+| ---: | --- | ---: | ---: |
+| 8 | 0.24.2 | 5,5 / 15,6 / 20,1 | 5,8 / 11,9 / 15,2 |
+| 8 | 0.24.3 | 0,5 / 2,3 / 3,0 | 0,4 / 4,3 / 5,5 |
+| 8 | 0.24.3 | 0,2 / 1,5 / 2,5 | 0,3 / 18,8 / 49,3 |
+| 8 | 0.24.2 | 4,7 / 13,9 / 17,7 | 5,4 / 13,3 / 16,3 |
+| 2 | 0.24.2 | 0,3 / 0,9 / 3,5 | 0,3 / 5,3 / 5,5 |
+| 2 | 0.24.3 | 0,3 / 0,9 / 1,7 | 0,3 / 2,1 / 4,9 |
+| 2 | 0.24.3 | 0,4 / 1,3 / 2,4 | 0,4 / 3,8 / 5,5 |
+| 2 | 0.24.2 | 0,4 / 0,9 / 2,7 | 0,3 / 5,0 / 5,3 |
+
+- I standardläget minskade medianen i båda vyerna. I ett panelprov med 0.24.3 var däremot både 95:e percentilen och det längsta dröjsmålet högre än tidigare. Med två rapporterade kärnor stängde även 0.24.2 av färgövergången. Där var medianerna redan låga. Att rapportera två kärnor aktiverar appens enklare läge, men begränsar inte datorn till två fysiska kärnor. Upplösningen hos de två klockorna påverkar mätningar nära noll. I ett separat snabbprov utan broms blev en median −0,1 ms inom avrundningsfelet.
+- Den stora fördröjningen i den inkomna granskningen varierade med belastningen och gick inte att upprepa genomgående. Mätningen säger inget om fördröjning i USB, omvandlare eller högtalare. Vid inspelning av noter i synlig pianorulle tillkommer omritning av de nya noterna.
+
+### Riktade prov och motprov
+
+- **N-5.** Vid direkt släpp gav Bas och Varm stråkklang tidigare noll i toppvärde i både 44,1 och 48 kHz. Nu ger de samma signal som vid 5 ms. I Lyssna försvann tidigare andra anslaget vid 545 ms när timern stod stilla mellan 390 och 640 ms. Med 400 ms framförhållning gav det samma toppvärden som utan avbrott, 0,20112 och 0,19512. Alla 60 kontroller med n5Short243 --prior godkända, även tidigare uppspelning och WAV. Vid 0,0001 slag begränsas kön till 64 kommande varv plus eventuell pågående del. Under cirka 0,55 ms per varv kan luckor förekomma.
+- **Tangentbord och reglage.** Med 0.24.2 försvann klippet både efter raderad kurvpunkt och vid Backspace i mixern. Nu är klippet kvar. Efter klick på ett klipp kan båda tangenterna fortfarande radera det. En ångring återställde hela piltrycket. Skilda tryck, G i förinställningslistan, piltangenter, Skift med mus och simulerad pekskärm, pedal, två MIDI-kanaler och portbyte godkända. Se checks/v243-keys-old.log och checks/v243-editing.log.
+- **Återexport.** I samma testprofil återexporterade 0.18.3 en lokal låt från 0.24.2. Den gamla filen avvisades i 0.24.2. I 0.24.3 återkom båda klippen och samma ljud, ny export använde v2 och WAV var byteidentisk. Oberoende kontroll med 19 giltiga och 54 ogiltiga fall. Inga nya format eller krav för äldre låtar.
+- **Mikrofon.** Fliken stängdes under inspelning med två skrivna delar. Efter omstart utan nät kunde 1,68 s hämtas och avkodas. I 0.24.2 fanns ingen kopia. Normal sparning lämnade inga delar kvar. En annan flik såg inte pågående inspelning. Nekad andra del gav en varning och bevarade första delen. Varken avbruten transaktion eller sparning i fel projekt raderade ljudet. Provet använde syntetiskt ljud och flikstängning. En systemkrasch, fullt lagringsutrymme eller rensade webbplatsdata kan fortfarande ge ofullständigt eller saknat ljud.
+
+### Slutprov i 0.24.3
+
+- Typkontroll och bygge, 123 tonprofiler, 215 av 215 enhetsprov, test:offline, test:editing, test:studio, stage, stretch och tidigare jämförelser godkända. Tonartsgranskningen gav samma SHA-256 som i 0.24.2. Studiosvitens enskilda mätning med 144 klipp gav 689 ms och omspelning 89 ms.
+- 851 filer inklusive sw.js och 48 550 057 byte, en ökning med 6 116 byte. SHA-256 kontrollerad för alla 850 filer i offlinelistan. Samtliga 822 ljudfiler oförändrade. Vite varnar för huvudfilens storlek på 500,30 kB efter minifiering, 181,99 kB med gzip.
+- Samtliga 86 kontroller i signal221, 40 i n5Signal231 och 30 i n5Audio241 med --prior godkända. Låten Sista färjan från 0.23.0 gav oförändrad PCM i 3 417 412 byte WAV. De tolv spåren i n5Share240 gav identisk WAV i en ny profil utan favoriter. Äldre läsare 0.23.2 öppnade återställd klang och avvisade utökat Rum med besked.
+- 21 uppgraderingar godkända. Samma 20 utgångsversioner som i 0.24.2 samt 0.24.2. Samma sparade projekt med 16 klipp och offlineuppspelning i samtliga fall. Delade effekter på tolv spår gav 685, 531 och 596 ms med omspelning 114, 129 och 153 ms. Blandad låt gav 654 och 149 ms.
+
+### 144 klipp i 0.24.3
+
+120 ordinarie och 24 extra starter i nya Chrome-processer med fyrfaldig CPU-broms. Två växelvisa serier med sex starter per rad och serie. A och B utan N-5, C–E med 24 klipp på två N-5-spår och 120 andra ljudkällor. Tid från klick till mätarutslag och omspelning i ms, JavaScript-minne i byte. Underlag i checks/start211-0.24.3.json, checks/start231-0.24.3.json, checks/start-instrument-0.24.3.json, checks/start-panel-0.24.3.json och checks/start-prior-0.24.3.json. I E byttes referensen i lokala kopior av start211 och bench till 0.24.2.
+
+| Prov | Version | Serie 1 | Serie 2 | Median | Min–max | Omspelning | Minne | Minne igen |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 0.22.0 | 669 | 699 | 677,5 | 318–853 | 89,5 | 16 241 374 | 10 738 264 |
+| A | 0.22.1 | 718,5 | 549 | 610,5 | 368–1085 | 98,5 | 16 106 298 | 10 787 962 |
+| A | 0.24.3 | 655,5 | 632,5 | 640 | 352–2768 | 83 | 17 516 346 | 10 639 812 |
+| B | 0.22.1 | 366,5 | 606 | 449,5 | 349–975 | 88,5 | 16 127 004 | 10 766 480 |
+| B | 0.23.0 | 387 | 548,5 | 431,5 | 326–878 | 86 | 16 266 366 | 10 861 862 |
+| B | 0.24.3 | 359 | 611,5 | 367,5 | 349–1340 | 93 | 16 095 262 | 10 530 058 |
+| C | 0.23.0 | 441 | 973 | 594 | 345–2091 | 107,5 | 17 604 068 | 11 092 572 |
+| C | 0.24.3 | 585 | 683 | 677,5 | 335–1016 | 101,5 | 16 810 972 | 11 044 934 |
+| D | 0.24.0 | 350,5 | 358,5 | 353 | 341–572 | 75,5 | 15 302 976 | 10 865 198 |
+| D | 0.24.3 | 359 | 356,5 | 357,5 | 346–644 | 81 | 15 117 004 | 10 652 312 |
+| E | 0.24.2 | 368,5 | 358 | 359,5 | 311–512 | 74 | 16 139 170 | 10 706 432 |
+| E | 0.24.3 | 347,5 | 350 | 348 | 334–628 | 74,5 | 15 168 728 | 10 686 368 |
+
+- I A var den parvisa medianen −14 ms mot 0.22.0 och +6,5 ms mot 0.22.1. B gav −9 ms mot 0.22.1 och −5,5 ms mot 0.23.0. C gav +4,5 ms mot 0.23.0, med sex snabbare och sex långsammare starter. D gav +5,5 ms mot 0.24.0.
+- E jämförde direkt med den publicerade 0.24.2. Nio av tolv starter var snabbare i 0.24.3 och tre långsammare. Både skillnaden mellan medianerna och den parvisa medianen var −11,5 ms. Längsta starten var 628 ms mot 512 ms. Ingen tydlig återkommande försämring i direktjämförelsen.
+- Tre starter för 0.24.3 och fyra för tidigare versioner tog över en sekund i A–D. Längst tid i A var 2 768 ms i första gruppen för 0.24.3. Första ljudjobbet tog 61 ms och ljudmiljön 650 ms. Sista resultatet kom efter 2 126 ms och omspelning tog 342 ms. I C tog som mest en start för 0.23.0 2 091 ms, varav 658 ms för ljudmiljön. Belastningen varierade kraftigt även mellan två körningar av samma version.
+- D stannade första gången före uppspelning i 0.24.3 när Redo offline uteblev inom 60 s i andra seriens tredje grupp. De 16 mätningarna är sparade separat i checks/v243-panelstart-partial.json och checks/v243-panelstart.log. Första seriens medianer var då 1 296 ms för 0.24.0 och 1 054,5 ms för 0.24.3. Full omkörning med samma tidsgräns gick igenom. Orsaken till väntetiden är oklar.
+- Med 4 096 punkter på vardera av två filterkurvor gav tre körningar 857, 294 och 325 ms med omspelning 115, 81 och 79 ms. Samtliga startserier gav 8 655 360 byte aktiva buffertar och 3 421 088 byte avkodat ljud.
+
+### Livespel, omstarter och kvarstående risk
+
+- Tre tiominutersprov med server och nät av, 48 kHz, två rapporterade kärnor, fyrfaldig CPU-broms, två N-5-spår, chorus, fyra sekunders utsläpp och trummor. Grundprovet gav 331 femstämmiga ackord på 601,55 s, Studie med drift och rum 334 på 600,99 s och Studie med samma effekter samt aktiv filterkurva 349 på 601,08 s. Totalt 5 166 anslag inklusive 32 enskilda toner per prov och lika många släpp. I sista provet varierade det uppmätta filtervärdet med 0,597 på den normaliserade skalan. Se checks/v243-long.log, checks/v243-longpanel.log och checks/v243-longcurve.log.
+- För de 32 första tonerna i respektive prov var 95:e percentilen 9,2, 13,1 och 7,4 ms i kön, 10,8, 10,7 och 8 ms i ljudklockan och 31,7, 79,9 och 25,5 ms fram till besked i fönstret. Ljudklockan kan rapportera samma tid för anslag och första signal. Provet mäter inte den fysiska ljudutgången.
+- Sex omstartsprov i separata Chrome-profiler godkända. Grundprov samt --takes, --mixer, --n5, --panel och --motion. Efter femte fulla omstarten utan server eller nät kontrollerades filterrörelse, separat grundvärde, favorit, fyra diagram, toner, livespel och oförändrad PCM i WAV. Fysisk enklare Chromebook med wifi av, verklig USB-MIDI och ljudutgång, lyssning efter knaster, styrplatta, pekskärm, 125 procent zoom och ChromeVox återstår.

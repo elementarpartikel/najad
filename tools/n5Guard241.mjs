@@ -82,7 +82,7 @@ async function check(old) {
       await current.getByLabel('Automatisera Svep').selectOption('Filterfrekvens')
       await current.getByText('Sparat lokalt', { exact: true }).waitFor()
       assert((await current.locator('.automationLane button').count()) > 60)
-      await current.screenshot({ path: 'checks/v242-svep.png', animations: 'disabled' })
+      await current.screenshot({ path: 'checks/v243-svep.png', animations: 'disabled' })
       await button('Exportera').click()
       const [file] = await Promise.all([
         current.waitForEvent('download'),

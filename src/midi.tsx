@@ -3,6 +3,7 @@ import { Cable, Unplug } from 'lucide-react'
 import { type Song, type Sound, transpose, noteName, pads } from './music'
 import { press, unlock } from './audio'
 import { Btn } from './components'
+import { liveValue, useLiveValue, type LiveValue } from './liveValue'
 import { gm } from './drumMap'
 import { limit, midiAdjustment, setMidiAdjustment } from './midiAdjustment'
 import './midi.css'
@@ -96,6 +97,14 @@ function MidiSettings({ recording }: { recording: boolean }) {
   )
 }
 
+function MidiHit({ hit }: { hit: LiveValue<string> }) {
+  return (
+    <span className="midiHit" title="Senaste MIDI-ton och anslag">
+      {useLiveValue(hit)}
+    </span>
+  )
+}
+
 // A port only listens while the instrument editor is open. No MIDI output or SysEx.
 export function useMidi(
   sound: Sound,
@@ -112,8 +121,8 @@ export function useMidi(
     [ports, update] = useState<MIDIInput[]>([]),
     [id, choose] = useState('')
   const [pending, wait] = useState(false),
-    [keys, mark] = useState<number[]>([])
-  const [lastHit, showHit] = useState('')
+    [keys] = useState(() => liveValue<number[]>([]))
+  const [lastHit] = useState(() => liveValue(''))
   const latest = useRef({ sound, p, enter, leave, message, fail, input })
   useLayoutEffect(() => {
     latest.current = { sound, p, enter, leave, message, fail, input }
@@ -185,11 +194,10 @@ export function useMidi(
       if (frame) return
       frame = requestAnimationFrame(() => {
         frame = 0
-        showHit(label)
+        lastHit.set(label)
         const pressed = [...voices.keys()]
-        mark((prev) =>
-          prev.length === pressed.length && prev.every((n, i) => n === pressed[i]) ? prev : pressed,
-        )
+        const prev = keys.read()
+        if (prev.length !== pressed.length || prev.some((n, i) => n !== pressed[i])) keys.set(pressed)
       })
     }
     function endVoice(n: number, stamp?: number) {
@@ -291,8 +299,8 @@ export function useMidi(
       document.removeEventListener('visibilitychange', hidden)
       for (const key of held.keys()) stop(key)
       cancelAnimationFrame(frame)
-      showHit('')
-      mark((prev) => (prev.length ? [] : prev))
+      lastHit.set('')
+      if (keys.read().length) keys.set([])
     }
   }, [access, port, sound.voice, sound.kind, sound.sampler?.file, sessionId])
   return {
@@ -331,9 +339,7 @@ export function useMidi(
             >
               <Unplug />
             </Btn>
-            <span className="midiHit" title="Senaste MIDI-ton och anslag">
-              {lastHit}
-            </span>
+            <MidiHit hit={lastHit} />
           </>
         )}
       </div>

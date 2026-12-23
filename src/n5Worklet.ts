@@ -59,9 +59,13 @@ class N5Processor extends AudioWorkletProcessor {
         case 'on':
           this.engine.on(m.id, m.pitch, m.power, true)
           break
-        case 'off':
-          this.engine.off(m.id)
+        case 'off': {
+          // Both live messages can arrive before the first render quantum.
+          // Count samples actually played, leaving scheduled releases exact.
+          const wait = this.engine.off(m.id, Math.round(sampleRate * 0.005))
+          if (wait) this.push({ id: m.id, at: currentFrame + wait })
           break
+        }
         case 'hits':
           for (const hit of m.hits) this.push(hit)
           break

@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import { Power, Trash2 } from 'lucide-react'
-import { type Target, type Track, type Point, bound, trackKind } from './music'
+import { type Target, type Track, type Point, bound, trackKind, uid } from './music'
 import { Btn, tint } from './components'
 import { filterHz, filterPosition } from './filterScale'
 import { useDragReset } from './drag'
@@ -19,13 +19,14 @@ export function Automation({
   px: number
   width: number
   grid: number
-  set: (patch: Partial<Track>) => void
+  set: (patch: Partial<Track>, historyKey?: string) => void
   blocked: boolean
 }) {
   const [chosen, choose] = useState<Target>('Volym'),
     [draft, draw] = useState<Point[]>()
   const [selected, select] = useState(-1)
   const laneRef = useRef<HTMLDivElement>(null)
+  const held = useRef<{ key: string; historyKey: string } | null>(null)
   const watchDrag = useDragReset(project, blocked)
   const options: Target[] = ['Volym', 'Panorering', ...(track.effects ?? []).map((e) => e.type)]
   if (track.instrument || track.automation?.Filterfrekvens) options.push('Filterfrekvens')
@@ -44,12 +45,12 @@ export function Automation({
   const line = points.length ? points : [[0, baseline]]
   const y = (v: number) => 8 + 80 * (1 - v)
   const path = 'M0 ' + y(line[0][1]) + line.map(([x, v]) => 'L' + x * px + ' ' + y(v)).join('') + 'H' + width
-  function commit(list: Point[], disabled = curve?.disabled ?? false) {
+  function commit(list: Point[], disabled = curve?.disabled ?? false, historyKey?: string) {
     if (blocked) return
     const automation = { ...track.automation }
     if (list.length) automation[target] = { points: list, disabled }
     else delete automation[target]
-    set({ automation })
+    set({ automation }, historyKey)
   }
   function remove(i: number) {
     if (blocked) return
@@ -84,8 +85,10 @@ export function Automation({
       select(next.indexOf(point))
       draw(next)
     }
-    if (idx < 0) move(e)
-    else {
+    if (idx < 0) {
+      el.focus({ preventScroll: true })
+      move(e)
+    } else {
       select(idx)
       button!.focus({ preventScroll: true })
     }
@@ -188,6 +191,10 @@ export function Automation({
             key={i}
             data-point={i}
             onFocus={() => select(i)}
+            onBlur={() => (held.current = null)}
+            onKeyUp={(e) => {
+              if (held.current?.key === e.key) held.current = null
+            }}
             className={selected === i ? 'picked' : ''}
             aria-label={target + ' punkt ' + (i + 1)}
             aria-description={'Slag ' + x.toFixed(2) + ' · ' + display(v)}
@@ -206,13 +213,23 @@ export function Automation({
               if (!e.key.startsWith('Arrow')) return
               e.stopPropagation()
               e.preventDefault()
+              if (!e.repeat || held.current?.key !== e.key)
+                held.current = {
+                  key: e.key,
+                  historyKey: 'curveArrow:' + uid(),
+                }
               const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
               const val = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0
               const min = i ? points[i - 1][0] + 0.001 : 0
               const max = i + 1 < points.length ? points[i + 1][0] - 0.001 : Math.min(width / px, 100000)
               const at = bound(x + delta * (grid || 0.25), Math.min(min, x), Math.max(max, x))
               const level = bound(v + val * 0.025, 0, 1)
-              if (at !== x || level !== v) commit(points.map((p, j) => (j === i ? [at, level] : p)))
+              if (at !== x || level !== v)
+                commit(
+                  points.map((p, j) => (j === i ? [at, level] : p)),
+                  undefined,
+                  held.current.historyKey,
+                )
             }}
           />
         ))}

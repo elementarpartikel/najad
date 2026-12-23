@@ -98,6 +98,8 @@ try {
   const hit = page.locator('.midiHit')
   await button('MIDI').click()
   await port.waitFor()
+  // The selector is already visible while Chrome is still finding the inputs.
+  await page.waitForFunction((select) => select.value === 'A', await port.elementHandle())
   await send('A', [176, 64, 127], [144, 60, 85], [128, 60, 0])
   assert.equal(await keys.count(), 1)
   assert.match(await hit.innerText(), /85\/127/)

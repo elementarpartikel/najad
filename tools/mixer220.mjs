@@ -55,6 +55,9 @@ try {
   await click('Arkiv')
   await click('Öppna exempellåt')
   await click('Öppna')
+  // The dialog keeps keyboard focus until the new project's lock is acquired.
+  await page.locator('.title').getByText('Midnattsljus', { exact: true }).waitFor()
+  await page.locator('dialog[open]').waitFor({ state: 'detached' })
   await button('Mixer').press('Enter')
   await toggle.waitFor()
   assert(await focused(toggle))

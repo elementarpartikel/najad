@@ -45,9 +45,25 @@ const previous = [
   '0.18.0',
   '0.18.1',
   '0.18.2',
+  '0.18.3',
+  '0.19.0',
+  '0.19.1',
+  '0.20.0',
+  '0.20.1',
+  '0.20.2',
+  '0.21.0',
+  '0.21.1',
+  '0.22.0',
+  '0.22.1',
+  '0.23.0',
+  '0.23.1',
+  '0.23.2',
+  '0.24.0',
+  '0.24.1',
 ].includes(process.argv[2])
   ? process.argv[2]
   : '0.9'
+if (process.argv[2] && previous !== process.argv[2]) throw Error('Okänd utgångsversion ' + process.argv[2])
 const startsEmpty = [
   '0.10',
   '0.10.1',
@@ -81,11 +97,29 @@ const startsEmpty = [
   '0.18.0',
   '0.18.1',
   '0.18.2',
+  '0.18.3',
+  '0.19.0',
+  '0.19.1',
+  '0.20.0',
+  '0.20.1',
+  '0.20.2',
+  '0.21.0',
+  '0.21.1',
+  '0.22.0',
+  '0.22.1',
+  '0.23.0',
+  '0.23.1',
+  '0.23.2',
+  '0.24.0',
+  '0.24.1',
 ].includes(previous)
 const port = 4192,
   url = 'http://127.0.0.1:' + port + '/'
 const host = (outDir) =>
-  preview({ build: { outDir }, preview: { host: '127.0.0.1', port, strictPort: true } })
+  preview({
+    build: { outDir },
+    preview: { host: '127.0.0.1', port, strictPort: true },
+  })
 let server = await host(
   previous === '0.1' ? 'checks/old-version' : 'checks/version-' + previous.replaceAll('.', ''),
 )
@@ -119,11 +153,45 @@ try {
     '0.18.0',
     '0.18.1',
     '0.18.2',
+    '0.18.3',
+    '0.19.0',
+    '0.19.1',
+    '0.20.0',
+    '0.20.1',
+    '0.20.2',
+    '0.21.0',
+    '0.21.1',
+    '0.22.0',
+    '0.22.1',
+    '0.23.0',
+    '0.23.1',
+    '0.23.2',
+    '0.24.0',
+    '0.24.1',
   ].includes(previous)
   if (checkSimple) {
     const name = previous === '0.14.1' ? 'Elevläge' : 'Enkelt läge'
     await page.getByRole('button', { name, exact: true }).click()
-    await page.getByRole('button', { name: 'Avsluta ' + name.toLowerCase(), exact: true }).waitFor()
+    const active = [
+      '0.18.3',
+      '0.19.0',
+      '0.19.1',
+      '0.20.0',
+      '0.20.1',
+      '0.20.2',
+      '0.21.0',
+      '0.21.1',
+      '0.22.0',
+      '0.22.1',
+      '0.23.0',
+      '0.23.1',
+      '0.23.2',
+      '0.24.0',
+      '0.24.1',
+    ].includes(previous)
+      ? { name, pressed: true }
+      : { name: 'Avsluta ' + name.toLowerCase() }
+    await page.getByRole('button', { ...active, exact: true }).waitFor()
   }
   await server.close()
   server = await host('dist')
@@ -154,7 +222,7 @@ try {
   await page.getByText('Min gamla låt').waitFor({ timeout: 5000 })
   await page.getByText('Redo offline').waitFor({ timeout: 10000 })
   const guide = await page.evaluate(async () => (await fetch('./pilot.html')).text())
-  assert(guide.includes('Najad Studio · 0.18.3'))
+  assert(guide.includes('Najad Studio · 0.24.2'))
   assert.match(guide, /Installera och använd Najad offline/)
   assert.doesNotMatch(guide, /pilotguide|klassrum|elevläge|lärarverktyg/i)
   if (checkSimple) {
@@ -242,6 +310,21 @@ try {
       '0.18.0',
       '0.18.1',
       '0.18.2',
+      '0.18.3',
+      '0.19.0',
+      '0.19.1',
+      '0.20.0',
+      '0.20.1',
+      '0.20.2',
+      '0.21.0',
+      '0.21.1',
+      '0.22.0',
+      '0.22.1',
+      '0.23.0',
+      '0.23.1',
+      '0.23.2',
+      '0.24.0',
+      '0.24.1',
     ].includes(previous)
   ) {
     const project = before.find((key) => key.startsWith('project:'))
@@ -261,7 +344,10 @@ try {
   await page.getByText('Sparat lokalt', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Mina projekt', exact: true }).click()
   page.once('dialog', (d) => d.accept())
-  const remove = page.getByRole('button', { name: 'Radera Min gamla låt', exact: true })
+  const remove = page.getByRole('button', {
+    name: 'Radera Min gamla låt',
+    exact: true,
+  })
   await remove.click()
   await remove.waitFor({ state: 'detached' })
   const after = await storageKeys()
@@ -275,7 +361,7 @@ try {
   await page.getByRole('button', { name: 'Arkiv', exact: true }).click()
   await page.getByRole('button', { name: 'Tillgänglighet', exact: true }).waitFor()
   console.log('Verifierade migrering och radering i testprofilen utan kvarvarande kopia.')
-  console.log(previous + ' → 0.18.3 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
+  console.log(previous + ' → 0.24.2 med samma sparade projekt, 16 klipp och offlineuppspelning OK')
 } finally {
   await browser.close()
   await server.close()

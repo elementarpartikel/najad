@@ -10,7 +10,7 @@ export const settings: Record<Effect['type'], [string, number, string, number]> 
   Chorus: ['Hastighet', 0.5, 'Djup', 0.5],
 }
 const impulses = new Map<number, AudioBuffer>()
-function room(ac: BaseAudioContext) {
+export function room(ac: BaseAudioContext) {
   const rate = ac.sampleRate
   let buf = impulses.get(rate)
   if (!buf) {

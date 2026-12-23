@@ -6,7 +6,7 @@ import { matchTempo, type StretchJob } from './stretch'
 const copyLimit = 12 * 1024 * 1024
 function queue<Job, Result>(create: () => Worker) {
   let worker: Worker | undefined
-  let pending = Promise.resolve()
+  let pending: Promise<void> | undefined
   let idle: number | undefined
   function stop() {
     worker?.terminate()
@@ -44,11 +44,14 @@ function queue<Job, Result>(create: () => Worker) {
     }
   }
   return (job: () => Job, signal?: AbortSignal) => {
-    const result = pending.then(() => run(job, signal))
-    pending = result.then(
-      () => {},
-      () => {},
-    )
+    // Start the first job within the play gesture, before constructing the
+    // audio device blocks the main thread. Keep later jobs strictly serial.
+    const result = pending ? pending.then(() => run(job, signal)) : run(job, signal)
+    const settled = () => {
+      if (pending === tail) pending = undefined
+    }
+    const tail: Promise<void> = result.then(settled, settled)
+    pending = tail
     return result
   }
 }

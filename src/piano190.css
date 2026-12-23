@@ -1,0 +1,63 @@
+.pianoGuide,
+.pianoGuide label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.pianoGuide {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.pianoGuide select {
+  min-width: 0;
+  max-width: 19em;
+}
+.pianoGuide .guideSummary {
+  overflow-wrap: anywhere;
+  color: var(--soft);
+}
+.pianoGuide strong,
+.pianoGuide label:first-child span {
+  color: var(--foam);
+}
+.pianoGuide label:nth-child(2) span {
+  color: #ffce84;
+}
+.largeRead .pianoGuide {
+  font-size: 16px;
+}
+/* Leave the editor's save button visible on a 1024 × 650 screen. */
+.pianoGuide + .noteViewport {
+  max-height: clamp(156px, calc(96dvh - 444px), 530px);
+}
+@media (max-height: 720px) {
+  .pianoGuide + .noteViewport {
+    max-height: clamp(156px, calc(96dvh - 400px), 350px);
+  }
+}
+.roll .cell[data-scale],
+.roll .cell[data-chord] {
+  position: relative;
+}
+.roll .cell[data-scale]::before {
+  content: '';
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: 3px;
+  border-bottom: 2px solid #ffce84;
+}
+.roll .cell[data-chord]::after {
+  content: '';
+  position: absolute;
+  box-sizing: border-box;
+  top: 4px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--foam);
+  border-radius: 50%;
+}
+.roll .cell[data-chord='verified']::after {
+  background: var(--foam);
+}

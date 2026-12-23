@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { useEffect, useRef, useState, useMemo, type PointerEvent } from 'react'
 import { Mic, Play, Square, Upload, AudioLines } from 'lucide-react'
 import { type Song, type Sound, type Clip, keyNames, uid } from './music'
 import { region } from './wave'
 import { decode, runningDevice, encodeWav, waveform } from './audio'
 import { Range } from './components'
+import './vocal210.css'
 
 const playbackError = 'Ljudenheten kunde inte starta. Kontrollera ljudinställningarna.'
 const presets = [
@@ -54,16 +55,50 @@ async function finish(data: Float32Array, index: number) {
   src.start()
   return ac.startRendering()
 }
+
+// Keep the full source timeline, including stereo outside the selection.
+// The worker and effects only receive the requested phrase. A separate
+// harmony must be silent elsewhere. Echo is bounded by the selection too.
+function insertPhrase(input: AudioBuffer, wet: Float32Array, start: number, end: number, split: boolean) {
+  const result = new AudioBuffer({
+    numberOfChannels: split ? 1 : input.numberOfChannels,
+    sampleRate: input.sampleRate,
+    length: input.length,
+  })
+  const fade = Math.round(input.sampleRate * 0.012)
+  for (let ch = 0; ch < result.numberOfChannels; ch++) {
+    const dst = result.getChannelData(ch)
+    if (!split) dst.set(input.getChannelData(ch))
+    for (let i = start; i < end; i++) {
+      const mix = Math.min(1, (i - start) / fade, (end - 1 - i) / fade)
+      dst[i] += mix * (wet[i - start] - dst[i])
+    }
+  }
+  return result
+}
+
+type Selection = { from: string; to: string }
+
+function frame(value: string, rate: number) {
+  return value.trim() ? Math.round(Number(value) * rate) : NaN
+}
+
+function seconds(i: number, rate: number) {
+  return String(+(i / rate).toFixed(5))
+}
+
 export function Vocals({
   song,
   selected,
   capture,
+  takes,
   apply,
   separate,
 }: {
   song: Song
   selected?: Clip
   capture: () => void
+  takes: (clip?: Clip) => void
   separate: (at: number, s: Sound, b: Blob) => void
   apply: (c: Clip | undefined, s: Sound, b: Blob) => void
 }) {
@@ -83,9 +118,17 @@ export function Vocals({
     [blend, level] = useState(0.35)
   const [trace, plot] = useState<number[][]>([]),
     [split, layer] = useState(false)
+  const [selection, select] = useState<Selection>({ from: '0', to: '0' })
+  const [context, whole] = useState(false)
+  const rate = input?.sampleRate ?? 44100
+  const start = frame(selection.from, rate)
+  const end = frame(selection.to, rate)
+  const partial = !!input && (start !== 0 || end !== input.length)
+  const valid = !!input && (!partial || (start >= 0 && end <= input.length && end - start >= rate * 0.05))
   const [busy, wait] = useState(''),
     [status, msg] = useState(''),
     [playing, listen] = useState('')
+  const fromField = useRef<HTMLInputElement>(null)
   const file = useRef<HTMLInputElement>(null),
     node = useRef<AudioBufferSourceNode | null>(null),
     worker = useRef<Worker | null>(null),
@@ -116,6 +159,8 @@ export function Vocals({
       const b = src instanceof File ? await decode(src) : await region(src, song)
       if (token.current !== id) return
       if (b.duration > 300.01) throw Error('Använd högst fem minuter ljud.')
+      select({ from: '0', to: seconds(b.length, b.sampleRate) })
+      whole(false)
       load(b)
       rename((src instanceof File ? src.name : src.sound.name).slice(0, 55))
     } catch (e) {
@@ -149,7 +194,17 @@ export function Vocals({
       n.onended = () => {
         if (node.current === n) stop()
       }
-      n.start()
+      if (partial && !context) {
+        const now = ac.currentTime
+        const duration = (end - start) / rate
+        const gain = g.gain.value
+        g.gain
+          .setValueAtTime(0, now)
+          .linearRampToValueAtTime(gain, now + 0.003)
+          .setValueAtTime(gain, now + duration - 0.003)
+          .linearRampToValueAtTime(0, now + duration)
+        n.start(now, start / rate, duration)
+      } else n.start()
       node.current = n
     } catch {
       if (id !== token.current) return
@@ -160,8 +215,13 @@ export function Vocals({
   function settingsChanged() {
     if (input) reset()
   }
+  function choose(next: Selection) {
+    reset()
+    select(next)
+    whole(false)
+  }
   function process() {
-    if (!input) return
+    if (!input || !valid) return
     reset()
     wait('Analyserar rösten…')
     const id = token.current
@@ -174,10 +234,10 @@ export function Vocals({
     try {
       const w = new Worker(new URL('./vocal.worker.ts', import.meta.url), { type: 'module' })
       worker.current = w
-      const data = new Float32Array(input.length)
+      const data = new Float32Array(end - start)
       for (let c = 0; c < input.numberOfChannels; c++) {
         const channel = input.getChannelData(c)
-        for (let i = 0; i < data.length; i++) data[i] += channel[i] / input.numberOfChannels
+        for (let i = 0; i < data.length; i++) data[i] += channel[start + i] / input.numberOfChannels
       }
       const idx = keyNames.indexOf(key)
       const notes =
@@ -193,14 +253,19 @@ export function Vocals({
         w.terminate()
         wait('Mixar rösten…')
         try {
-          const b = await finish(e.data.out, preset)
+          // Ren röst has no post-effects. Splice the worker's samples directly
+          // instead of rendering another pair of buffers for a long phrase.
+          const b = partial && preset === 0 ? undefined : await finish(e.data.out, preset)
           if (id !== token.current) return
-          set(b)
+          set(partial ? insertPhrase(input, b?.getChannelData(0) ?? e.data.out, start, end, split) : b)
           plot(e.data.trace)
           wait('')
           msg(
             e.data.voiced
-              ? 'Tonhöjd hittades i ' + e.data.voiced + ' % av klippet. Jämför före och efter.'
+              ? 'Tonhöjd hittades i ' +
+                  e.data.voiced +
+                  (partial ? ' % av avsnittet.' : ' % av klippet.') +
+                  ' Jämför före och efter.'
               : 'Ingen tydlig ton hittades. Övrig bearbetning är klar.',
           )
         } catch {
@@ -225,6 +290,18 @@ export function Vocals({
     } catch {
       fail()
     }
+  }
+  function save(extra: boolean) {
+    if (!output) return
+    const sound: Sound = {
+      file: 'user-' + uid(),
+      name: name + ' · ' + (split ? 'Kör' : presets[preset].name),
+      seconds: output.duration,
+      kind: 5,
+      category: 'Egen sång',
+    }
+    if (extra && clip) separate(clip.start, sound, encodeWav(output))
+    else apply(clip, sound, encodeWav(output))
   }
   return (
     <div className="vocals">
@@ -262,13 +339,65 @@ export function Vocals({
           <Mic />
           Spela in sång
         </button>
+        <button
+          onClick={() => {
+            if (output && !confirm('Lämna Sångstudio utan att lägga in den bearbetade rösten?')) return
+            reset()
+            takes(clip)
+          }}
+        >
+          Tagningar
+        </button>
       </div>
       {input ? (
-        trace.length && trace.some((a) => a.length) ? (
-          <PitchTrace trace={trace} harmony={!!harmony} />
-        ) : (
-          <VoiceShape input={input} name={name} />
-        )
+        <>
+          <VoiceShape input={input} name={name} start={start} end={end} valid={valid} choose={choose} />
+          {input.numberOfChannels <= 2 && (
+            <div className="voiceInterval">
+              {(['from', 'to'] as const).map((field) => (
+                <label key={field}>
+                  {field === 'from' ? 'Från (s)' : 'Till (s)'}
+                  <input
+                    ref={field === 'from' ? fromField : undefined}
+                    aria-label={field === 'from' ? 'Sång från sekunder' : 'Sång till sekunder'}
+                    aria-invalid={!valid}
+                    type="number"
+                    min="0"
+                    max={seconds(input.length, rate)}
+                    step="0.001"
+                    value={selection[field]}
+                    onChange={(e) => choose({ ...selection, [field]: e.target.value })}
+                  />
+                </label>
+              ))}
+              <button
+                onClick={() => {
+                  choose({ from: '0', to: seconds(input.length, rate) })
+                  fromField.current?.focus()
+                }}
+                disabled={!partial}
+              >
+                Välj hela
+              </button>
+              {partial && valid && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={context}
+                    onChange={(e) => {
+                      stop()
+                      whole(e.target.checked)
+                    }}
+                    disabled={!!busy}
+                  />
+                  Lyssna på hela klippet
+                </label>
+              )}
+            </div>
+          )}
+          {!valid && <p role="alert">Markera minst 0,05 sekunder inom klippet eller välj hela.</p>}
+          {trace.some((a) => a.length) && <PitchTrace trace={trace} harmony={!!harmony} partial={partial} />}
+        </>
       ) : (
         <p>
           Välj en inspelning av en ensam röst. Vid ny inspelning hörs kompet i studion. Använd hörlurar och
@@ -400,18 +529,21 @@ export function Vocals({
       <p>
         {harmony !== 0 &&
           (key === keyNames[0] ? 'Kromatisk skala använder fasta intervall. ' : 'Kören följer vald skala. ')}
-        Brusgrinden dämpar tysta partier mellan orden. Bearbetningen görs i mono efter inspelningen.{' '}
+        Brusgrinden dämpar tysta partier mellan orden.{' '}
+        {partial
+          ? 'Bara avsnittet bearbetas i mono med mjuka kanter. Även ekot slutar inom markeringen. '
+          : 'Bearbetningen görs i mono efter inspelningen. '}
         {split
           ? 'En separat stämma läggs vid originalklippet.'
           : clip
-            ? 'Det valda klippet ersätts. Du kan ångra.'
+            ? 'Använd sång ersätter klippet. Lägg till sångspår behåller originalet.'
             : 'Resultatet hamnar på ett nytt spår vid markören.'}
       </p>
       <div className="labStatus" role={status === playbackError ? 'alert' : 'status'}>
         {busy || status}
       </div>
       <div className="actions">
-        <button disabled={!input || !!busy} onClick={() => play(input!, 'före')}>
+        <button disabled={!valid || !!busy} onClick={() => play(input!, 'före')}>
           {playing === 'före' ? <Square /> : <Play />}Före
         </button>
         <button disabled={!output || !!busy} onClick={() => play(output!, 'efter')}>
@@ -420,28 +552,17 @@ export function Vocals({
         {busy ? (
           <button onClick={reset}>Avbryt</button>
         ) : (
-          <button className={output ? '' : 'primary'} disabled={!input} onClick={process}>
+          <button className={output ? '' : 'primary'} disabled={!valid} onClick={process}>
             <AudioLines />
             Bearbeta röst
           </button>
         )}
-        <button
-          className={output ? 'primary' : ''}
-          disabled={!output}
-          onClick={() => {
-            if (output)
-              (split && clip ? separate.bind(null, clip.start) : apply.bind(null, clip))(
-                {
-                  file: 'user-' + uid(),
-                  name: name + ' · ' + (split ? 'Kör' : presets[preset].name),
-                  seconds: output.duration,
-                  kind: 5,
-                  category: 'Egen sång',
-                },
-                encodeWav(output),
-              )
-          }}
-        >
+        {clip && !split && (
+          <button disabled={!output} onClick={() => save(true)}>
+            Lägg till sångspår
+          </button>
+        )}
+        <button className={output ? 'primary' : ''} disabled={!output} onClick={() => save(split)}>
           {split ? 'Lägg till körspår' : 'Använd sång'}
         </button>
       </div>
@@ -449,7 +570,7 @@ export function Vocals({
   )
 }
 
-function PitchTrace({ trace, harmony }: { trace: number[][]; harmony: boolean }) {
+function PitchTrace({ trace, harmony, partial }: { trace: number[][]; harmony: boolean; partial: boolean }) {
   const tones = trace.flat()
   const lo = Math.min(...tones) - 1,
     range = Math.max(...tones) - lo + 1
@@ -467,7 +588,7 @@ function PitchTrace({ trace, harmony }: { trace: number[][]; harmony: boolean })
   return (
     <div className="voiceShape">
       <b>
-        Tonhöjd · <span style={{ color: '#bcc9e5' }}>Original</span> / Målröst{' '}
+        Tonhöjd{partial && ' i avsnittet'} · <span style={{ color: '#bcc9e5' }}>Original</span> / Målröst{' '}
         {harmony && <span style={{ color: '#ffbe87' }}>/ Kör</span>}
       </b>
       <svg
@@ -489,7 +610,21 @@ function PitchTrace({ trace, harmony }: { trace: number[][]; harmony: boolean })
     </div>
   )
 }
-function VoiceShape({ input, name }: { input: AudioBuffer; name: string }) {
+function VoiceShape({
+  input,
+  name,
+  start,
+  end,
+  valid,
+  choose,
+}: {
+  input: AudioBuffer
+  name: string
+  start: number
+  end: number
+  valid: boolean
+  choose: (next: Selection) => void
+}) {
   const path = useMemo(() => {
     const bins = waveform(input, 550),
       max = Math.max(0.001, ...bins)
@@ -497,13 +632,57 @@ function VoiceShape({ input, name }: { input: AudioBuffer; name: string }) {
       .map((n, i) => 'M' + (i * 550) / bins.length + ' ' + (36 - (n / max) * 34) + 'v' + (n / max) * 68)
       .join('')
   }, [input])
+  const selectable = input.numberOfChannels <= 2 && input.duration > 0.05
+  function drag(e: PointerEvent<SVGSVGElement>) {
+    if (!selectable || e.button !== 0 || !e.isPrimary) return
+    const el = e.currentTarget
+    const { left, width } = el.getBoundingClientRect()
+    const position = (x: number) => Math.round(Math.max(0, Math.min(1, (x - left) / width)) * input.length)
+    const first = position(e.clientX)
+    el.setPointerCapture(e.pointerId)
+    const update = (ev: globalThis.PointerEvent) => {
+      if (ev.pointerId !== e.pointerId || !el.hasPointerCapture(e.pointerId)) return
+      const last = position(ev.clientX)
+      if (Math.abs(first - last) < input.sampleRate * 0.05) return
+      choose({
+        from: seconds(Math.min(first, last), input.sampleRate),
+        to: seconds(Math.max(first, last), input.sampleRate),
+      })
+    }
+    el.onpointermove = update
+    el.onpointerup = update
+    el.onlostpointercapture = () => {
+      el.onpointerup = el.onpointermove = el.onlostpointercapture = null
+    }
+  }
+  const x = (n: number) => (n / input.length) * 550
   return (
     <div className="voiceShape">
       <b>
-        {name} · {input.duration.toFixed(1)} s
+        {name} · {+input.duration.toFixed(3)} s{selectable && ' · Dra för att välja avsnitt'}
       </b>
-      <svg viewBox="0 0 550 72" preserveAspectRatio="none">
+      <svg
+        className={selectable ? 'voiceSelect' : undefined}
+        onPointerDown={drag}
+        viewBox="0 0 550 72"
+        preserveAspectRatio="none"
+      >
         <path stroke="currentColor" strokeWidth=".8" d={path} />
+        {valid && (start > 0 || end < input.length) && (
+          <>
+            <rect x={0} width={x(start)} height="72" fill="#060815b0" />
+            <rect x={x(end)} width={550 - x(end)} height="72" fill="#060815b0" />
+            <rect
+              x={x(start)}
+              width={x(end - start)}
+              height="72"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              vectorEffect="non-scaling-stroke"
+            />
+          </>
+        )}
       </svg>
     </div>
   )

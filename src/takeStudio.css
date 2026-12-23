@@ -1,0 +1,128 @@
+dialog.large:has(.takeStudio) {
+  width: min(840px, 96vw);
+}
+.takeStudio {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.takeStudio :is(p, h3, ol, .actions) {
+  margin: 0;
+}
+.takeStudio .takeBar,
+.takeStudio label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.takeStudio :is(button, button.primary) {
+  min-height: 40px;
+  white-space: normal;
+  height: auto;
+  padding: 8px 11px;
+}
+.takeStudio button:not(.primary) {
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+.takeStudio button[aria-pressed='true'] {
+  border-color: var(--foam);
+  color: var(--foam);
+}
+.takeStudio :is(input[type='number'], select) {
+  border: 1px solid #67697a;
+  border-radius: 8px;
+  padding: 8px;
+  background: var(--base);
+  min-height: 40px;
+  max-width: 100%;
+  margin: 0;
+}
+.takeStudio input[type='number'] {
+  width: 7.5em;
+}
+.takeStudio input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--foam);
+}
+.takeStudio select:focus-visible {
+  outline: 2px solid currentColor;
+}
+.takeStudio .takeBar > span {
+  flex: 1 1 200px;
+  color: var(--soft);
+}
+.takeStudio .takeBar > select {
+  flex: 1 1 190px;
+}
+.takeStudio .takeBar > strong {
+  font-size: 1.2em;
+  color: var(--foam);
+}
+.takeStudio .takeRow + .takeRow strong,
+.takeStudio .takeRow + .takeRow .takeWave {
+  color: #dbc3ff;
+}
+.takeStudio .takeWave {
+  margin-top: 6px;
+  height: 58px;
+  position: relative;
+  border-radius: 7px;
+  overflow: hidden;
+  color: var(--foam);
+  background: var(--base);
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.takeWave svg,
+.takeWave span,
+.takeWave i {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.takeWave span {
+  display: grid;
+  place-items: center;
+}
+.takeWave svg {
+  width: 100%;
+  height: 100%;
+  stroke: currentColor;
+}
+.takeWave i {
+  border-inline: 2px solid currentColor;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.takeStudio ol {
+  overflow: auto;
+  max-height: 145px;
+  padding-left: 2.4em;
+  scroll-padding: 6px;
+}
+.takeStudio ol:empty {
+  display: none;
+}
+.takeStudio .actions label {
+  margin-right: auto;
+}
+.takeStudio :is([role='alert'], .takeRow span) {
+  color: #ffcb98;
+}
+@media (max-width: 600px) {
+  .takeStudio .takeBar > select {
+    flex-basis: calc(100% - 34px);
+  }
+  .takeStudio .takeBar {
+    gap: 6px;
+  }
+  .takeStudio button:not(.primary) {
+    padding: 7px;
+  }
+}

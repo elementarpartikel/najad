@@ -52,7 +52,7 @@ export function withTrack(song: Song, id: string, change: Partial<Track>) {
     }),
   }
 }
-function pruneGroups(song: Song) {
+export function pruneGroups(song: Song) {
   if (!song.groups?.length) return song
   const ids = new Set(song.tracks.map((t) => t.id))
   const groups = song.groups
@@ -85,4 +85,24 @@ export function projectReducer(state: State, action: Edit): State {
     key: '',
     at: 0,
   }
+}
+
+export function copyTrack(t: Track): Track {
+  const copy = {
+    ...t,
+    instrument: t.instrument && structuredClone(t.instrument),
+    ...(t.automation && { automation: structuredClone(t.automation) }),
+    clips: t.clips.map((c) => ({ ...c })),
+  }
+  copy.id = crypto.randomUUID()
+  copy.name = t.name.slice(0, 42) + ' · kopia'
+  const groups = new Map<string, string>()
+  for (const c of copy.clips) {
+    c.id = crypto.randomUUID()
+    if (c.comp) {
+      if (!groups.has(c.comp)) groups.set(c.comp, crypto.randomUUID())
+      c.comp = groups.get(c.comp)
+    }
+  }
+  return copy
 }

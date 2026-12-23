@@ -1,0 +1,443 @@
+.editor:has(.n5Panel) {
+  max-height: calc(96dvh - 82px);
+}
+.editor:has(.n5Panel) .keyboard {
+  flex-shrink: 0;
+}
+.moreContrast .app dialog .editor:has(.n5Panel) .keyboard button small {
+  color: inherit;
+}
+.editor .n5Choice {
+  color: #82eee2;
+  font-weight: 700;
+}
+.editor .playingOn {
+  min-width: 0;
+  max-width: 15em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.n5Panel {
+  --accent: #82eee2;
+  min-height: 180px;
+  overflow: auto;
+  padding: 7px;
+  border: 1px solid #525361;
+  border-radius: 10px;
+  background: linear-gradient(170deg, #353640, #21222c);
+  color: #f3f5fc;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.n5Head,
+.n5Row,
+.n5Voices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.n5Head {
+  gap: 6px 12px;
+  padding: 0 6px 7px;
+}
+.n5Head strong {
+  font: 700 25px Space;
+  letter-spacing: -1px;
+  color: var(--accent);
+}
+.n5Head span {
+  flex: 1 1 7em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.editor .n5Head select {
+  max-width: 100%;
+  background: #102729;
+  color: var(--accent);
+  border-color: #638782;
+  font-weight: 650;
+}
+.n5Voices b {
+  display: grid;
+  place-items: center;
+  width: 1.55em;
+  height: 1.55em;
+  background: #16171f;
+  border-radius: 50%;
+  border: 1px solid #686976;
+  color: #c1c3ce;
+}
+.n5Voices b.lit {
+  background: var(--accent);
+  color: #102729;
+  border-color: #effffd;
+  box-shadow: 0 0 9px #67fff895;
+  text-decoration: underline;
+}
+.n5Grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.n5Bank {
+  padding: 6px;
+  background: #1a1b24;
+  border-radius: 6px;
+  box-shadow:
+    0 1px #ffffff18,
+    inset 0 1px 3px #0006;
+}
+.n5Filter {
+  --accent: #ffb379;
+}
+.n5Mix {
+  --accent: #c5abff;
+}
+.n5Row {
+  color: var(--accent);
+  min-height: 32px;
+  gap: 4px;
+}
+.n5Row strong {
+  margin-right: auto;
+  letter-spacing: 0.04em;
+  font: 700 1em Space;
+  text-transform: uppercase;
+}
+.n5Row button {
+  border-radius: 4px;
+  background: #363845;
+  box-shadow:
+    0 2px #090b13,
+    inset 0 1px #ffffff20;
+  height: 32px;
+  min-width: 34px;
+  padding: 0 5px;
+}
+.editor .n5Panel .n5Bank button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #16171e;
+  box-shadow: inset 0 2px #0003;
+}
+.n5Row button:hover {
+  outline: 1px solid var(--accent);
+}
+.n5Knobs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin-top: 5px;
+}
+.editor .n5Control {
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  justify-items: center;
+  align-items: end;
+  gap: 2px;
+  color: #d9d9e4;
+  text-align: center;
+}
+.n5Dial,
+.n5Fader {
+  display: grid;
+  position: relative;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+}
+.n5Dial {
+  background:
+    radial-gradient(closest-side, #0f1018 82%, transparent 84%),
+    conic-gradient(from 225deg, var(--accent) calc(var(--pos) * 0.75), #595b68 0 75%, transparent 0);
+  border-radius: 50%;
+}
+.n5Dial::before {
+  content: '';
+  width: 33px;
+  height: 33px;
+  border-radius: 50%;
+  background: linear-gradient(#686a78, #282a35);
+  box-shadow:
+    0 2px 3px #0009,
+    inset 0 1px 1px #ffffff61;
+}
+.n5Dial::after {
+  content: '';
+  position: absolute;
+  inset: 7px 21px 23px;
+  background: var(--accent);
+  transform-origin: center bottom;
+  transform: rotate(var(--turn));
+  border-radius: 1px;
+}
+.editor .n5Control input[type='range'] {
+  width: 46px;
+  height: 46px;
+  touch-action: none;
+  position: absolute;
+  z-index: 1;
+}
+.n5Dial input {
+  opacity: 0;
+  cursor: ns-resize;
+}
+.n5Control:has(:focus-visible) .n5Dial,
+.n5Panel :is(button, input, select):focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.editor .n5Fader input[type='range'] {
+  transform: rotate(-90deg);
+  --value: var(--pos);
+  --hue: var(--accent);
+}
+.n5Fader input[type='range']::-webkit-slider-thumb {
+  width: 12px;
+  height: 25px;
+  margin-top: -10px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #aeaeba, #eeeef5 42%, #262635 42% 58%, #eeeef6 58%, #aeaebb);
+  box-shadow: 0 2px 4px #0008;
+}
+.n5Hint {
+  padding: 7px 5px 0;
+  color: #d4d5e0;
+}
+.largeRead .n5Panel {
+  font-size: 16px;
+}
+.moreContrast .n5Panel,
+.moreContrast .n5Bank {
+  background: #030b10;
+  border: 1px solid white;
+}
+.moreContrast .n5Fader input::-webkit-slider-runnable-track {
+  outline: 1px solid white;
+}
+@container (width < 74em) {
+  .n5Grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (width < 49em) {
+  .n5Grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (width < 23em) {
+  .n5Knobs:has(> :nth-child(4)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 6px;
+  }
+  .n5Row strong {
+    width: 100%;
+  }
+}
+@media (forced-colors: active) {
+  .n5Dial::before,
+  .n5Dial::after,
+  .n5Voices .lit {
+    forced-color-adjust: none;
+  }
+  .n5Panel button[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+  }
+}
+@media (max-height: 720px) {
+  .editor:has(.n5Panel) {
+    max-height: calc(96dvh - 68px);
+    gap: 4px;
+  }
+  .n5Panel,
+  .n5Bank {
+    padding: 4px;
+  }
+  .n5Head {
+    padding-bottom: 4px;
+  }
+  .n5Row,
+  .n5Row button {
+    min-height: 28px;
+    height: auto;
+  }
+  .n5Knobs {
+    margin-top: 2px;
+  }
+}
+
+.editor .n5Panel .n5Value {
+  color: var(--accent);
+  font: 600 1em Space;
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+  min-height: 22px;
+  height: auto;
+  padding: 1px 3px;
+  border: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+.editor .n5Panel .n5Value:hover {
+  text-decoration: underline;
+  background: #ffffff12;
+}
+.n5Views {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0 0 7px;
+}
+.editor .n5Views button,
+.editor .n5Head > button {
+  background: #242530;
+  border: 1px solid #626573;
+  color: #e7e8f4;
+  min-height: 30px;
+  height: auto;
+  font-size: inherit;
+  font-weight: 600;
+  padding: 4px 11px;
+}
+.editor .n5Panel .n5Views button[aria-pressed='true'] {
+  color: #072423;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.n5Reset {
+  margin-left: auto;
+}
+.n5Simple {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding: clamp(12px, 3cqw, 38px) 6px;
+  gap: 12px 4px;
+}
+.n5Simple .n5Control {
+  font: 600 1.15em Space;
+  gap: 9px;
+}
+.n5Simple .n5Control:nth-child(1),
+.stage2,
+.stage3 {
+  --accent: #ffb379;
+}
+.n5Simple .n5Control:nth-child(n + 5),
+.n5Fx,
+.stage4 {
+  --accent: #c5abff;
+}
+.n5Simple .n5Dial,
+.editor .n5Simple .n5Dial input[type='range'] {
+  width: 80px;
+  height: 80px;
+}
+.n5Simple .n5Dial::before {
+  width: 60px;
+  height: 60px;
+}
+.n5Simple .n5Dial::after {
+  inset: 12px 38px 40px;
+}
+.n5Study {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.n5Study .n5Bank {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+}
+.n5Study h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 1.14em Space;
+  margin: 0;
+}
+.n5Study h4 span {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.n5Study p {
+  margin: auto 0 0;
+  padding-top: 5px;
+  line-height: 1.32;
+  color: #d4d5e0;
+}
+.n5Graph {
+  margin: 0;
+  color: var(--accent);
+  background: #10111a;
+  border: 1px solid #414354;
+  padding: 4px;
+  border-radius: 4px;
+}
+.n5Graph svg {
+  display: block;
+  width: 100%;
+  height: 58px;
+}
+.n5Graph figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 3px;
+  font-size: 0.88em;
+  color: #cbcddd;
+  flex-wrap: wrap;
+}
+.n5Info {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 8px 14px;
+  grid-column: span 2;
+  color: #d4d5e0;
+  line-height: 1.45;
+}
+.n5Info strong {
+  font: 600 1.1em Space;
+  color: #ffb379;
+}
+@container (width < 76em) {
+  .n5Study {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (width < 74em) {
+  .n5Info {
+    grid-column: auto;
+  }
+}
+@container (width < 53em) {
+  .n5Simple {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (width < 49em) {
+  .n5Study {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (width < 26em) {
+  .n5Simple {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .n5Reset {
+    margin-left: 0;
+  }
+  .n5Views {
+    gap: 3px;
+  }
+  .editor .n5Views button {
+    padding: 5px;
+  }
+}

@@ -1,0 +1,53 @@
+.partRange {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.partRange summary {
+  cursor: pointer;
+  color: #d1baff;
+  padding-block: 6px;
+}
+.partRange > div,
+.partRange label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.partRange input {
+  width: 6em;
+}
+.structure .partList > div {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.structure .partList > div input {
+  min-width: 7em;
+}
+.structure .partList > div small {
+  flex-basis: 100%;
+}
+.fetchChords {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.fetchChords p {
+  margin: 0;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.fetchChords small {
+  color: #cac9d5;
+}
+.notebook > button[aria-expanded],
+.notebook .fetchChords button {
+  flex: none;
+  background: #312b40;
+  color: #e4d7ff;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+}

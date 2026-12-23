@@ -206,3 +206,118 @@ Vid konvertering av äldre arkiv får skydd av automatiskt ärvda rubriker före
 - Temposiffran i Najad utgår från fjärdedelar även i 6/8. Bedöm två grupper med tre åttondelar och sök direkt bland möjliga projekttempon för att undvika avrundningsfel. Räkna inte okritiskt om en jämn klickpuls. När flera indelningar är rimliga ska användaren få välja och kunna behålla nuvarande tempo.
 - Skydda den äldre lokala låten även när en musikkopia öppnas från projektlistan. Sätt skyddet innan läslåset på originalet släpps. Ta bort det först vid bekräftad lokal sparning, projektbyte eller stängning. Projektformatet och tidigare sparade låtar ändras inte.
 - Enkelt läge behåller Redigera så att klippbordet går att använda med mus och pekskärm. Behåll samma namn på lägesknappen och förmedla tillståndet med aria-pressed.
+
+## 0.19.0 · Från ackord till låtdelar
+
+- Beräkna klingande ackord när användaren ber om dem. Spår och intervall är indata, vid överlapp kan man välja ett klipp. Notbilden kan verifiera en symbol. En ljudprofil kan bara ge ett förslag. Egna inspelningar går även fortsättningsvis via Ackordassistentens frivilliga analys och ett redigerbart kompspår.
+- Arbeta i en tillfällig låt med vanliga notklipp. Fyra bestämda varianter per stämma gör att låsta takter kan behållas exakt utan att spara ett frö. Byten av stämma, avsnitt eller källa börjar ett nytt förslag. Låsningen påverkar rytm och toner, instrumentet gäller hela förslaget. Nytt spår är förvalt. För tydliga ackord i ett helt markerat notklipp kan användaren uttryckligen ersätta kompet där. Vid beskärning, repetition eller toner utanför mönstret får man ett separat spår.
+- Skydda den sammanhängande indelningen från takt ett. En ny markering kan dela en befintlig del eller börja efter sista delen. Lägg eventuellt mellanrum i egna delar. Dela aldrig automatiskt upp fri text, behåll den i första stycket och avvisa markeringar som skulle slå ihop flera delar. Visa vad som följer med vid duplicering.
+- Låt Textstudio hämta en redigerbar kopia för vald del efter granskning. Följning av låten stängs av under hämtningen. Egen text kräver ett aktivt val för att ersättas. Nya projektfält, nya ljud och externa driftstjänster behövs inte.
+
+## 0.19.1 · Skydda musik vid gränser
+
+- Låt ett verkligt klippsnitt, en upprepning eller ett överlapp begränsa underlaget för ackord. Ett taktstreck i vyn delar upp presentationen av ett brutet ackord. En helt tyst del ska ändå förbli tyst. Om två olika treklanger döljer sig bakom samma uppsättning toner som ett märkt septimackord har de klingande treklangerna företräde. Egna rubriker bevaras.
+- Skydda även dolda toners längd när pianorullen ersätter en takt i ett beskuret mönster. Användaren kan fortfarande kopiera i hela mönster och mellan två hela takter som ryms i klippet.
+- Skilj på att ändra nivå och att flytta en kurvpunkt i tid. Intill en delgräns kan två tider hamna på samma bildpunkt men styra olika delar. Behåll båda vid nivåändring. En avsiktlig flytt till exakt samma tid ersätter punkten där.
+- Räkna med sista taktens verkliga längd vid packning av noter. Behåll kravet på ett helt mönster för ersättning. Klipp med en verklig förlängning får fortfarande bara ge förslag på nytt spår. Ingen ändring av NAJ1, lagrade tider, ljud, resursgränser eller offlineinstallation.
+
+## 0.20.0 · Egna klanger utan installation av ljudpaket
+
+- Placera **Syntstudio** i pianorullen för melodiska notklipp. Att fälla ut den eller prova en ton påverkar varken klippet eller ångrahistoriken. Första valet eller reglageändringen gör synten aktiv. Behåll befintlig tonhöjd, även för bas. Låt det vanliga instrumentvalet återgå till äldre instrument. Beatmaker och Sampler behåller sina egna reglage.
+- Använd 18 lokala förinställningar i nio familjer. Vågform, filter, anslag och utsläpp ligger närmast till hands. Svävning, resonans, avklingning, hållnivå, vibrato med LFO samt FM ligger under Fördjupning. Ett heltalsförhållande mellan FM-oscillatorerna gör att en enda vågperiod kan återanvändas. Det begränsar utbudet av klanger men håller arbetet vid varje anslag litet.
+- Samma värden styr ljudmotorn, de ordinarie mönsterbuffertarna och exporten. En tangent som hålls nere behåller sitt anslag och sin klang. Nästa tangent får den nya klangen. Under Lyssna förbereds ett ändrat mönster i bakgrunden och byts vid samma musikaliska position. Vid snabba ändringar får sena resultat aldrig ta över. Som tidigare avgränsar klippet hur långt toner kan klinga ut på tidslinjen.
+- Behåll NAJ1 och märk egen synt som ett nytt instrument med versionsnummer. Klippet innehåller sina egna värden. Äldre läsare som 0.19.1 upptäcker att instrumentet saknas och begär uppdatering. MIDI förmedlar noter och WAV den färdiga mixen. En redigerbar klang följer med projektfilen.
+- Högst 48 lokala favoriter med namn på upp till 40 tecken. Använd en separat nyckel och en transaktion i IndexedDB. Det skyddar mot samtidiga ändringar mellan flikar. Att välja en favorit för byte av namn eller radering måste vara skilt från att använda den. Låt inga projekt eller versioner vara beroende av en favorit.
+- Behåll nuvarande resursgränser och de befintliga ljuden. Syntklangerna är egna parameteruppsättningar. Inga nya inspelningar, externa driftstjänster eller ljudpaket.
+
+## 0.20.1 · Spelrespons, redigering och motprov
+
+- Starta första lediga ljudjobbet direkt när användaren trycker Spela. Då kan arbetstråden läsa sin modul medan webbläsaren öppnar ljudenheten. Behåll högst ett aktivt jobb per arbetstråd och ordinarie reservväg. Undvik uppvärmning vid sidladdning som även skulle belasta den som bara öppnar en fil. Behåll minnesgränserna och 32 liveröster.
+- Avrunda den gemensamma starttiden till en ljudram vid enhetens samplingsfrekvens. På en enhet med 44,1 kHz undviker vi då interpolering av hela klippet vid start. Fria nottider, klipp, kurvor och taktlängder behåller sina sparade värden. Låt 44,1 kHz för mönster och WAV ligga kvar. Ett andra bibliotek med buffertar vid 48 kHz skulle kosta minne och yttertoner behöver fortfarande granskas vid andra samplingsfrekvenser.
+- Gruppera ett sammanhängande drag på ett reglage i Ångra. Börja ett nytt steg efter en annan redigering eller en ångring under samma pekarkontakt. Att byta kontroll med Tab får inte ta bort den första kontrollens ändring.
+- Jämför både inskrivet namn och synlig etikett för lokala favoriter. Numrera alternativ och bekräftelse vid krock. Äldre namn sparas precis som användaren skrev dem tills användaren själv ändrar dem. Oförändrade projekt och versioner, inga nya ljud eller nätberoenden.
+
+## 0.20.2 · Återgång till äldre app, takter och redigering
+
+- En äldre app kan öppna den lokala databasen och spara om ett syntklipp utan inställningarna. Uppdateringsbeskedet i 0.19.1 skyddar läsning av projektfiler. Det skyddar inte autosparningen på samma adress. Öppna därför en lokal låt eller version med den klassiska klangen för berört notklipp och förklara vad som hänt. Skriv inget vid läsning. Gissa inte vilken förinställning användaren hade. Bevara friska klanger. En sparad version eller projektfil kan innehålla originalet. Importen förblir strikt.
+- Tolka högst 1/16 fjärdedelsslag vid ett taktstreck som en rest av en längre fras i Variationer och Textstudio. Det är en fjärdedel av ett steg i pianorullen. Utan en sådan gräns skapas dubbla anslag eller ett för kort ackord. Ett verkligt kort ackord, en paus mellan två klipp och en större upptakt ska gå att skriva. Behåll källans exakta tider och pianorullens läsning. Flytta aldrig originalklippet till rutnätet.
+- Låt pilarna i instrumentlistan bläddra med kvarstående fokus och ett gemensamt utgångsläge. När användaren återvänder till utgångsvalet ska egna inställningar, tonhöjder och historik vara kvar. Knappen Syntstudio leder fortfarande till Prova ton. Gruppera ett nedhållet tangenttryck på ett reglage. Enskilda tryck och mellankommande redigeringar får egna steg.
+- Form behåller markeringen med klippens id. När ett klipp delas följer markeringen den del som behåller originalets id. Kopior och nya delar är egna klipp. Knappen Markerade klipp hämtar aktuella lägen när användaren trycker på den.
+- Utsläpp kan vara upp till 2,5 sekunder i livespel. Vid uppspelning och i WAV får den direkta tonen klinga så länge den ryms i mönstret och klippet. Den korta uttoningen vid gränsen (omkring 3 ms) motverkar klick. Att lägga till ett helt utsläpp efter gränsen skulle ändra klippsnitt, upprepningar och redan sparade arrangemang. Behåll beteendet, förklara det vid reglaget och prova båda sidor om klippgränsen. Eko och efterklang behandlas separat.
+
+## 0.21.0 · Ljudklipp och tagningar
+
+- Behåll ljudkällan för snitt, trimning, klippnivå, toningar och kombinerade tagningar. Klippen kan då hänvisa till samma inspelning. En projektfil innehåller hela källan även när delar är borttrimmade eller spåret tystat. Upplys om detta i hjälpen. En färdig WAV lämpar sig för den som bara vill dela det som hörs.
+- Skilj klippets inställningar från bearbetning som skapar ett nytt ljud, till exempel baklängesljud eller tonhöjdskorrigering. Erbjud ett nytt spår som behåller originalklippet. Behåll de tidigare kommandona för att uttryckligen ersätta klippet och möjligheten att ångra. Undvik dolda kopior av ersatta inspelningar. Förhandslyssning av råmaterialet i F2 och Sångstudio är före klippnivå och spåreffekter.
+- Ange nivå i dB och toning i tid. Linjära, kompletterande toningar ger jämn nivå för två lika, samfasiga signaler. Tillämpa ordinarie korta klickskydd vid exponerade gränser. Vid en redan tyst ändpunkt får toningen bestämma formen själv. Övertoning är frivillig och avstängd från början. En övergång ersätter berörda kanttoningar och förkortar utkastet med överlappet. Visa längden innan användaren infogar resultatet.
+- Låt ett sammanhängande avsnitt av tagningar behålla sina inbördes avstånd i sekunder vid tempobyte. Efter en lucka börjar ett nytt avsnitt på sin plats i rutnätet. Behåll tidigare beteende för äldre låtar. Under ny inspelning spelas övriga spår utan de valda källspåren och tidigare tagningar vid samma start. Det tillfälliga urvalet påverkar varken låt eller historik.
+- Projektfiler med klippinställningar eller kombinerade tagningar har versionsnummer 2 i låtens filhuvud. Samma NAJ1-omslag och ljuddelar som förut. 0.20.2 ger då ett uppdateringsbesked. Vanliga låtar skrivs i version 1. Autosparning och lokala versioner använder fortsatt samma databas. Undvik att köra äldre program på samma adress eftersom de kan förbise nya inställningar.
+- Ändra bara markerade sångfraser. Bearbeta i mono med mjuka kanter på 12 ms och bevara stereosignalen utanför markeringen. Ett separat körspår är tyst utanför den. Helklippsläget behåller befintlig behandling. Inga nya ljudpaket, nätkrav eller höjda resursgränser.
+
+## 0.21.1 · 22 december 2026
+
+- **Avbryt väntande inspelning.** Stoppa och Esc avbryter förberedelsen. Chrome kan fortfarande visa sin egen behörighetsfråga. Ett sent ja stänger det gamla mikrofonspåret direkt. När inspelningen pågår behåller Stoppa sin tidigare betydelse och sparar tagningen.
+- **Behåll tagningens roll vid ersättning.** I F2 och Sångstudio får det befintliga klippet en ny fil från början av den bearbetade ljudsignalen. Behåll id, start, nivå, toningar, gruppering, inspelningsförskjutning och kategorin Tagning. Ett uttryckligt nytt spår får fortsätta att vara fristående.
+- **Skilj verkliga skarvar från tillfällig kontakt.** Kopior av låtdelar får egna grupper för tagningar. Efter en lucka börjar en egen fras. Även två tidigare fristående snitt i samma fil kan landa precis intill varandra i både källfil och låt efter ett tempobyte. Bevara då den berörda följden med samma gruppfält som för tagningar. Sådana projekt behöver filformat 2 som stöds sedan 0.21.0. Övriga vanliga ljudsnitt kan fortfarande sparas i format 1. Ingen ny databas eller höjd resursgräns.
+- **Tystnad gäller även det färdiga ljudet.** Vid ändring av tempo eller tonhöjd kan närliggande ljud blandas in i markeringen. Tysta därför både källintervallet och dess motsvarighet efter bearbetning, före normalisering. Respektera millisekunder i F2.
+- **Bekräfta utifrån det som visas.** Kontrollera projektkort och versionslista på nytt under lås innan namnbyte, radering eller rensning genomförs. Vid konflikt får användaren ta ställning till det nya läget. Radera projekt avser fortfarande projektet inklusive hela historiken. Enbart en ny manuell version ändrar inte projektkortet. Rensa historiken gäller däremot den visade uppsättningen versioner.
+
+## 0.22.0 · Delade effekter i mixern
+
+- **Behåll spåreffekterna.** De sex befintliga effekterna behåller sin ordning och sina nivåer. Den som vill kan skicka en del av det färdiga spårljudet till ett gemensamt rum på 1,65 sekunder och ett gemensamt eko. En sänkning av spårvolymen sänker även det som skickas. Ljud som redan nått effekten får klinga ut. Returen styr hela den gemensamma klangen. Den kan tystas separat.
+- **Liten dator.** Inga extra effektprocessorer i låtar utan sändningar. Flera spår kan dela samma rum och samma eko. Ekot har en punkterad åttondel till första upprepningen och 32 % återkoppling. Chrome lade till ett ljudblock i varje följande varv. Behåll första ekot på rätt tid och ge plats för blocken vid utklingning. Flera seriekopplade ekon skulle kräva fler ljudnoder.
+- **Spelbara instrument.** Använd spårets befintliga mix under spel och inspelning. Förlyssning av råmaterial i bibliotek och ljudredigerare samt metronom behåller sina egna vägar. Slutlig toppnormalisering kräver hela vågformen och görs fortfarande bara vid WAV-export.
+- **Fildelning.** Återställ samtliga sändningar till 0 % och båda returerna till 50 % för att utelämna de nya fälten. Ingen lokal omskrivning vid uppgradering. En äldre installerad app kan bortse från nya fält i samma lokala lagring. Använd separat profil för återgång och spara projektfil före versionsbyte.
+
+## 0.22.1 · Bevara andra spår och äldre inspelningar
+
+- **Borttagning.** Spårmenyn och borttagning av ett spår lämnar övriga ljudkällor och ljudklockan igång. En redan påbörjad loop behåller sin längd tills uppspelningen stoppas. Därmed behöver vi varken spela om pågående toner eller flytta startpunkten för redan schemalagda loopvarv. Den som raderar ett spår får fokus på närmaste kvarvarande spårmeny eller Lägg till spår.
+- **Utklingning.** När ett spår tystas eller tas bort får ljud som redan har nått den gemensamma effekten klinga ut. Returreglagen styr fortfarande hela effekten. Behåll högst tio sekunders extra renderingsutrymme och WAV-tröskeln 0,00003 med 40 ms marginal. Första ekot har full sändningsnivå och räknas före återkopplingarna.
+- **Samplade instrument.** Anpassa liveingången till den kanal som den befintliga notmotorn använder. Ett byte till stereouppspelning av alla äldre instrument skulle ändra deras klang och panorering. Vanliga stereoinspelningar är oförändrade. Inga ändringar i filformat, ljudbibliotek eller installationskrav.
+
+## 0.23.0 · Najad N-5
+
+En spårklang behövs för att ett ackord ska kunna ändras medan det klingar och för att överlappande klipp och livespel ska dela fem röster. Vi behåller klippens gamla ljud så att användaren kan välja tillbaka dem. Ett nytt spår får sparas utan toner. På ett sådant spår kräver återgång till klippklanger först ett melodiklipp. Rattrörelser under en tagning ändrar hela spårets klang. Inspelning av själva rörelserna hör till 0.24.1.
+
+Vi väljer egen TypeScript och Web Audio med en lokal AudioWorklet. Ett prov med fem hållna tangenter och trettio filterändringar i den bromsade profilen gav 29 av 108 intervall över 20 ms i huvudtrådens 5 ms-timer. Längsta uppehållet var 211,6 ms. Det motiverar att kontinuerlig ljudsyntes sker på ljudtråden. Provet mäter schemaläggning, inte hörbar fördröjning. Inget nytt bibliotek, externt ljudpaket, WebAssembly eller nätanrop behövs. Modulen ingår i offlineinstallationen men laddas till ljudenheten först vid användning.
+
+Efter sista klippet räknas N-5:s utsläpp in i tidslinjens stopp och WAV med efterklang. Samma tiosekundersgräns för sammanlagd extra tid som för övrig mix gäller. Vid uttryckligt stopp stängs ljudsessionen. MIDI förmedlar noter. Projektfil version 4 krävs för N-5. Vid nedgradering bör man använda en separat profil eftersom äldre appar kan tolka samma lokala låt med dess klippklanger.
+
+## 0.23.1 · Vilka toner ska höras efter ett hopp?
+
+Vid insteg får en ton som korsar startpunkten ett nytt anslag för sin kvarvarande längd. Fördela de fem rösterna i den ordning tonerna faktiskt började höras i klippen. Annars kan ett klipp som flyttas tidigare i låten ändå tränga undan de nyaste tonerna. Använd samma samplingsavrundning för hela kön. Insteg återberäknar inte alla tidigare filtertillstånd eller redan avslutade toner. På så sätt förblir arbetet begränsat även långt in i en upprepad låt.
+
+Behåll tidigare regel för klippslut. N-5 släpper tonerna vid klipp- eller loopgränsen och återanvänder vid behov den svagaste släppta rösten. Med efterklang ingår volymkurvans utsläpp även efter sista klippet i WAV. Export utan efterklang slutar vid låtens slut. Övriga instrument behåller sina tidigare avslutningar. Inga ändringar av projektformat, ljudfiler eller driftberoenden.
+
+## 0.23.2 · Volym, återgång till klippklanger och loop
+
+- Instrumentvolym är förval för nya klipp vid skapande och när spårklangen sparas. F2 ändrar det enskilda klippets nivå. Att skriva om alla klipp på spåret skulle förstöra tidigare nivåskillnader. En hållen tangent på noll använder en röst så att den kan höjas under spelet. Även vid lyssning sker ändringen mjukt i den gemensamma ljudmotorn.
+- Behåll NAJ1 v4 för N-5. 0.23.0–0.23.1 känner inte till det nya förvalet. 0.23.1 kan lämna kvar det när instrumentet tas bort. Ett giltigt värde utan instrument saknar då funktion och rensas vid läsning. Ogiltiga värden avvisas. Oförändrade äldre låtar behöver ingen migrering.
+- Samplerljud behåller sin egen källa även på äldre blandade N-5-spår. Sådana klipp kan därför låta annorlunda än i 0.23.1 där synthen tog över. MIDI har en melodistämma per spår. N-5 får program 80, med oförändrade notnummer. Oscillatorernas oktavlägen hör till klangen. **Använd klippklanger** återställer klippets instrument.
+- En pågående automatisk loop spelas färdigt med befintliga gränser även om ett spår tas bort. Vid ny start eller sökning beräknas slutet från den aktuella låten. Ett uttryckligt loopområde gäller fortfarande.
+
+### Äldre redigeringsflöden i 0.23.2
+
+- Ackordväljare använder samma verifierade namn som tidslinjen. Nytt notklipp på Syntstudio-spår ärver röst, familj, klang, nivå och tonkontroll. Rubriker och noter hör till det tidigare klippet och ligger kvar där.
+- Vid MIDI-export avgör anslagets position vilken takt det tillhör före tickavrundningen. Vid numeriska rester närmare än 10⁻¹⁰ sextondelssteg från gränsen kontrolleras även den lokala positionen. Detta bevarar ett sista slag från replaceBar även vid upprepning. Projektets tider ändras inte.
+- Vid klangbyte beräknas startpositionen i steg inom valt loopfönster. Web Audios avrundade playbackRate används endast för uppspelningshastigheten. En kopierad skarv har egen längd. Vid inspelning i originalbufferten används den ursprungliga steglängden.
+
+## 0.24.0 · Tre vyer av samma N-5
+
+- Behåll Avancerat vid öppning för att befintliga musiker ska hitta reglagen på sina vanliga platser. Enkelt ger sex direktkopplade reglage. Studie visar förklarande bilder av inställningarna. Uppdatering vid ändring och en gemensam paus räcker för dessa bilder och sparar arbete på enklare datorer.
+- Behåll tidigare klanger som v1 och inför ett separat versionsnummer på den utökade klangen inom samma NAJ1 v4. Att använda ett nytt reglage eller en utökad klang ger v2 med samtliga fem fält. Äldre 0.23.2 ger besked vid import av en sådan fil. Spara alltid en komplett klang på spåret. En mottagare behöver inga privata favoriter. En okänd eller skadad favoritlista får inte skrivas över.
+- Chorus och rum i klangen delas av fem röster och följer med favoriten. Mixerns övriga effekter lämnas orörda. Den som vill använda samma rum för flera spår kan fortfarande använda mixerns sändningar. Den långsamma driften följer tonens ålder för att upprepad export ska ge samma ljud. En ny start mitt i en ton följer den befintliga regeln om nytt anslag.
+- Tolv egna syntinställningar, inga nya inspelningar, ljudpaket eller driftberoenden. Den första versionen av reglageinspelning ligger kvar i 0.24.1.
+
+## 0.24.1 · Inspelning av filterfrekvens
+
+- Inspelningen av reglaget är av från början. En aktiv tagning styr filtret manuellt. Första rörelsen påbörjar ersättningen och stopp avslutar den. En befintlig kurva utanför intervallet bevaras. En avstängd kurva aktiveras först när det finns en ny rörelse att behålla. Grundfrekvensen ligger kvar i klangen. En enda ångring återställer både rörelsen och de toner som spelades in samtidigt.
+- Använd samma spårkurvor och låtslag som mixern. Begränsa tidsupplösningen under inspelning så att ett tätt svep på 32 slag ryms utan att alla pekhändelser blir separata knappar. Högst 4 096 punkter på en kurva. Om hela resultatet inte får plats behålls den tidigare kurvan med ett besked och eventuella nya toner går fortfarande att spara.
+- En äldre läsare ska stoppa en ofullständig återgivning. Därför används NAJ1 v5 även för avstängda och vilande kurvor. I den lokala databasen får den befintliga klangen en markör som 0.23.0–0.24.0 upptäcker som okänd. Det kan ge ett generellt läsfel i en äldre app. Spår utan instrument får ingen sådan markör. Prova alltid äldre byggen i en separat profil, särskilt versioner före 0.23.0 som saknar stöd för spårinstrument. Vid saknad ljudmodul avbryts uppspelning och WAV, projektfilen kan fortfarande sparas.
+
+## 0.24.2 · N-5 och notredigering
+
+- Behåll notmarkeringen när musikern växlar panel, men låt endast synliga notverktyg flytta, duplicera eller radera den med tangentbordet. Backspace och Delete återställer det fokuserade N-5-reglaget. Textfält behåller vanlig redigering.
+- Utgå från klangen när redigeraren öppnades eller det senaste aktiva valet av en klang. Ångra återställer också vilken klang rattarna ska återgå till. Ett identiskt klangval med samma återställningsvärden behöver inget historiksteg.
+- En redigerad klang med alla fem tillägg neutrala kan sparas som v1. Ett enda aktivt tillägg kräver fortfarande v2. Projekt med filterautomation använder fortsatt NAJ1 v5. Att enbart öppna en redan sparad neutral v2 ska lämna den orörd.
+- Ett tomt spår ska kunna behållas när N-5 kopplas bort. Namnet N-5 ersätts då av spårtypens namn och egna namn behålls. Vid ersättning i Variationer behålls valet av klippinstrument eftersom det hörs när N-5 kopplas bort. Beskriv skillnaden vid instrumentvalet. Befintliga miniatyrer uppdateras när projektet sparas igen, så att öppning av projektlistan inte behöver läsa in varje låt och dess ljud.

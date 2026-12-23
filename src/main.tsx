@@ -1,4 +1,4 @@
-import { microphone } from './microphone'
+import { requestInput } from './microphone'
 import {
   Fragment,
   useMemo,
@@ -13,9 +13,17 @@ import {
   type PointerEvent,
 } from 'react'
 import { createRoot } from 'react-dom/client'
-import { projectReducer, projectState, withTrack, fitCycle, soundFiles } from './projectState'
+import {
+  projectReducer,
+  projectState,
+  withTrack,
+  fitCycle,
+  soundFiles,
+  pruneGroups,
+  copyTrack,
+} from './projectState'
 import { useDragReset } from './drag'
-import { needsRecovery, checkCurveLimits, maxTracks } from './projectLimits'
+import { needsRecovery, checkCurveLimits, maxTracks, missingPatchNotice } from './projectLimits'
 import { protectSource, lockProject, ProjectInUse } from './projectLock'
 import {
   PanelsTopLeft,
@@ -75,6 +83,8 @@ import {
   type Cycle,
   type Song,
   type Track,
+  trackKind,
+  usesTrackInstrument,
   type Clip,
   type Sound,
   library,
@@ -87,6 +97,7 @@ import {
   muted,
   groupFor,
   tempo,
+  timedClips,
   end,
   names,
   lengthOf,
@@ -95,7 +106,7 @@ import { Btn, Range, Library, Modal, tint, icons, ErrorBoundary } from './compon
 import { BarNumbers, TrackClips, useClipActions } from './timeline'
 import { adaptLegacy, librarySound, loopKey, clipKeyLabel, withFirstKey } from './loopKey'
 import { LoopPitchDialog, LoopSettings } from './loopPitch'
-import { patternTitle, editedPattern } from './patternTitle'
+import { patternTitle, editedPattern, editedClip } from './patternTitle'
 import * as audio from './audio'
 import {
   downloadProject,
@@ -126,6 +137,9 @@ import './workbench.css'
 import { Automation } from './automation'
 import { Projects } from './projects'
 import { Wave } from './wave'
+import { adjusted, backing, cutSelection, portion, replaceRecording, takeStart } from './clipEdit'
+import { ClipLevels } from './ClipLevels'
+import { TakeStudio } from './TakeStudio'
 import './production.css'
 import { Vocals } from './vocals'
 import { Chords, Templates } from './composition'
@@ -261,6 +275,7 @@ function Studio({
     [busy, wait] = useState('')
   const [includeTail, setTail] = useState(true)
   const [loop, repeat] = useState(false),
+    [playingRange, setPlayingRange] = useState<Cycle>(),
     [metro, click] = useState(false),
     [advancedSnap, grid] = useState(true),
     [advancedZoom, setZoom] = useState(1)
@@ -287,13 +302,19 @@ function Studio({
   const input = useRef<HTMLInputElement>(null),
     cursor = useRef(0),
     msgTimer = useRef(0)
+  const micStart = useRef<AbortController | null>(null)
+  const [waitingMic, setWaitingMic] = useState(false)
   const mic = useRef<MediaRecorder | null>(null),
     startRec = useRef(0)
   const transport = useRef(0),
     preparing = useRef(false)
   const active = useRef(false),
     [cut, cutter] = useState(false)
-  const [ghost, move] = useState<{ track: string; clip: Clip; delta: number } | null>(null)
+  const [ghost, move] = useState<{
+    track: string
+    clip: Clip
+    delta: number
+  } | null>(null)
   // Pointer capture keeps the original event handlers alive across keyboard edits.
   const currentSong = useRef(p)
   useLayoutEffect(() => {
@@ -304,7 +325,13 @@ function Studio({
     bar = (width * zoom) / 8.5,
     beats = barLength(p),
     px = bar / beats
-  const region = p.cycle ?? { start: 0, end: songEnd >= 0.25 ? songEnd : beats * 8 }
+  // A shorter song after live removal must not move the displayed loop
+  // boundary away from the one already scheduled on the audio clock.
+  const automaticRange = {
+    start: 0,
+    end: songEnd >= 0.25 ? songEnd : beats * 8,
+  }
+  const region = p.cycle ?? playingRange ?? automaticRange
   const length = Math.max(
     16,
     Math.ceil(Math.max(region.end, songEnd) / beats) + 6,
@@ -393,7 +420,7 @@ function Studio({
     if (blocked) return
     cancelSwitch()
     silent()
-    halt()
+    if (s !== 'track') halt()
     toggle(false)
     modal(s)
   }
@@ -428,6 +455,21 @@ function Studio({
     }
     if (v && left !== null && (x > left + width - 6 || x < left)) v.scrollLeft = Math.max(0, x - width * 0.15)
   }
+  function cancelMicStart() {
+    if (!micStart.current) return
+    micStart.current.abort()
+    micStart.current = null
+    setWaitingMic(false)
+    wait('')
+    audio.halt()
+    notify('Inspelningsstarten avbröts.')
+  }
+  useEffect(
+    () => () => {
+      micStart.current?.abort()
+    },
+    [],
+  )
   function halt(reset = false) {
     transport.current++
     preparing.current = false
@@ -438,15 +480,20 @@ function Studio({
     }
     active.current = false
     audio.halt()
+    setPlayingRange(undefined)
     setRun(false)
     metersRef.current?.querySelectorAll('i').forEach((i) => (i.style.transform = 'scaleX(0)'))
     setRec(false)
     if (reset) draw(0, true)
   }
-  function error() {
+  function error(reason?: unknown) {
     halt()
     wait('')
-    notify('Ljudet kunde inte läsas. Prova en annan ljudfil.')
+    notify(
+      reason instanceof Error && reason.message.includes('N-5')
+        ? reason.message
+        : 'Ljudet kunde inte läsas. Prova en annan ljudfil.',
+    )
   }
   function setRegion(range: Cycle) {
     const next = fitCycle(range)
@@ -459,7 +506,7 @@ function Studio({
     repeat(!loop)
     if (active.current) void begin(cursor.current, metro, !loop)
   }
-  async function begin(at = cursor.current, met = metro, cycling = loop, range = region) {
+  async function begin(at = cursor.current, met = metro, cycling = loop, range = p.cycle ?? automaticRange) {
     silent()
     if (!songEnd) {
       notify('Lägg till ett ljud eller spela in först.')
@@ -476,10 +523,12 @@ function Studio({
     try {
       const started = await audio.play(p, at, met, undefined, cycling ? range : undefined)
       if (request !== transport.current) return
-      if (started) setRun(true)
-      else halt()
-    } catch {
-      if (request === transport.current) error()
+      if (started) {
+        setPlayingRange(cycling ? range : undefined)
+        setRun(true)
+      } else halt()
+    } catch (reason) {
+      if (request === transport.current) error(reason)
     } finally {
       if (request === transport.current) {
         preparing.current = false
@@ -511,11 +560,11 @@ function Studio({
       lastFrame = now
       const beat = audio.position()
       const levels = audio.peaks()
-      if (!record && !loop && beat >= songEnd) {
+      if (!record && !loop && beat >= songEnd && beat >= audio.playbackEnd(p)) {
         halt(true)
         return
       }
-      draw(beat, true)
+      draw(!record && !loop ? Math.min(beat, songEnd) : beat, true)
       metersRef.current
         ?.querySelectorAll('i')
         .forEach((el, i) => (el.style.transform = 'scaleX(' + Math.min(1, levels[i]) + ')'))
@@ -598,7 +647,9 @@ function Studio({
   }
   function canAdd(t?: Track) {
     if (!t && p.tracks.length >= maxTracks)
-      return explainLimit(`Låten har redan ${maxTracks} spår. Ta bort ett spår eller använd ett befintligt spår.`)
+      return explainLimit(
+        `Låten har redan ${maxTracks} spår. Ta bort ett spår eller använd ett befintligt spår.`,
+      )
     if (t && t.clips.length >= 2000) return explainLimit('Spåret rymmer 2 000 klipp. Välj ett annat spår.')
     return true
   }
@@ -626,7 +677,11 @@ function Studio({
     draw(start, true)
   }
   // Only restore focus when the command removed or disabled the focused control.
-  const commandFocus = useRef<{ previous: HTMLElement; lane: Element | null } | null>(null)
+  const commandFocus = useRef<{
+    previous: HTMLElement
+    lane: Element | null
+    trackIndex?: number
+  } | null>(null)
   useLayoutEffect(() => {
     const pending = commandFocus.current
     commandFocus.current = null
@@ -634,7 +689,11 @@ function Studio({
     const { previous, lane } = pending
     if (document.activeElement !== document.body && document.activeElement !== previous) return
     if (previous.isConnected && !previous.matches(':disabled')) return
-    if (previous.closest('.quick')) {
+    if (pending.trackIndex !== undefined) {
+      const menus = document.querySelectorAll<HTMLElement>('.trackTop .trackMenu')
+      const next = menus[Math.min(pending.trackIndex, menus.length - 1)]
+      ;(next ?? document.querySelector<HTMLElement>('.addTrack'))?.focus()
+    } else if (previous.closest('.quick')) {
       document.querySelector<HTMLElement>('.quick button:enabled')?.focus()
     } else {
       const next = lane?.isConnected ? lane.querySelector<HTMLElement>('.clip') : null
@@ -648,7 +707,10 @@ function Studio({
       active instanceof HTMLElement &&
       active.matches('.clip, .clipKey, .simpleTool, .quick button, .selectionBtn')
     )
-      commandFocus.current = { previous: active, lane: active.closest('.lane') }
+      commandFocus.current = {
+        previous: active,
+        lane: active.closest('.lane'),
+      }
   }
   function history(back = true) {
     if (blocked || !(back ? project.past : project.future).length) return
@@ -670,7 +732,9 @@ function Studio({
     return commit(withTrack(p, t.id, patch), !patch.clips, key)
   }
   function replace(t: Track, c: Clip, replacements: Clip[]) {
-    return change(t, { clips: t.clips.flatMap((a) => (a.id === c.id ? replacements : [a])) })
+    return change(t, {
+      clips: t.clips.flatMap((a) => (a.id === c.id ? replacements : [a])),
+    })
   }
   function split(t: Track, c: Clip, at: number) {
     const d = at - c.start
@@ -678,8 +742,8 @@ function Studio({
       notify('Placera spelhuvudet inuti klippet för att dela det.')
       return
     }
-    const second = { ...c, id: uid(), start: at, offset: c.offset + d, len: c.len - d }
-    if (!replace(t, c, [{ ...c, len: d }, second])) return
+    const second = { ...portion(c, d, c.len - d, p.bpm), id: uid(), start: at }
+    if (!replace(t, c, [portion(c, 0, d, p.bpm), second])) return
     select(second.id)
   }
   function selectedClips(): Taken[] {
@@ -716,16 +780,24 @@ function Studio({
     const ids: string[] = []
     const assets = { ...p.assets }
     const tracks = p.tracks.map((t) => {
-      const copies = items
-        .filter((i) => i.track === t.id)
-        .map(({ c, files, bpm }) => {
-          for (const [file, blob] of files) assets[file] = blob
-          const scale = c.sound.beats ? 1 : p.bpm / bpm
-          const id = uid()
-          ids.push(id)
-          return { ...c, id, start: at + (c.start - first), len: c.len * scale, offset: c.offset * scale }
-        })
-      if (!copies.length) return t
+      const source = items.filter((i) => i.track === t.id)
+      if (!source.length) return t
+      const groups = new Map<string, string>()
+      const clips = source.map(({ c }) => c)
+      const adjusted = source[0].bpm === p.bpm ? clips : timedClips(clips, p.bpm / source[0].bpm)
+      const copies = adjusted.map((c, i) => {
+        for (const [file, blob] of source[i].files) assets[file] = blob
+        const id = uid()
+        ids.push(id)
+        if (c.comp && !groups.has(c.comp)) groups.set(c.comp, uid())
+        return {
+          ...c,
+          id,
+          start: at + (c.start - first),
+          ...(c.comp && { comp: groups.get(c.comp)! }),
+        }
+      })
+
       const old = duplicate
         ? t.clips.map((c) => (c.start >= at ? { ...c, start: c.start + (at - first) } : c))
         : t.clips
@@ -754,10 +826,7 @@ function Studio({
           if (!selectedIds.has(c.id) || d < 0.02 || c.len - d < 0.02) return [c]
           const id = uid()
           splitIds.push(id)
-          return [
-            { ...c, len: d },
-            { ...c, id, start: at, offset: c.offset + d, len: c.len - d },
-          ]
+          return [portion(c, 0, d, p.bpm), { ...portion(c, d, c.len - d, p.bpm), id, start: at }]
         }),
       }))
       if (!splitIds.length) return notify('Placera spelhuvudet inuti ett markerat klipp.')
@@ -770,7 +839,10 @@ function Studio({
       notify(items.length + ' klipp i urklipp. Placera markören och tryck Ctrl + V.')
     }
     if (action === 'delete' || action === 'cut') {
-      const tracks = p.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => !selectedIds.has(c.id)) }))
+      const tracks = p.tracks.map((t) => ({
+        ...t,
+        clips: t.clips.filter((c) => !selectedIds.has(c.id)),
+      }))
       if (!commit({ ...p, tracks })) return
       rememberCommandFocus()
       select('')
@@ -792,7 +864,7 @@ function Studio({
     t?: Track,
     at: number | { part: Clip; bpm: number } = cursor.current,
     asset?: Blob,
-    guitar?: { amp?: Amp },
+    guitar?: Pick<Track, 'amp' | 'instrument' | 'instrumentLevel' | 'automation'>,
     delay = 0,
   ) {
     if (record || !canAdd(t)) return false
@@ -804,13 +876,17 @@ function Studio({
     if (typeof at !== 'number' && base !== p) {
       // Changing tempo moves adjacent cuts together. Anchor the backing to the
       // adjusted source and commit tempo and backing as a single undoable edit.
-      const source = base.tracks.find((t) => t.clips.some((x) => x.id === at.part.id))
+      const source = base.tracks
+        .find((t) => t.clips.some((x) => x.id === at.part.id))
         ?.clips.find((x) => x.id === at.part.id)
       if (!source) return false
       c.start = source.start + Math.max(0, at.part.offset - source.offset)
     }
     const trim = (delay * p.bpm) / 60
-    if (trim < 0) c.start -= trim
+    if (trim < 0) {
+      c.start -= trim
+      if (sound.category === 'Tagning') c.takeLead = -delay
+    }
     if (trim > 0 && c.len > trim + 0.01) {
       c.offset = trim
       c.len -= trim
@@ -818,11 +894,14 @@ function Studio({
     const dest =
       t ||
       track(
-        sound.kind,
+        guitar?.instrument ? 3 : sound.kind,
         [],
-        sound.sampler?.name ||
+        (guitar?.instrument ? 'N-5' : undefined) ||
+          sound.sampler?.name ||
           sound.voice ||
-          (sound.kind === 6 || (sound.kind === 5 && sound.name.endsWith(' · Kör'))
+          (sound.kind === 6 ||
+          sound.category === 'Tagning' ||
+          (sound.kind === 5 && sound.name.endsWith(' · Kör'))
             ? sound.name
             : names[sound.kind]),
       )
@@ -849,7 +928,7 @@ function Studio({
     at: number,
     t?: Track,
     isMic = false,
-    voice = false,
+    voice: boolean | 'take' = false,
     guitar?: { amp?: Amp },
     delay = 0,
   ) {
@@ -866,14 +945,14 @@ function Studio({
       const buf = await audio.decode(blob)
       const s: Sound = {
         kind: isMic ? 5 : 6,
-        category: 'Eget ljud',
+        category: voice === 'take' ? 'Tagning' : 'Eget ljud',
         name,
         file: 'user-' + uid(),
         seconds: buf.duration,
       }
       if (!add(s, t, at, blob, guitar, delay)) {
         if (isMic) keepTake(blob)
-      } else if (voice) modal('vocals')
+      } else if (voice) modal(voice === 'take' ? 'takes' : 'vocals')
     } catch (e) {
       if (isMic) return keepTake(blob)
       if (e instanceof IncompatibleProject) return notify(e.message)
@@ -882,12 +961,18 @@ function Studio({
       wait('')
     }
   }
-  async function capture(voice = false, guitar?: { amp?: Amp }) {
+  async function capture(voice: boolean | 'take' = false, guitar?: { amp?: Amp }, takes: Clip[] = []) {
     if (record) {
       halt()
       return
     }
     if (busy) return
+    if (
+      voice === 'take' &&
+      unsaved &&
+      !window.confirm('Börja en ny tagning och lämna utkastet utan att spara?')
+    )
+      return
     const dest = !guitar && !voice && current?.kind === 5 ? current : undefined
     if (!canAdd(dest)) return
     if (audioBytes(p) >= maxAudio)
@@ -901,14 +986,20 @@ function Studio({
       notify('Ljudenheten kunde inte starta. Kontrollera ljudinställningarna.')
       return
     }
-    wait('Väntar på mikrofonen…')
+    const request = new AbortController()
+    micStart.current = request
+    setWaitingMic(true)
+    wait('Väntar på mikrofonen… Stoppa eller Esc avbryter.')
     let stream: MediaStream | undefined
     try {
-      stream = await navigator.mediaDevices.getUserMedia(microphone)
+      stream = await requestInput(request.signal)
+      if (request.signal.aborted) return
+      wait('Förbereder inspelning… Stoppa eller Esc avbryter.')
       const rec = new MediaRecorder(stream),
         chunks: Blob[] = []
       let delay = 0
-      const at = (startRec.current = cursor.current)
+      const at = (startRec.current = takes[0] ? takeStart(takes[0], p.bpm) : cursor.current)
+      const monitor = voice === 'take' ? backing(p, at, takes) : p
       // Animation frames can be suspended in a background tab.
       const duration = 5 * 60_000
       let deadline = Infinity
@@ -924,6 +1015,7 @@ function Studio({
       }
       rec.onstop = () => {
         clearTimeout(timer)
+        if (mic.current !== rec) return
         stream!.getTracks().forEach((t) => t.stop())
         mic.current = null
         active.current = false
@@ -933,7 +1025,16 @@ function Studio({
         draw(at, true)
         void addFile(
           new Blob(chunks, { type: rec.mimeType }),
-          guitar ? 'Gitarr' : 'Inspelning',
+          guitar
+            ? 'Gitarr'
+            : voice === 'take'
+              ? 'Tagning ' +
+                (p.tracks.reduce(
+                  (n, t) => n + t.clips.filter((c) => c.sound.category === 'Tagning').length,
+                  0,
+                ) +
+                  1)
+              : 'Inspelning',
           at,
           dest,
           true,
@@ -942,25 +1043,27 @@ function Studio({
           delay,
         )
       }
-      mic.current = rec
       if (
-        !(await audio.play(p, at, metro, (latency) => {
+        !(await audio.play(monitor, at, metro, (latency) => {
+          request.signal.throwIfAborted()
           const input = stream!.getAudioTracks()[0]?.getSettings() as
             (MediaTrackSettings & { latency?: number }) | undefined
           delay = latency + (input?.latency || 0) + adjustment() / 1000
           rec.start(1000)
+          mic.current = rec
           deadline = performance.now() + duration
           timer = window.setTimeout(finish, duration)
         }))
       ) {
-        mic.current = null
         stream.getTracks().forEach((t) => t.stop())
         return
       }
+      if (request.signal.aborted) return
       active.current = true
       setRec(true)
       setRun(true)
     } catch {
+      if (request.signal.aborted) return
       mic.current = null
       stream?.getTracks().forEach((t) => t.stop())
       halt()
@@ -970,7 +1073,11 @@ function Studio({
           : 'Mikrofonen kunde inte starta. Kontrollera behörigheten i Chrome.',
       )
     } finally {
-      wait('')
+      if (micStart.current === request) {
+        micStart.current = null
+        setWaitingMic(false)
+        wait('')
+      }
     }
   }
   async function newProject(song: Song | undefined, id = uid(), linked?: Link, signal?: AbortSignal) {
@@ -1039,6 +1146,8 @@ function Studio({
         if (source) return true
         song = await localSong(id)
         if (signal?.aborted) return false
+        const notice = missingPatchNotice(song)
+        if (notice) window.alert(notice)
         if (needsRecovery(song)) {
           recover(song)
           return false
@@ -1065,7 +1174,9 @@ function Studio({
       if (signal?.aborted) return
       close()
       notify(
-        e instanceof ProjectInUse ? e.message : 'Kunde inte öppna projektet. Kontrollera att det finns kvar.',
+        e instanceof ProjectInUse || e instanceof IncompatibleProject
+          ? e.message
+          : 'Kunde inte öppna projektet. Kontrollera att det finns kvar.',
       )
       return
     } finally {
@@ -1116,6 +1227,12 @@ function Studio({
     const s =
       t.clips.find((c) => c.id === selected && c.sound.notes)?.sound ??
       t.clips.find((c) => c.sound.notes)?.sound
+    if (t.instrument) {
+      if (!canAdd(t)) return
+      dialog('pattern')
+      setEdit({ kind: 3, dest: t })
+      return
+    }
     if (!s) {
       dialog('track')
       return
@@ -1125,7 +1242,21 @@ function Studio({
     setEdit({
       kind: s.kind,
       dest: t,
-      preset: s.sampler ? s : s.voice ? presets.find((i) => i.voice === s.voice) : undefined,
+      preset: s.sampler
+        ? s
+        : s.synth
+          ? {
+              name: s.voice || names[s.kind] + ' 01',
+              category: 'Syntstudio',
+              kind: s.kind,
+              voice: s.voice,
+              synth: s.synth,
+              tone: s.tone,
+              level: s.level,
+            }
+          : s.voice
+            ? presets.find((i) => i.voice === s.voice)
+            : undefined,
     })
   }
   function editNotes(kind: number, old?: Clip) {
@@ -1241,6 +1372,29 @@ function Studio({
       toggleClip(c.id)
       return
     }
+    const fade = (e.target as HTMLElement).dataset.fade
+    if (!cut && c.sound.file && (fade === 'fadeIn' || fade === 'fadeOut')) {
+      const el = e.currentTarget,
+        x = e.clientX
+      const seconds = (c.len * 60) / p.bpm
+      const start = Math.max(0, (c.mix?.[fade] ?? 0) - (c.mix?.[fade === 'fadeIn' ? 'left' : 'right'] ?? 0))
+      const done = watchDrag(el, () => move(null))
+      el.setPointerCapture(e.pointerId)
+      let next = c
+      el.onpointermove = (ev) => {
+        const delta = ((ev.clientX - x) * (fade === 'fadeIn' ? 1 : -1) * 60) / (px * p.bpm)
+        next =
+          Math.abs(ev.clientX - x) < 2
+            ? c
+            : adjusted(c, fade, bound(start + delta, 0, Math.min(seconds, 300)))
+        move({ track: t.id, clip: next, delta: 0 })
+      }
+      el.onpointerup = () => {
+        done()
+        if (next !== c && currentSong.current === p) replace(t, c, [next])
+      }
+      return
+    }
     const multi =
       !cut && selection.length > 1 && selectedIds.has(c.id) && !(e.target as HTMLElement).closest('.extend')
     if (!multi) select(c.id)
@@ -1269,10 +1423,18 @@ function Studio({
       const delta = (ev.clientX - x) / px
       if (left) {
         const shift = bound(quantize(c.start + delta) - c.start, -Math.min(c.start, c.offset), c.len - min)
-        next = { ...c, start: c.start + shift, offset: c.offset + shift, len: c.len - shift }
-      } else if (resize) next = { ...c, len: bound(quantize(c.len + delta), min, max) }
-      else next = { ...c, start: Math.max(c.start - earliest, quantize(c.start + delta)) }
-      move({ track: t.id, clip: next, delta: multi ? next.start - c.start : 0 })
+        next = portion(c, shift, c.len - shift, p.bpm)
+      } else if (resize) next = portion(c, 0, bound(quantize(c.len + delta), min, max), p.bpm)
+      else
+        next = {
+          ...c,
+          start: Math.max(c.start - earliest, quantize(c.start + delta)),
+        }
+      move({
+        track: t.id,
+        clip: next,
+        delta: multi ? next.start - c.start : 0,
+      })
     }
     el.onpointerup = (ev) => {
       done()
@@ -1313,6 +1475,11 @@ function Studio({
     else void files.choose()
   })
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key === 'Escape' && micStart.current) {
+      e.preventDefault()
+      cancelMicStart()
+      return
+    }
     if (
       mode ||
       busy ||
@@ -1770,6 +1937,16 @@ function Studio({
               )}
               {chosen?.sound.file && (
                 <Btn
+                  label="Nivå och toningar"
+                  className="simpleTool"
+                  disabled={blocked}
+                  onClick={() => dialog('levels')}
+                >
+                  <ChartSpline />
+                </Btn>
+              )}
+              {chosen?.sound.file && (
+                <Btn
                   className="simpleTool"
                   label="Redigera ljudklipp"
                   disabled={blocked}
@@ -1861,7 +2038,7 @@ function Studio({
                 </div>
               </div>
               {p.tracks.map((t) => {
-                const Icon = icons[t.kind]
+                const Icon = icons[trackKind(t)]
                 const g = groupFor(t, p),
                   hidden = g && folded.includes(g.id)
                 return (
@@ -1886,7 +2063,10 @@ function Studio({
                         update={(patch) => {
                           if (!blocked)
                             commit(
-                              { ...p, groups: p.groups?.map((i) => (i === g ? { ...g, ...patch } : i)) },
+                              {
+                                ...p,
+                                groups: p.groups?.map((i) => (i === g ? { ...g, ...patch } : i)),
+                              },
                               true,
                               'volume' in patch ? 'group' + g.id : '',
                             )
@@ -1900,7 +2080,7 @@ function Studio({
                             'row track ' + (t.id === trackId ? 'focused ' : '') + (muted(t, p) ? 'muted' : '')
                           }
                           key={t.id}
-                          style={tint(t.kind)}
+                          style={tint(trackKind(t))}
                           data-track={t.id}
                         >
                           <div
@@ -1913,9 +2093,11 @@ function Studio({
                             <div className="trackTop">
                               <Btn
                                 label={
-                                  (t.clips.some((c) => c.sound.notes)
-                                    ? 'Nytt notklipp på '
-                                    : 'Inställningar för ') + t.name
+                                  (t.instrument
+                                    ? 'Spela N-5 på '
+                                    : t.clips.some((c) => c.sound.notes)
+                                      ? 'Nytt notklipp på '
+                                      : 'Inställningar för ') + t.name
                                 }
                                 className="instrument"
                                 disabled={blocked}
@@ -1926,7 +2108,10 @@ function Studio({
                               >
                                 <Icon />
                               </Btn>
-                              <b>{t.name}</b>
+                              <b title={t.instrument ? 'N-5 · ' + t.name : t.name}>
+                                {t.instrument && t.name !== 'N-5' ? 'N-5 · ' : ''}
+                                {t.name}
+                              </b>
                               <Btn
                                 label={'Effekter för ' + t.name}
                                 className="trackFx"
@@ -1941,6 +2126,7 @@ function Studio({
                                 Fx
                               </Btn>
                               <Btn
+                                className="trackMenu"
                                 label={'Spårmeny ' + t.name}
                                 disabled={blocked}
                                 onClick={() => {
@@ -2074,6 +2260,12 @@ function Studio({
               run={run}
               blocked={blocked}
               change={change}
+              returns={(value, key) => {
+                if (!blocked) commit({ ...p, returns: value }, true, key)
+              }}
+              mastering={() => {
+                if (!blocked) dialog('mastering')
+              }}
               toggleMaster={toggleMaster}
               master={(v) => {
                 if (!blocked) commit({ ...p, master: v }, true, 'master')
@@ -2212,8 +2404,9 @@ function Studio({
           </Btn>
           <Btn
             label="Stoppa"
-            disabled={!!busy}
+            disabled={!!busy && !waitingMic}
             onClick={() => {
+              if (micStart.current) return cancelMicStart()
               silent()
               halt(true)
             }}
@@ -2321,11 +2514,9 @@ function Studio({
         <Modal title="Låtstruktur" large close={close}>
           <Structure
             p={p}
+            selection={selectedIds}
             go={visitPart}
-            change={(song, key) => {
-              select('')
-              commit(song, false, key)
-            }}
+            change={(song, key) => commit(song, false, key)}
           />
           <div className="actions">
             <button className="primary" onClick={close}>
@@ -2380,6 +2571,82 @@ function Studio({
             chosen={chosen}
             startAssistant={mode === 'harmony'}
             add={(s, at) => add(s, undefined, at)}
+            accept={({ song, trackId, clips }) => {
+              if (!commit(song)) return
+              close()
+              silent()
+              select(clips[0].id)
+              focus(trackId)
+              draw(clips[0].start, true)
+              if (song.tracks.length > p.tracks.length)
+                requestAnimationFrame(() =>
+                  viewport.current?.scrollTo({
+                    top: viewport.current.scrollHeight,
+                  }),
+                )
+              if (innerWidth <= 850) show(false)
+            }}
+          />
+        </Modal>
+      )}
+      {mode === 'levels' && chosen?.sound.file && target && (
+        <Modal
+          title="Nivå och toningar"
+          close={() => {
+            if (!unsaved || window.confirm('Stäng utan att använda ändringarna?')) close()
+          }}
+        >
+          <ClipLevels
+            p={p}
+            c={chosen}
+            dirty={dirty}
+            apply={(next) => {
+              if (replace(target, chosen, [next])) close()
+            }}
+          />
+        </Modal>
+      )}
+      {mode === 'takes' && (
+        <Modal
+          title="Tagningar"
+          large
+          close={() => {
+            if (!unsaved || window.confirm('Stäng utan att spara utkastet?')) close()
+          }}
+        >
+          <TakeStudio
+            p={p}
+            chosen={chosen}
+            dirty={dirty}
+            capture={(a, b) =>
+              void capture(
+                'take',
+                undefined,
+                [a, b].filter((c): c is Clip => !!c),
+              )
+            }
+            apply={(t, sources, mute) => {
+              if (!canAdd()) return false
+              const tracks = mute
+                ? p.tracks.map((old) =>
+                    sources.includes(old.id) ? { ...old, mute: true, solo: false } : old,
+                  )
+                : p.tracks
+              const result = { ...p, tracks: [...tracks, t] }
+              if (!commit(result)) return false
+              if (muted(t, result)) notify('Spåret är tillagt. Stäng av Solo på andra spår för att höra det.')
+              close()
+              select(t.clips[0].id)
+              focus(t.id)
+              draw(t.clips[0].start, true)
+              requestAnimationFrame(() =>
+                viewport.current?.scrollTo({
+                  top: viewport.current.scrollHeight,
+                }),
+              )
+              if (innerWidth <= 850) show(false)
+              return true
+            }}
           />
         </Modal>
       )}
@@ -2388,11 +2655,15 @@ function Studio({
           <Vocals
             song={p}
             selected={chosen}
+            takes={(c) => {
+              if (c) select(c.id)
+              dialog('takes')
+            }}
             capture={() => void capture(true)}
             separate={(at, s, b) => add(s, undefined, at, b)}
             apply={(c, s, b) => {
               if (!c) return add(s, undefined, cursor.current, b)
-              const next = { ...clip(s, c.start, p.bpm), id: c.id }
+              const next = replaceRecording(c, s, p.bpm)
               if (
                 !commit({
                   ...p,
@@ -2426,7 +2697,11 @@ function Studio({
             restore={async (song, copy) => {
               if (hasLegacy(song)) return newProject(song)
               if (needsRecovery(song)) return recover(song)
-              if (copy) await newProject({ ...song, title: song.title.slice(0, 84) + ' (återställd)' })
+              if (copy)
+                await newProject({
+                  ...song,
+                  title: song.title.slice(0, 84) + ' (återställd)',
+                })
               else {
                 if (!commit(song)) return
                 markRestore()
@@ -2474,15 +2749,34 @@ function Studio({
             clip={mode === 'wave' ? chosen : undefined}
             sampler={mode === 'sampler'}
             dirty={dirty}
-            apply={(sound, asset) => {
+            trim={(a, b, divide) => {
               if (!chosen || !target) return
-              const next = { ...clip(sound, chosen.start, p.bpm), id: chosen.id }
+              const parts = cutSelection(chosen, a * chosen.len, b * chosen.len, p.bpm, divide)
+              if (replace(target, chosen, parts)) {
+                close()
+                const pick = parts[divide && a > 0 ? 1 : 0]
+                select(pick.id)
+                draw(pick.start, true)
+              }
+            }}
+            apply={(sound, asset, copy) => {
+              if (!chosen || !target) return
+              if (copy) {
+                add(sound, undefined, chosen.start, asset)
+                return
+              }
+              const next = replaceRecording(chosen, sound, p.bpm)
               if (
                 !commit({
                   ...p,
                   assets: { ...p.assets, [sound.file!]: asset },
                   tracks: p.tracks.map((t) =>
-                    t === target ? { ...t, clips: t.clips.map((c) => (c === chosen ? next : c)) } : t,
+                    t === target
+                      ? {
+                          ...t,
+                          clips: t.clips.map((c) => (c === chosen ? next : c)),
+                        }
+                      : t,
                   ),
                 })
               )
@@ -2540,6 +2834,16 @@ function Studio({
               <Clipboard />
               Klistra in <kbd>Ctrl V</kbd>
             </button>
+            <button onClick={() => dialog('takes')}>
+              <Layers3 />
+              Tagningar
+            </button>
+            {chosen?.sound.file && (
+              <button onClick={() => dialog('levels')}>
+                <ChartSpline />
+                Nivå och toningar
+              </button>
+            )}
             <button onClick={() => dialog('harmony')}>
               <AudioWaveform />
               Ackordassistent
@@ -2601,7 +2905,11 @@ function Studio({
             <button
               disabled={!chosen || chosen.len < 0.25}
               onClick={() => {
-                if (chosen) setRegion({ start: chosen.start, end: chosen.start + chosen.len })
+                if (chosen)
+                  setRegion({
+                    start: chosen.start,
+                    end: chosen.start + chosen.len,
+                  })
                 close()
               }}
             >
@@ -2657,7 +2965,15 @@ function Studio({
                 autoLoops !== (p.autoLoops !== false) ||
                 legacy
               ) {
-                if (!commit({ ...(legacy ? adaptLegacy(p) : p), meter, tonality, autoLoops })) return
+                if (
+                  !commit({
+                    ...(legacy ? adaptLegacy(p) : p),
+                    meter,
+                    tonality,
+                    autoLoops,
+                  })
+                )
+                  return
               }
               close()
             }}
@@ -2813,7 +3129,13 @@ function Studio({
           <Pattern
             p={
               edit.sampleAsset && edit.preset?.sampler
-                ? { ...p, assets: { ...p.assets, [edit.preset.sampler.file]: edit.sampleAsset } }
+                ? {
+                    ...p,
+                    assets: {
+                      ...p.assets,
+                      [edit.preset.sampler.file]: edit.sampleAsset,
+                    },
+                  }
                 : p
             }
             kind={edit.kind}
@@ -2823,9 +3145,51 @@ function Studio({
             protect={protect}
             dirty={dirty}
             destination={edit.dest?.name}
+            target={
+              edit.dest ?? (edit.old && p.tracks.find((t) => t.clips.some((c) => c.id === edit.old?.id)))
+            }
             initial={edit.old?.sound}
             preset={edit.preset}
-            done={(s) => {
+            done={(s, instrument, automation) => {
+              // The monitor level is a default for new notes. F2 always edits
+              // only the clip's stored level, leaving its siblings untouched.
+              const settings = {
+                instrument,
+                automation,
+                instrumentLevel: instrument && s.level !== 1 ? s.level : undefined,
+              }
+              function restoreKind(t: Track, fallback?: Sound) {
+                if (instrument || !t.instrument) return {}
+                const kind = fallback?.kind ?? t.kind
+                return {
+                  kind,
+                  ...(t.name === 'N-5' ? { name: fallback?.voice ?? names[kind] } : {}),
+                }
+              }
+              if (!s.notes?.length && !edit.old) {
+                if (edit.dest) {
+                  if (
+                    !commit(
+                      withTrack(p, edit.dest.id, {
+                        ...settings,
+                        ...restoreKind(
+                          edit.dest,
+                          edit.dest.clips.find((c) => usesTrackInstrument(c.sound))?.sound,
+                        ),
+                      }),
+                    )
+                  )
+                    return
+                  focus(edit.dest.id)
+                } else if (instrument) {
+                  const blank = { ...track(3, [], 'N-5'), ...settings }
+                  if (!commit({ ...p, tracks: [...p.tracks, blank] })) return
+                  focus(blank.id)
+                  select('')
+                }
+                close()
+                return
+              }
               if (edit.old) {
                 const target = p.tracks.find((track) => track.clips.some((c) => c.id === edit.old!.id))
                 if (!target) {
@@ -2836,21 +3200,17 @@ function Studio({
                   target.clips.length === 1 && target.name === (edit.old.sound.voice || names[target.kind])
                 if (
                   !change(target, {
-                    ...(rename ? { name: s.voice || names[s.kind], kind: s.kind } : {}),
-                    clips: target.clips.map((c) =>
-                      c.id === edit.old!.id
-                        ? {
-                            ...c,
-                            sound: editedPattern(c.sound, s, p),
-                            len: c.offset === 0 && c.len === c.sound.beats ? s.beats! : c.len,
-                          }
-                        : c,
-                    ),
+                    instrument,
+                    automation,
+                    instrumentLevel: instrument ? target.instrumentLevel : undefined,
+                    ...restoreKind(target, s),
+                    ...(rename && !instrument ? { name: s.voice || names[s.kind], kind: s.kind } : {}),
+                    clips: target.clips.map((c) => (c.id === edit.old!.id ? editedClip(c, s, p) : c)),
                   })
                 )
                   return
                 close()
-              } else add(s, edit.dest, cursor.current, edit.sampleAsset)
+              } else add(s, edit.dest, cursor.current, edit.sampleAsset, settings)
             }}
           />
         </Modal>
@@ -2880,14 +3240,42 @@ function Studio({
               <button
                 type="button"
                 className="danger"
-                onClick={() => {
+                onClick={(event) => {
+                  const next = pruneGroups({
+                    ...p,
+                    tracks: p.tracks.filter((t) => t !== current),
+                  })
+                  if (!withinLimits(next, p) || !commit(next, true)) return
+                  if (!end(next)) halt(true)
+                  const rows = Array.from(document.querySelectorAll<HTMLElement>('.row.track'))
+                  const index = rows.findIndex((row) => row.dataset.track === current.id)
+                  if (index >= 0) {
+                    commandFocus.current = {
+                      previous: event.currentTarget,
+                      lane: null,
+                      trackIndex: index,
+                    }
+                    focus((rows[index + 1] ?? rows[index - 1])?.dataset.track ?? '')
+                  }
                   select('')
-                  commit({ ...p, tracks: p.tracks.filter((t) => t !== current) })
                   close()
                 }}
               >
                 <Trash2 />
                 Ta bort spår
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!canAdd()) return
+                  const copy = copyTrack(current)
+                  if (!commit({ ...p, tracks: [...p.tracks, copy] })) return
+                  select('')
+                  focus(copy.id)
+                  close()
+                }}
+              >
+                Duplicera spår
               </button>
               <button className="primary">Spara</button>
             </div>
@@ -3012,7 +3400,9 @@ function Studio({
                 focus(t.id)
                 select(t.clips[0].id)
                 requestAnimationFrame(() =>
-                  viewport.current?.scrollTo({ top: viewport.current.scrollHeight }),
+                  viewport.current?.scrollTo({
+                    top: viewport.current.scrollHeight,
+                  }),
                 )
               }
             }}
@@ -3056,7 +3446,13 @@ function Studio({
                 if (!commit({ ...p, tracks: [...p.tracks, t] })) return
                 select(t.clips[0].id)
               } else {
-                if (!commit({ ...p, tracks: p.tracks.map((a) => (a.id === t.id ? t : a)) })) return
+                if (
+                  !commit({
+                    ...p,
+                    tracks: p.tracks.map((a) => (a.id === t.id ? t : a)),
+                  })
+                )
+                  return
                 select(t.clips.some((c) => c.id === selected) ? selected : (t.clips[0]?.id ?? ''))
               }
               focus(t.id)
@@ -3170,13 +3566,13 @@ function Studio({
           </p>
           <p>
             Välj tonart i ljudbiblioteket eller lägg in en ljudloop med tonart först. Auto anpassar nya
-            loopar. I D-moll blir till exempel en loop i C-dur till F-dur. Passar direkt visar ljudloopar
-            som redan har samma skala och melodiska notmönster som följer låtens tonart.
+            loopar. I D-moll blir till exempel en loop i C-dur till F-dur. Passar direkt visar ljudloopar som
+            redan har samma skala och melodiska notmönster som följer låtens tonart.
           </p>
           <p>
-            Klicka på klippets tonart för att lyssna och ändra i halvtoner. En stjärna betyder att
-            tonhöjden följer tempot. Behåll tidigare Auto bevarar ljudet i äldre klipp vars tonartsuppgift
-            har rättats. Välj Auto för att använda den rättade uppgiften.
+            Klicka på klippets tonart för att lyssna och ändra i halvtoner. En stjärna betyder att tonhöjden
+            följer tempot. Behåll tidigare Auto bevarar ljudet i äldre klipp vars tonartsuppgift har rättats.
+            Välj Auto för att använda den rättade uppgiften.
           </p>
           <p>
             Öppna ett instrument och välj MIDI för att spela med ett anslutet USB-keyboard. Tillåt MIDI i
@@ -3186,7 +3582,12 @@ function Studio({
           </p>
           <p>
             Välj Form för att lägga upp låtens delar. I Text kan du skriva låttext och ackord till varje del.
-            Master vid huvudvolymen låter dig jämföra ljudprofiler.
+            Välj Hämta ackord för att granska en kopia innan den infogas.
+          </p>
+          <p>
+            Markera ett ackordklipp och välj Ackord → Variationer för att prova bas, komp eller melodi. Lås de
+            takter du gillar och välj Prova igen. Tonstöd i pianorullen visar ackordtoner och skala medan du
+            skriver egna toner. Master vid huvudvolymen låter dig jämföra ljudprofiler.
           </p>
           <p>
             Under Arkiv → Kontrollera enheten kan du prova ljud, mikrofon, projektfiler och omstart utan nät.
@@ -3200,18 +3601,32 @@ function Studio({
             Stoppa inom fem minuter.
           </p>
           <p>
-            Välj Mallar till vänster för att börja med färdiga spår. I Sång kan du spela in, korrigera
-            tonhöjd och jämföra före och efter.
+            Välj Mallar till vänster för att börja med färdiga spår. I Sång kan du spela in, korrigera tonhöjd
+            och jämföra före och efter.
           </p>
           <p>
-            Markera ett klipp och välj Ackord → Ackordassistent. Lyssna på föreslagna ackord, byt dem takt
-            för takt och lägg till ett redigerbart kompspår. För egna inspelningar och importerade ljud
-            väljer du Analysera klipp. Hela ljudfilen får vara högst 90 sekunder och 24 MiB. Analysen sker
-            på din enhet.
+            Välj Sång → Tagningar för att spela in flera gånger från samma ställe. Jämför A och B, välj delar
+            och lyssna på utkastet. En övertoning lägger delarna omlott. Lägg till på ett nytt spår och tysta
+            källspåren om du bara vill höra resultatet.
           </p>
           <p>
-            När du ändrar tempo eller första slaget flyttas taktstrecken. Byt tillbaka för att få fram
-            dina egna ackord igen. Rutan minns upp till åtta taktindelningar per klipp tills du stänger den.
+            Markera ett ljudklipp. Dra i handtagen för att tona in och ut, eller öppna Nivå och toningar i
+            Redigera för att ange exakta värden. Med F2 kan du trimma eller dela på tidslinjen. Originalfilen
+            följer med i projektet även efter snitt. Dela en WAV för att bara dela mixen.
+          </p>
+          <p>
+            Öppna ett notklipp med F2 och välj Syntstudio. Tryck på Lyssna, välj en förinställning och forma
+            ljudet med reglagen. Mina klanger sparar favoriter på enheten. Välj Spara ändringar för att lägga
+            klangen i själva klippet. Den följer med när du delar projektfilen.
+          </p>
+          <p>
+            Markera ett klipp och välj Ackord → Ackordassistent. Lyssna på föreslagna ackord, byt dem takt för
+            takt och lägg till ett redigerbart kompspår. För egna inspelningar och importerade ljud väljer du
+            Analysera klipp. Hela ljudfilen får vara högst 90 sekunder och 24 MiB. Analysen sker på din enhet.
+          </p>
+          <p>
+            När du ändrar tempo eller första slaget flyttas taktstrecken. Byt tillbaka för att få fram dina
+            egna ackord igen. Rutan minns upp till åtta taktindelningar per klipp tills du stänger den.
           </p>
           <p>
             Dra från en tom yta eller håll Skift och klicka för att markera flera klipp. Ctrl + A markerar
@@ -3234,6 +3649,16 @@ function Studio({
             Steginmatning för att skriva in det du spelar.
           </p>
           <p>
+            Välj N-5 i pianorullen för att ge alla melodiklipp på spåret samma syntklang. Håll ett ackord och
+            dra i Filterfrekvens. Spela med låten låter dig öva utan att lägga till noter. Välj Visa noter för
+            att ställa in fyra takter före inspelning. Välj Spela in filter och sedan Spela in. Ändra
+            Filterfrekvens eller Ljushet efter inräkningen. Från första rörelsen till stopp ersätts kurvan.
+            Avbryt tagning slänger nya toner och filterrörelser. Efter att du sparat kan du välja
+            Filterfrekvens i spårets automation, flytta punkterna eller stänga av kurvan för att höra
+            grundvärdet. Övriga rattlägen gäller hela spåret. Använd klippklanger tar tillbaka klippens egna
+            ljud. Projektfilen bevarar N-5, WAV återger ljudet och MIDI förmedlar noterna.
+          </p>
+          <p>
             Klicka på ett instruments spårikon för att skapa ett nytt klipp på samma spår. I pianorullen och
             Beatmaker startar Spela in en tagning från markören. Spela med tangenterna efter inräkningen.
             Mellanslag stoppar. Med Auto växer en ny melodi upp till åtta takter, sex i 5/4. Pålägg behåller
@@ -3253,7 +3678,10 @@ function Studio({
           </p>
           <p>
             Klicka på Mixer i vänsterkanten. Dra spårens volymreglar och justera panoreringen. Dubbelklicka på
-            panoreringen för att återställa den till mitten. Fx öppnar spårets effekter.
+            panoreringen för att återställa den till mitten. Fx öppnar spårets effekter. Välj Delade effekter
+            för att skicka ljud från flera spår till samma Rum och Eko. Ställ in hur mycket som hörs med
+            returerna på master. Även instrument du spelar i editorn följer spårets mix, inklusive tyst och
+            solo.
           </p>
           <p>
             Mellanslag · spela eller pausa. På ett fokuserat klipp markerar du klippet.
@@ -3319,10 +3747,13 @@ async function boot() {
       }
       original = await protectSource(id)
     })
-  } catch {
+  } catch (e) {
+    if (e instanceof IncompatibleProject) window.alert(e.message + ' Originalet ligger kvar i webbläsaren.')
     failed = true
     copied = false
   }
+  const notice = song?.song && missingPatchNotice(song.song)
+  if (notice) window.alert(notice)
   const converted = !!song && hasLegacy(song.song)
   if (!converted) {
     original?.release()

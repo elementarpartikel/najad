@@ -1,4 +1,7 @@
-import { classicVoice } from './live'
+import { n5Tail } from './n5'
+import { N5Player, loadN5, melodic, usesN5 } from './n5Audio'
+export type KeyInput = () => AudioNode | N5Player
+import { classicVoice, patchVoice } from './live'
 import { masterBus, peakGain } from './master'
 import { tailFrames, tailSeconds } from './levels'
 import { drumGain, stereoKit, toneCoefficient, type PatternJob } from './pattern'
@@ -7,11 +10,14 @@ import { generatePeaks } from '@waveform-playlist/core'
 import { type Clip, type Song, type Sound, type Track, groupFor, muted, drumKit, end, bound } from './music'
 import { ampChain } from './amp'
 import { voiceByName } from './bank'
-import { automate, type Segment } from './curves'
+import { automate, valueAt, type Segment } from './curves'
 import { rack } from './effects'
+import { connectSum, sharedFx, sharedTail } from './sharedFx'
 import { barLength, transpose, struckAt, type Cycle } from './music'
 import { drumSource } from './drumSources'
 import { loopKey, loopShift } from './loopKey'
+import { sameSynth } from './synth'
+import { mixAt, mixCorners } from './clipMix'
 
 let context: AudioContext
 export function device() {
@@ -183,6 +189,7 @@ function patternKey(s: Sound) {
       s.drumPan,
       s.swing,
       s.sampler,
+      s.synth,
     ])
     patternKeys.set(s, signature)
   }
@@ -356,6 +363,18 @@ function timbreFilter(ac: BaseAudioContext, tone = 1) {
   const a = toneCoefficient(tone, ac.sampleRate)
   return a === 1 ? ac.createGain() : ac.createIIRFilter([a], [1, a - 1])
 }
+// An IIRFilterNode can take longer to construct than the rest of a chord.
+// Sum live synth voices before this linear filter just as the worker does.
+const patchOutput = new WeakMap<AudioNode, { tone: number; filter: AudioNode }>()
+function patchBus(ac: AudioContext, tone = 1, output: AudioNode = ac.destination) {
+  if (tone === 1) return output
+  const current = patchOutput.get(output)
+  if (current?.tone === tone) return current.filter
+  const filter = timbreFilter(ac, tone)
+  filter.connect(output)
+  patchOutput.set(output, { tone, filter })
+  return filter
+}
 // The preview bus sends a centred mono hit at unity to both speakers.
 // Compensate for the equal-power centre of a StereoPanner on that bus.
 function panHit(ac: AudioContext, source: AudioNode, gain: GainNode, pan = 0) {
@@ -393,7 +412,7 @@ function smallWav(asset?: Blob) {
 let instrumentSession = 0
 let selectedInstrument = ''
 export function warmInstrument(sound: Sound, p: Song, base: number) {
-  const identity = JSON.stringify([sound.kind, sound.voice, sound.sampler?.file])
+  const identity = JSON.stringify([sound.kind, sound.voice, sound.sampler?.file, sound.synth])
   if (identity !== selectedInstrument) {
     selectedInstrument = identity
     instrumentSession++
@@ -455,7 +474,7 @@ function selectDrum(s: Sound, n: number) {
   latestDrum.set(n, row)
   return row
 }
-export function press(sound: Sound, p: Song, n: number, fail: () => void, velocity = 1) {
+export function press(sound: Sound, p: Song, n: number, fail: () => void, velocity = 1, input?: KeyInput) {
   const token = keySession
   const instrument = instrumentSession
   const drums = sound.kind === 0
@@ -472,6 +491,12 @@ export function press(sound: Sound, p: Song, n: number, fail: () => void, veloci
   }
   try {
     const ac = device()
+    const output = input?.()
+    if (output instanceof N5Player) {
+      if (ac.state !== 'running') void runningDevice(ac).catch(report)
+      output.setLevel(sound.level ?? 1)
+      return output.press(pitch, velocity)
+    }
     const asset = sound.sampler && p.assets[sound.sampler.file]
     if (sound.sampler && !asset) throw Error('Sampling saknas')
     const buffer = asset
@@ -485,8 +510,9 @@ export function press(sound: Sound, p: Song, n: number, fail: () => void, veloci
       if (released || !current()) return
       if (ac.state !== 'running') return report()
       const gain = ac.createGain()
-      let level = 0.5 * p.master * velocity * (sound.level ?? 1)
+      let level = (output ? 1 : 0.5 * p.master) * velocity * (sound.level ?? 1)
       let sources: AudioScheduledSourceNode[]
+      let noteOff: ((now: number) => void) | undefined
       let tail = sound.sampler ? 0.04 : sound.kind === 2 || sound.kind === 8 ? 0.23 : 0.14
       if (buf) {
         const node = ac.createBufferSource()
@@ -496,29 +522,40 @@ export function press(sound: Sound, p: Song, n: number, fail: () => void, veloci
           const hit = (sound.tone ?? 1) === 1 ? node : node.connect(timbreFilter(ac, sound.tone))
           level *= panHit(ac, hit, gain, sound.drumPan?.[n]) * drumGain(sound, n)
         } else {
-          node.connect(timbreFilter(ac, sound.tone)).connect(gain)
+          // Pattern synthesis reads channel zero of an instrument sample.
+          // Keep the original stereo buffer for ordinary audio clips.
+          const mono = output && buf.numberOfChannels > 1 ? node.connect(ac.createChannelSplitter(1)) : node
+          mono.connect(timbreFilter(ac, sound.tone)).connect(gain)
           level *= sound.sampler ? 0.8 : zone!.gain * (sound.kind === 1 ? 1.12 : 0.72)
           node.playbackRate.value = 2 ** ((pitch - (sound.sampler?.root ?? zone!.root)) / 12)
           node.loop = sound.sampler?.loop ?? false
         }
         gain.gain.value = level
-        gain.connect(ac.destination)
+        gain.connect(output ?? ac.destination)
         node.start(0, zone?.offset ?? 0)
+      } else if (sound.synth) {
+        gain.gain.value = level
+        gain.connect(patchBus(ac, sound.tone, output))
+        const synth = patchVoice(ac, sound.synth, pitch, gain)
+        sources = synth.sources
+        tail = synth.tail
+        noteOff = synth.release
       } else {
         const filter = timbreFilter(ac, sound.tone)
         filter.connect(gain)
         gain.gain.value = level
-        gain.connect(ac.destination)
+        gain.connect(output ?? ac.destination)
         const synth = classicVoice(ac, sound.kind, pitch, filter)
         sources = synth.sources
         tail = synth.tail
       }
       let end = Infinity
-      function fade(duration: number) {
+      function fade(duration: number, releaseEnvelope?: (now: number) => void) {
         const at = ac.currentTime
         if (at + duration >= end) return
         end = at + duration
-        gain.gain.setTargetAtTime(0, at, duration / 6)
+        if (releaseEnvelope) releaseEnvelope(at)
+        else gain.gain.setTargetAtTime(0, at, duration / 6)
         for (const node of sources) node.stop(end)
       }
       const forget = () => {
@@ -541,7 +578,7 @@ export function press(sound: Sound, p: Song, n: number, fail: () => void, veloci
       if (!drums)
         release = () => {
           if (sounding.has(cut)) fading.add(cut)
-          fade(tail)
+          fade(tail, noteOff)
         }
     }
     // A cache hit on an active context must start before any UI work or
@@ -665,29 +702,19 @@ type Channel = {
   paths: SignalPath[]
   output: AudioNode
 }
-// With three or more inputs Web Audio can change the order of addition
-// between renders. A compressor can amplify even the rounding difference.
-// Fix the order for exports only, keeping live playback's graph small.
-function connectMix(ac: BaseAudioContext, channels: Map<string, Channel>, master: GainNode) {
-  let buses: AudioNode[] = Array.from(channels.values(), (ch) => ch.output)
-  if (ac instanceof OfflineAudioContext) {
-    while (buses.length > 2) {
-      const next: AudioNode[] = []
-      for (let i = 0; i < buses.length; i += 2) {
-        if (i + 1 === buses.length) next.push(buses[i])
-        else {
-          const sum = ac.createGain()
-          buses[i].connect(sum)
-          buses[i + 1].connect(sum)
-          next.push(sum)
-        }
-      }
-      buses = next
-    }
-  }
-  for (const bus of buses) bus.connect(master)
+type InstrumentChannel = {
+  id: string
+  drums: boolean
+  sampler?: boolean
+  player?: N5Player
+  fail?: () => void
 }
-function mixer(ac: BaseAudioContext, p: Song, data: Awaited<ReturnType<typeof prepare>>) {
+function mixer(
+  ac: BaseAudioContext,
+  p: Song,
+  data: Awaited<ReturnType<typeof prepare>>,
+  instrument?: InstrumentChannel,
+) {
   const stereoTracks = new Set<string>(),
     monoTracks = new Set<string>(),
     pannedKits = new Set<string>()
@@ -696,6 +723,11 @@ function mixer(ac: BaseAudioContext, p: Song, data: Awaited<ReturnType<typeof pr
     else if (stereoKit(c.sound)) pannedKits.add(id)
     else stereoTracks.add(id)
   }
+  if (instrument) {
+    monoTracks.add(instrument.id)
+    if (instrument.drums) pannedKits.add(instrument.id)
+  }
+  for (const t of p.tracks) if (t.instrument) monoTracks.add(t.id)
   const master = ac.createGain()
   const bus = p.mastering ? masterBus(ac, master) : undefined
   const output = bus?.output ?? master
@@ -738,7 +770,23 @@ function mixer(ac: BaseAudioContext, p: Song, data: Awaited<ReturnType<typeof pr
     }
     channels.set(t.id, { paths, output })
   }
-  connectMix(ac, channels, master)
+  const shared = sharedFx(ac, master, channels)
+  function input(id: string, stereo = false) {
+    const paths = channels.get(id)!.paths
+    return ((stereo && paths[1]) || paths[0]).input
+  }
+  const players = new Map<string, N5Player>()
+  for (const t of p.tracks) {
+    if (!t.instrument) continue
+    const here = instrument?.id === t.id && !instrument.drums && !instrument.sampler
+    if (here || t.clips.some((c) => melodic(c.sound))) {
+      players.set(
+        t.id,
+        (here && instrument?.player) ||
+          new N5Player(ac, input(t.id), t.instrument, here ? instrument?.fail : undefined),
+      )
+    }
+  }
   let project = p
   let segments: Segment[] = []
   function plan(t: Track, ch: SignalPath, part: Segment) {
@@ -747,12 +795,31 @@ function mixer(ac: BaseAudioContext, p: Song, data: Awaited<ReturnType<typeof pr
     for (const param of ch.pan.params) automate(param, t.automation.Panorering, part, (v) => 2 * v - 1)
     ch.fx.automate(t.effects, t.automation, part)
   }
+  function planFilter(cutoff: AudioParam, t: Track, part: Segment) {
+    const curve = t.automation?.Filterfrekvens
+    if (!curve?.points.length || curve.disabled) return
+    // Worklet gates round to the nearest frame. AudioParam starts on the
+    // first frame at or after its time. Align them also at loop boundaries.
+    // Keep the preceding ramp strictly before the next start, even when
+    // floating-point arithmetic would otherwise reverse two coincident events.
+    const rate = ac.sampleRate
+    const early = Math.max(0, (Math.round(part.when * rate) - 0.25) / rate)
+    const end = (Math.round((part.when + (part.to - part.from) * part.beat) * rate) - 0.75) / rate
+    const to = Math.min(part.to, part.from + (end - part.when) / part.beat)
+    // Prime the first attack without shifting any later punch-in ramps.
+    if (early < part.when) cutoff.setValueAtTime(valueAt(curve.points, part.from), early)
+    if (to > part.from) automate(cutoff, curve, { ...part, to })
+  }
   function scheduleCurves(part: Segment) {
     segments = segments.filter((s) => s.when + (s.to - s.from) * s.beat > ac.currentTime)
     segments.push(part)
     for (const t of project.tracks) {
       const ch = channels.get(t.id)
       if (ch) for (const signal of ch.paths) plan(t, signal, part)
+      // One instrument per track, even when the mixer has two signal paths.
+      // Leave idle keys under direct panel control.
+      const cutoff = players.get(t.id)?.cutoff
+      if (cutoff && part.to > part.from) planFilter(cutoff, t, part)
     }
   }
   function update(song: Song) {
@@ -765,6 +832,7 @@ function mixer(ac: BaseAudioContext, p: Song, data: Awaited<ReturnType<typeof pr
     })
     bus?.update(song.mastering, now)
     master.gain.value = song.master * 0.6
+    shared.update(song)
     for (const t of song.tracks) {
       const channel = channels.get(t.id)
       if (!channel) continue
@@ -776,6 +844,15 @@ function mixer(ac: BaseAudioContext, p: Song, data: Awaited<ReturnType<typeof pr
       if (prev && prev.pan === t.pan && prev.automation === t.automation && prev.effects === t.effects)
         continue
       const curves = remaining.length ? t.automation : undefined
+      if (prev && prev.automation?.Filterfrekvens !== t.automation?.Filterfrekvens) {
+        const cutoff = players.get(t.id)?.cutoff
+        if (cutoff) {
+          cutoff.cancelScheduledValues(now)
+          const curve = curves?.Filterfrekvens
+          if (!curve?.points.length || curve.disabled) cutoff.setValueAtTime(-1, now)
+          else for (const part of remaining) planFilter(cutoff, t, part)
+        }
+      }
       for (const ch of channel.paths) {
         const stereo = ch.fx.update(t.effects, now, t.automation)
         ch.pan.update?.(stereo, now, !!t.effects?.some((e) => e.type === 'Reverb' || e.type === 'Kompressor'))
@@ -791,7 +868,37 @@ function mixer(ac: BaseAudioContext, p: Song, data: Awaited<ReturnType<typeof pr
     }
   }
   update(p)
-  return { master, output, channels, update, levels, scheduleCurves, masterSettings: bus?.update }
+  const outputs: AudioNode[] = Array.from(channels.values(), (ch) => ch.output)
+  if (ac instanceof OfflineAudioContext) outputs.push(...shared.outputs())
+  connectSum(ac, outputs, master)
+  function close() {
+    shared.close()
+    players.forEach((player) => player.close())
+    channels.forEach(clearChannel)
+    output.disconnect()
+    master.disconnect()
+  }
+  function remove(id: string) {
+    const channel = channels.get(id)
+    if (!channel) return
+    channel.output.disconnect()
+    players.get(id)?.close()
+    players.delete(id)
+    shared.remove(id)
+    clearChannel(channel)
+    channels.delete(id)
+  }
+  return {
+    input,
+    close,
+    remove,
+    players,
+    channels,
+    update,
+    levels,
+    scheduleCurves,
+    masterSettings: bus?.update,
+  }
 }
 type Mix = ReturnType<typeof mixer>
 export async function prepare(p: Song, from = 0, to = Infinity, signal?: AbortSignal) {
@@ -812,7 +919,7 @@ export async function prepare(p: Song, from = 0, to = Infinity, signal?: AbortSi
   }
   const entries = p.tracks.flatMap((t) =>
     t.clips
-      .filter((c) => c.start + c.len > from && c.start < to)
+      .filter((c) => c.start + c.len > from && c.start < to && !(t.instrument && melodic(c.sound)))
       .map((c) => ({ id: t.id, c, task: job(c.sound) })),
   )
   // Overlap the single synthesis worker with decoding. Each slot takes a
@@ -833,8 +940,35 @@ export async function prepare(p: Song, from = 0, to = Infinity, signal?: AbortSi
   )
   return entries.map(({ id, c, task }) => ({ id, c, buf: task.buf! }))
 }
-function fadeClip(gain: AudioParam, level: number, when: number, duration: number) {
+function fadeClip(
+  gain: AudioParam,
+  level: number,
+  when: number,
+  duration: number,
+  bpm: number,
+  clip?: Pick<Clip, 'mix' | 'len'>,
+  skip = 0,
+) {
   const fade = Math.min(0.003, duration / 3)
+  // A rounded source start can precede its first automation event by one
+  // frame. Keep the gain silent even on that frame (also for delayed echoes).
+  gain.value = 0
+  if (clip?.mix) {
+    // Protect exposed cuts, including cycle restarts. A fade from/to zero
+    // already does this. Lengthening a short crossfade would create a dip.
+    const from = mixAt(clip, skip, bpm) > 1e-8 ? fade : 0
+    const to = mixAt(clip, skip + duration, bpm) > 1e-8 ? duration - fade : duration
+    const ramp = (t: number) => gain.linearRampToValueAtTime(level * mixAt(clip, skip + t, bpm), when + t)
+    gain.setValueAtTime(0, when)
+    if (from > 0) ramp(from)
+    for (const corner of mixCorners(clip, bpm)) {
+      const local = corner - skip
+      if (local > from && local < to) ramp(local)
+    }
+    if (to < duration) ramp(to)
+    gain.linearRampToValueAtTime(0, when + duration)
+    return
+  }
   gain
     .setValueAtTime(0, when)
     .linearRampToValueAtTime(level, when + fade)
@@ -849,9 +983,13 @@ function schedule(
   from: number,
   when: number,
   to = Infinity,
+  hold?: (node: AudioBufferSourceNode, id: string) => void,
+  tracks = true,
+  edited?: string,
 ) {
-  const nodes: AudioBufferSourceNode[] = [],
-    beat = 60 / p.bpm
+  if (tracks && mix.players.size)
+    for (const t of p.tracks) mix.players.get(t.id)?.schedule(p, t.clips, from, to, when, edited)
+  const beat = 60 / p.bpm
   mix.scheduleCurves({ from, to, when, beat })
   for (const { id, c, buf } of data) {
     const skip = Math.max(0, from - c.start)
@@ -864,21 +1002,17 @@ function schedule(
     node.buffer = buf
     node.loop = !!c.sound.beats
     node.playbackRate.value = ratio
-    const channel = mix.channels.get(id)!
     const level = clipGain(c.sound)
     const mono = buf.numberOfChannels === 1 || level !== 1
-    const path = (!mono && channel.paths[1]) || channel.paths[0]
-    node.connect(gain).connect(path.input)
-    fadeClip(gain.gain, level, t, duration)
+    node.connect(gain).connect(mix.input(id, !mono))
+    fadeClip(gain.gain, level, t, duration, p.bpm, c, skip * beat)
     const offset = (c.offset + skip) * beat * ratio
     node.start(t, node.loop ? offset % buf.duration : offset)
     node.stop(t + duration)
-    nodes.push(node)
+    hold?.(node, id)
   }
-  return nodes
 }
-let live: Mix | undefined,
-  playing: AudioBufferSourceNode[] = [],
+let live: (Mix & { playbackEnd: () => number }) | undefined,
   origin = 0,
   bpm = 100,
   serial = 0
@@ -937,12 +1071,13 @@ export function halt() {
   clearInterval(metronome)
   clickBus?.disconnect()
   clickBus = undefined
-  for (const node of playing) node.stop()
-  playing = []
-  live?.channels.forEach(clearChannel)
-  live?.output.disconnect()
-  live?.master.disconnect()
+  live?.close()
   live = undefined
+}
+// A fractional start interpolates every sample, even at matching source
+// and device rates. Quantize only the shared origin, never the beat grid.
+function frameTime(ac: AudioContext, delay: number) {
+  return Math.round((ac.currentTime + delay) * ac.sampleRate) / ac.sampleRate
 }
 export async function play(
   p: Song,
@@ -961,6 +1096,7 @@ export async function play(
     const [ready, running] = await Promise.all([
       prepare(p, region?.start ?? from, region?.end, request.controller.signal),
       runningDevice(),
+      usesN5(p) ? loadN5(device()) : undefined,
     ])
     data = ready
     ac = running
@@ -973,8 +1109,45 @@ export async function play(
     if (preparing === request) preparing = undefined
   }
   if (token !== serial) return false
+  // A track may be removed while a source is still being decoded.
+  if (request.song.tracks.length < p.tracks.length) {
+    const keep = new Set(request.song.tracks.map((t) => t.id))
+    data = data.filter((entry) => keep.has(entry.id))
+  }
   p = request.song
-  live = mixer(ac, p, data)
+  const mix = mixer(ac, p, data)
+  const playing = new Map<AudioBufferSourceNode, string>()
+  let ringingUntil = 0
+  let finish: number | undefined
+  live = {
+    ...mix,
+    playbackEnd: () => (finish ??= Math.max(ringingUntil, sharedEnd(p, end(p), from))),
+    update(song) {
+      // Preserve effects already fed by a track, even when it goes silent.
+      if (!region && !onStart && p.tracks.some((t) => t.sends)) {
+        ringingUntil = Math.max(ringingUntil, sharedEnd(p, Math.min(rawBeat(), clickEnd), from))
+      }
+      finish = undefined
+      if (song.tracks.length < p.tracks.length) {
+        const keep = new Set(song.tracks.map((t) => t.id))
+        data = data.filter((entry) => keep.has(entry.id))
+        for (const [node, id] of playing)
+          if (!keep.has(id)) {
+            node.stop()
+            playing.delete(node)
+          }
+        for (const id of mix.channels.keys()) if (!keep.has(id)) mix.remove(id)
+        if (!onStart && !region) clickEnd = end(song)
+      }
+      p = song
+      mix.update(p)
+    },
+    close() {
+      for (const node of playing.keys()) node.stop()
+      playing.clear()
+      mix.close()
+    },
+  }
   if (click) {
     clickBus = ac.createGain()
     clickBus.gain.value = p.master * 0.6
@@ -982,21 +1155,18 @@ export async function play(
   }
   bpm = p.bpm
   cycle = region
-  const start = ac.currentTime + 0.035,
+  const start = frameTime(ac, 0.035),
     seconds = 60 / bpm
   origin = start - from * seconds
   const step = p.meter === '6/8' ? 0.5 : 1
+  let clickEnd = onStart || region ? Infinity : end(p)
   let nextBeat = from
   // Schedule future passes against the audio clock, independent of animation frames.
   function pass(at: number, offset: number) {
-    const nodes = schedule(ac, live!, p, data, offset, origin + at * seconds, region?.end)
-    for (const node of nodes) {
-      playing.push(node)
-      node.onended = () => {
-        const i = playing.indexOf(node)
-        if (i >= 0) playing.splice(i, 1)
-      }
-    }
+    schedule(ac, mix, p, data, offset, origin + at * seconds, region?.end, (node, id) => {
+      playing.set(node, id)
+      node.onended = () => playing.delete(node)
+    })
   }
   pass(from, from)
   let nextPass = region?.end ?? Infinity
@@ -1019,6 +1189,7 @@ export async function play(
     while (nextBeat < until) {
       const local = position(nextBeat)
       const beat = Math.ceil(local / step - 1e-7) * step
+      if (beat >= clickEnd) break
       if (region && beat >= region.end) {
         nextBeat += region.end - local + 1e-8
         continue
@@ -1044,7 +1215,7 @@ export async function play(
   onStart?.(Math.max(0, start - ac.currentTime) + outputDelay(ac))
   return true
 }
-let previewJob: { controller: AbortController; nodes: AudioBufferSourceNode[] } | undefined
+let previewJob: { controller: AbortController; nodes: AudioScheduledSourceNode[] } | undefined
 export function quiet() {
   stopKeys()
   const job = previewJob
@@ -1057,15 +1228,22 @@ export function preview(
   sound: Sound | Sound[],
   p: Song,
   ended: () => void,
-  clip?: Pick<Clip, 'offset' | 'len'>,
+  clip?: Pick<Clip, 'offset' | 'len' | 'mix'>,
+  instrument?: Track['instrument'],
 ) {
   // The pitch dialog previews at most one pass. The assistant may need
   // several passes of the same loop under a longer chord progression.
-  const beats = clip && !Array.isArray(sound) && sound.beats ? Math.min(clip.len, sound.beats) : undefined
-  return playPreview([sound], p, ended, beats, clip?.offset)
+  const beats = clip && !Array.isArray(sound) ? Math.min(clip.len, sound.beats ?? clip.len) : undefined
+  return playPreview([sound], p, ended, beats, clip?.offset, clip, instrument)
 }
 export function previewHarmony(c: Clip, accompaniment: Sound | undefined, p: Song, ended: () => void) {
-  return playPreview(accompaniment ? [c.sound, accompaniment] : [c.sound], p, ended, c.len, c.offset)
+  // The assistant passes a slice. Its id still identifies the original track.
+  const instrument =
+    c.id && melodic(c.sound)
+      ? p.tracks.find((t) => t.instrument && t.clips.some((part) => part.id === c.id))?.instrument
+      : undefined
+  const parts = accompaniment ? [c.sound, accompaniment] : [c.sound]
+  return playPreview(parts, p, ended, c.len, c.offset, c, instrument)
 }
 async function playPreview(
   parts: (Sound | Sound[])[],
@@ -1073,24 +1251,63 @@ async function playPreview(
   ended: () => void,
   beats?: number,
   offset = 0,
+  clip?: Pick<Clip, 'len' | 'mix'>,
+  instrument?: Track['instrument'],
 ) {
   quiet()
   const controller = new AbortController()
   const { signal } = controller
-  const nodes: AudioBufferSourceNode[] = []
+  const nodes: AudioScheduledSourceNode[] = []
   previewJob = { controller, nodes }
   try {
     const [ac, ...buffers] = await Promise.all([
       runningDevice(),
-      ...parts.map((s) => (Array.isArray(s) ? renderPack(s, p, signal) : source(s, p, signal))),
+      ...parts.map((sound, i) => {
+        if (Array.isArray(sound)) return renderPack(sound, p, signal)
+        if (!i && instrument && melodic(sound)) return loadN5(device()).then(() => ({ sound, instrument }))
+        return source(sound, p, signal)
+      }),
     ])
     if (signal.aborted) return false
     if (ac.state !== 'running') throw Error('Ljudenheten är pausad.')
-    // Both buffers must be ready before choosing their shared start time.
+    // Both parts must be ready before choosing their shared start time.
     // Keep them separate to reuse the cache and avoid rendering another mix.
-    const when = ac.currentTime + 0.005
+    const when = frameTime(ac, instrument ? 0.035 : 0.005)
     let remaining = parts.length
+    function done() {
+      if (!signal.aborted && --remaining === 0) {
+        previewJob = undefined
+        ended()
+      }
+    }
     for (const [i, buf] of buffers.entries()) {
+      if ('instrument' in buf) {
+        const { sound, instrument } = buf
+        const len = beats ?? sound.beats!
+        const gain = ac.createGain()
+        gain.gain.value = 0.5 * p.master
+        gain.connect(ac.destination)
+        const player = new N5Player(ac, gain, instrument, () => {
+          if (signal.aborted) return
+          quiet()
+          ended()
+        })
+        signal.addEventListener('abort', () => player.close(), { once: true })
+        player.schedule(p, [{ start: 0, offset, len, sound }], 0, len, when)
+        // A worklet has no ended event. Follow the audio clock through the release.
+        const clock = ac.createConstantSource()
+        clock.offset.value = 0
+        clock.connect(gain)
+        clock.onended = () => {
+          if (signal.aborted) return
+          player.close()
+          done()
+        }
+        clock.start(when)
+        nodes.push(clock)
+        clock.stop(when + (len * 60) / p.bpm + n5Tail(instrument))
+        continue
+      }
       const sound = parts[i]
       const cycle = !Array.isArray(sound) && sound.beats
       const node = ac.createBufferSource()
@@ -1099,12 +1316,7 @@ async function playPreview(
       node.playbackRate.value = cycle ? (buf.duration * p.bpm) / 60 / cycle : 1
       gain.gain.value = 0.5 * p.master * (Array.isArray(sound) ? 1 : clipGain(sound))
       node.connect(gain).connect(ac.destination)
-      node.onended = () => {
-        if (!signal.aborted && --remaining === 0) {
-          previewJob = undefined
-          ended()
-        }
-      }
+      node.onended = done
       if (beats !== undefined) {
         // Recordings run at normal speed and end at EOF. Only a loop wraps
         // and scales buffer seconds independently of the playback envelope.
@@ -1112,7 +1324,7 @@ async function playPreview(
         const unit = cycle ? buf.duration / cycle : beat
         const start = i === 0 ? (cycle ? offset % cycle : offset) * unit : 0
         const duration = cycle ? beats * beat : Math.max(0, Math.min(beats * beat, buf.duration - start))
-        fadeClip(gain.gain, gain.gain.value, when, duration)
+        fadeClip(gain.gain, gain.gain.value, when, duration, p.bpm, i === 0 ? clip : undefined)
         node.loop = !!cycle
         node.start(when, start, cycle ? beats * unit : duration)
       } else node.start()
@@ -1141,6 +1353,19 @@ async function renderPack(parts: Sound[], p: Song, signal: AbortSignal) {
   return ac.startRendering()
 }
 // Use the audio clock for both the backing track and key timestamps.
+// A stopped editor monitors one track at the playhead. Keep solo decisions
+// from the full arrangement even when no backing tracks are instantiated.
+function monitorSong(p: Song, track: Track) {
+  return { ...p, tracks: [{ ...track, mute: muted(track, p) }] }
+}
+export function instrumentMonitor(p: Song, track: Track, at: number, drums: boolean, fail?: () => void) {
+  const ac = device()
+  const graph = mixer(ac, monitorSong(p, track), [], { id: track.id, drums, fail })
+  graph.scheduleCurves({ from: at, to: at, when: ac.currentTime, beat: 60 / p.bpm })
+  const player = drums ? undefined : graph.players.get(track.id)
+  return { player, input: player ?? graph.input(track.id), close: graph.close }
+}
+
 // Drum hits are scheduled a short distance ahead so the grid stays editable.
 export function editorTransport(
   p: Song,
@@ -1151,6 +1376,9 @@ export function editorTransport(
   click: boolean,
   fail: () => void,
   region?: { offset: number; length: number },
+  target?: Track,
+  jam = false,
+  edited?: string,
 ) {
   const ac = device(),
     sound = read(),
@@ -1161,6 +1389,14 @@ export function editorTransport(
   const bus = ac.createGain()
   bus.gain.value = p.master * 0.5
   bus.connect(ac.destination)
+  // Keys and editor patterns enter the same channel as timeline notes.
+  // Leave the metronome on its own bus so a muted track still has a count-in.
+  const monitorOutput = target ? ac.createGain() : bus
+  const player =
+    target?.instrument && melodic(sound)
+      ? new N5Player(ac, monitorOutput, target.instrument, fail)
+      : undefined
+  player?.setLevel(sound.level ?? 1)
   // Keep the click and backing separate. Shape the editor signal live without
   // re-rendering a full pattern or retaining one drum buffer per slider step.
   const instrument = ac.createGain()
@@ -1170,7 +1406,7 @@ export function editorTransport(
   function branch(value: number) {
     const filter = timbreFilter(ac, value)
     const mix = ac.createGain()
-    instrument.connect(filter).connect(mix).connect(bus)
+    instrument.connect(filter).connect(mix).connect(monitorOutput)
     return { filter, mix }
   }
   let active = branch(tone)
@@ -1215,9 +1451,9 @@ export function editorTransport(
     controller.abort()
     window.clearInterval(timer)
     bus.disconnect()
-    backing?.output.disconnect()
-    backing?.master.disconnect()
-    backing?.channels.forEach(clearChannel)
+    if (target) monitorOutput.disconnect()
+    if (backing) backing.close()
+    else player?.close()
     for (const node of sources) node.stop()
     sources.clear()
   }
@@ -1240,21 +1476,43 @@ export function editorTransport(
     const drums = sound.kind === 0
     const [data, buf] = await Promise.all([
       recording ? prepare(p, at, at + total / 4, controller.signal) : Promise.resolve([]),
-      !drums && sound.notes!.length
+      !player && !jam && !drums && sound.notes!.length
         ? source({ ...sound, tone: undefined, level: undefined }, p, controller.signal)
         : Promise.resolve(null),
-      drums ? Promise.all([0, 1, 2, 3, 4].map((n) => load(sound, n))) : null,
+      drums && !jam ? Promise.all([0, 1, 2, 3, 4].map((n) => load(sound, n))) : null,
       runningDevice(ac),
+      player || (recording && usesN5(p)) ? loadN5(ac) : undefined,
     ])
     if (stopped) return
     if (ac.state !== 'running') throw Error('Ljudenheten är pausad.')
-    if (recording) backing = mixer(ac, p, data)
+    if (target) {
+      const song = recording ? p : monitorSong(p, target)
+      backing = mixer(ac, song, data, { id: target.id, drums, player, sampler: !!sound.sampler })
+      // Keys can sound during count-in, before the first scheduled segment.
+      backing.scheduleCurves({ from: at, to: at, when: ac.currentTime, beat: unit * 4 })
+      monitorOutput.connect(backing.input(target.id))
+    } else if (recording) backing = mixer(ac, p, data)
     const bar = barLength(p) * 4
     const lead = recording && countIn ? bar : 0
-    // A sub-sample start interpolates adjacent samples and dulls treble at 44.1 kHz.
-    origin = Math.round((ac.currentTime + 0.045 + lead * unit) * ac.sampleRate) / ac.sampleRate
-    if (backing) schedule(ac, backing, p, data, at, origin, at + total / 4).forEach(hold)
-    if (buf) {
+    origin = frameTime(ac, 0.045 + lead * unit)
+    if (backing)
+      schedule(ac, backing, p, data, at, origin, at + total / 4, hold, recording, jam ? edited : undefined)
+    if (jam) return
+    function n5Pass(step: number, late = 0) {
+      if (!player) return
+      const len = (total - late) / 4
+      player.schedule(
+        p,
+        [{ start: 0, offset: (offset + late) / 4, len, sound: read() }],
+        0,
+        len,
+        origin + step * unit,
+        true,
+      )
+    }
+    n5Pass(0)
+    let playing: { node: AudioBufferSourceNode; gain: GainNode } | undefined
+    function playPattern(buf: AudioBuffer) {
       const node = ac.createBufferSource()
       let playback = buf
       const step = buf.duration / patternSteps
@@ -1282,22 +1540,86 @@ export function editorTransport(
       node.buffer = playback
       node.playbackRate.value = playback === buf ? step / unit : playback.duration / (total * unit)
       node.loop = true
-      node.connect(instrument)
-      node.start(origin, startAt)
-      if (recording) node.stop(origin + total * unit)
+      const gain = ac.createGain()
+      node.connect(gain).connect(instrument)
+      const start = playing ? Math.max(origin, ac.currentTime + 0.006) : origin
+      const finish = recording ? origin + total * unit : Infinity
+      if (start >= finish) return
+      if (playing) {
+        const end = Math.min(finish, start + 0.008)
+        playing.gain.gain.setValueAtTime(1, start).linearRampToValueAtTime(0, end)
+        playing.node.stop(end)
+        gain.gain.setValueAtTime(0, start).linearRampToValueAtTime(1, end)
+        // Continue at the same musical instant, including a cut that starts
+        // partway through the source and wraps into its beginning.
+        const elapsed = ((start - origin) / unit) % total
+        // playbackRate is float32. At the end of a trimmed loop its rounding
+        // can wrap into the discarded prefix. Locate the step in the loop itself.
+        if (node.loopEnd > node.loopStart) {
+          startAt = node.loopStart + elapsed * step
+          if (startAt >= node.loopEnd) startAt = node.loopStart
+        } else {
+          const advance = playback === buf ? elapsed * step : (elapsed / total) * playback.duration
+          startAt = (startAt + advance) % playback.duration
+        }
+      }
+      node.start(start, startAt)
+      if (recording) node.stop(finish)
       hold(node)
+      playing = { node, gain }
+    }
+    if (buf) playPattern(buf)
+    let patch = sound.synth
+    let rendering = false
+    // At most one replacement in flight. Drop superseded results and read
+    // the latest sliders on the next tick, without restarting the transport.
+    async function updatePatch(s: Sound) {
+      if (!playing || rendering || (!s.synth && !patch) || (patch && s.synth && sameSynth(patch, s.synth)))
+        return
+      rendering = true
+      const current = () => {
+        const next = read().synth
+        return !stopped && (next === s.synth || (next && s.synth && sameSynth(next, s.synth)))
+      }
+      try {
+        const buffer = await source({ ...s, tone: undefined, level: undefined }, p, controller.signal)
+        if (current()) {
+          playPattern(buffer)
+          patch = s.synth
+        }
+      } catch {
+        if (current()) fail()
+      } finally {
+        rendering = false
+      }
     }
     // A cut can start in a drum's decay and wrap once into the next pattern.
     const spans = [{ from: offset, to: Math.min(offset + total, patternSteps), local: 0 }]
     if (offset + total > patternSteps)
       spans.push({ from: 0, to: offset + total - patternSteps, local: patternSteps - offset })
-    let next = -lead
+    let next = -lead,
+      nextCurve = total
     function tick() {
       const now = time()
       if (stopped || (recording && now >= total)) return
       const s = read()
       monitor(s)
+      if (!drums) void updatePatch(s)
       const until = Math.min(recording ? total : Infinity, now + 0.115 / unit)
+      if (backing && target && !recording) {
+        if (nextCurve + total <= now) nextCurve = Math.floor(now / total) * total
+        while (nextCurve < until) {
+          const late = Math.max(0, now - nextCurve)
+          n5Pass(nextCurve + late, late)
+          backing.scheduleCurves({
+            from: at + late / 4,
+            to: at + total / 4,
+            when: origin + (nextCurve + late) * unit,
+            beat: unit * 4,
+          })
+          nextCurve += total
+        }
+      }
       next = Math.max(next, now)
       if (until <= next) return
       const part = p.meter === '6/8' ? 2 : 4
@@ -1388,15 +1710,33 @@ export function editorTransport(
     takeDelay = delay
     return true
   }
-  return { time: recording ? noteTime : time, noteTime, startNote, stop, total }
+  return {
+    time: recording ? noteTime : time,
+    noteTime,
+    startNote,
+    stop,
+    total,
+    player,
+    input: () => (target ? (player ?? monitorOutput) : undefined),
+  }
 }
-export function extraSeconds(p: Song) {
-  const last = end(p)
+export function playbackEnd(p: Song) {
+  return live?.playbackEnd() ?? sharedEnd(p, end(p), 0)
+}
+function sharedEnd(p: Song, at: number, from: number) {
+  return at + (extraSeconds(p, true, at, from) * p.bpm) / 60
+}
+export function extraSeconds(p: Song, sharedOnly = false, last = end(p), from = 0) {
   let seconds = 0
   for (const track of p.tracks) {
-    if (muted(track, p) || !track.clips.length) continue
-    const stop = track.clips.reduce((max, c) => Math.max(max, c.start + c.len), 0)
-    seconds = Math.max(seconds, tailSeconds(track, p.bpm) - ((last - stop) * 60) / p.bpm)
+    const tail = sharedTail(p, track.sends)
+    const release =
+      track.instrument && track.clips.some((c) => melodic(c.sound)) ? n5Tail(track.instrument) : 0
+    if ((sharedOnly && !tail && !release) || muted(track, p) || !track.clips.length) continue
+    let stop = from
+    for (const c of track.clips) if (c.start < last) stop = Math.max(stop, Math.min(last, c.start + c.len))
+    if (stop <= from) continue
+    seconds = Math.max(seconds, tailSeconds(track, p.bpm) + tail + release - ((last - stop) * 60) / p.bpm)
   }
   return Math.min(10, seconds)
 }
@@ -1410,6 +1750,7 @@ export async function wav(p: Song, includeTail = true) {
   // Render the full timeline but don't decode files on muted or non-solo tracks.
   // Live playback still prepares every track so mute/solo can change during playback.
   const audible = { ...p, tracks: p.tracks.filter((t) => !muted(t, p)) }
+  if (usesN5(audible)) await loadN5(ac)
   const data = await prepare(audible)
   schedule(ac, mixer(ac, audible, data), audible, data, 0, 0)
   const buffer = await ac.startRendering()

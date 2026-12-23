@@ -24,10 +24,13 @@ export function tailSeconds(t: Track, bpm: number) {
   return duration
 }
 
+export const tailThreshold = 0.00003
+export const tailPadding = 0.04
+
 // Never trim the arrangement. Only remove silence from the extra render window.
 export function tailFrames(channels: Float32Array[], minimum: number, rate: number, gain = 1) {
   for (let i = channels[0].length - 1; i >= minimum; i--)
-    if (channels.some((data) => Math.abs(data[i]) * gain > 0.00003))
-      return Math.min(channels[0].length, i + 1 + Math.ceil(rate * 0.04))
+    if (channels.some((data) => Math.abs(data[i]) * gain > tailThreshold))
+      return Math.min(channels[0].length, i + 1 + Math.ceil(rate * tailPadding))
   return minimum
 }

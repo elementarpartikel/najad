@@ -1,4 +1,5 @@
 import type { Sound } from './music'
+import type { SynthPatch } from './synth'
 export type PatternJob = {
   sound: Sound
   bpm: number
@@ -40,12 +41,144 @@ function sine(phase: number) {
     i = base & (cycleSize - 1)
   return wavetable[i] + (wavetable[i + 1] - wavetable[i]) * (phase - base)
 }
+// A whole-number FM ratio repeats exactly once per carrier cycle. Build its
+// sine series only when the waveform changes. All four waves are odd.
+const tableSize = 1024
+const stride = cycleSize / tableSize
+const harmonics = 64
+const tables = new Map<number, Float32Array<ArrayBuffer>>()
+let shape = ''
+const spectrum = new Float64Array(harmonics + 1)
+function analyseWave(p: SynthPatch) {
+  spectrum.fill(0)
+  for (let j = 1; j < tableSize / 2; j++) {
+    const phase = stride * j
+    const angle = phase / cycleSize + (p.fm * sine(phase * p.ratio)) / (2 * Math.PI)
+    const x = angle - Math.round(angle)
+    const value =
+      p.wave === 'sine'
+        ? sine(x * cycleSize)
+        : p.wave === 'square'
+          ? Math.sign(x)
+          : p.wave === 'sawtooth'
+            ? 2 * x
+            : Math.sign(x) * (1 - Math.abs(4 * Math.abs(x) - 1))
+    for (let k = 1; k <= harmonics; k++)
+      spectrum[k] += value * wavetable[(k * phase) & (cycleSize - 1)] * (4 / tableSize)
+  }
+}
+// One shape, at most 64 tables of 4 KiB each. Leave headroom for the LFO
+// and the second oscillator below the 44.1 kHz mix's Nyquist frequency.
+export function synthNote(p: SynthPatch, pitch: number) {
+  const key = [p.wave, p.fm, p.ratio].join(':')
+  if (shape !== key) {
+    shape = key
+    tables.clear()
+    analyseWave(p)
+  }
+  const hz = 440 * 2 ** ((pitch - 69) / 12)
+  const spread = 2 ** (p.detune / 2400)
+  const limit = Math.min(harmonics, Math.floor(20000 / hz))
+  let table = tables.get(limit)
+  if (!table) {
+    // Reuse the same lower harmonics. Always add in ascending order to
+    // ensure bit-for-bit repeatability regardless of previous notes.
+    let nearest = 0
+    for (const n of tables.keys()) if (n < limit && n > nearest) nearest = n
+    table = tables.get(nearest)?.slice() ?? new Float32Array(tableSize)
+    for (let k = nearest + 1; k <= limit; k++) {
+      const amplitude = spectrum[k]
+      if (Math.abs(amplitude) >= 1e-6)
+        for (let j = 1; j < tableSize / 2; j++)
+          table[j] += amplitude * wavetable[(k * j * stride) & (cycleSize - 1)]
+      if (k % 8 === 0 && k < limit) {
+        const partial = table.slice()
+        for (let j = 1; j < tableSize / 2; j++) partial[tableSize - j] = -partial[j]
+        tables.set(k, partial)
+      }
+    }
+    for (let j = 1; j < tableSize / 2; j++) table[tableSize - j] = -table[j]
+    tables.set(limit, table)
+  }
+  return {
+    table,
+    low: hz / spread,
+    high: hz * spread,
+    mix: p.detune ? 0.4 : 0,
+  }
+}
+// Resonant low-pass. Match Web Audio's lowpass biquad, including its dB
+// convention for Q. Compensate for gain at high resonance.
+export function synthFilter(p: SynthPatch, rate: number) {
+  const frequency = Math.min(p.cutoff, 0.49 * rate)
+  const gain = 0.25 / Math.max(1, p.resonance ** 0.7)
+  const w = (2 * Math.PI * frequency) / rate
+  const a = Math.sin(w) / (2 * p.resonance)
+  const b = (gain * (1 - Math.cos(w))) / (2 * (1 + a))
+  return {
+    frequency,
+    gain,
+    q: 20 * Math.log10(p.resonance),
+    b,
+    a1: (-2 * Math.cos(w)) / (1 + a),
+    a2: (1 - a) / (1 + a),
+  }
+}
+function readTable(table: Float32Array, phase: number) {
+  const base = Math.floor(phase)
+  const i = base & (tableSize - 1)
+  return table[i] + (table[(i + 1) & (tableSize - 1)] - table[i]) * (phase - base)
+}
+function synthPattern(
+  p: SynthPatch,
+  notes: NonNullable<Sound['notes']>,
+  out: Float32Array<ArrayBuffer>,
+  step: number,
+  rate: number,
+) {
+  const attack = (p.attack * rate) / 1000
+  const decay = (p.decay * rate) / 1000
+  const release = (p.release * rate) / 1000
+  const envelope = (j: number) =>
+    j < attack ? j / attack : 1 - (1 - p.sustain) * Math.min(1, (j - attack) / decay)
+  for (const [x, pitch, len, v = 1] of notes) {
+    const pos = Math.round(x * step)
+    const gate = len * step
+    const count = Math.min(out.length - pos, Math.ceil(gate + release))
+    const { table, low, high, mix } = synthNote(p, pitch)
+    let phase = 0,
+      speed = tableSize / rate
+    const held = envelope(gate)
+    for (let j = 0; j < count; j++) {
+      // AudioBufferSource.detune is sampled once per Web Audio quantum.
+      if (p.vibrato && !(j & 127))
+        speed = (tableSize / rate) * 2 ** ((p.vibrato * sine((j * p.rate * cycleSize) / rate)) / 1200)
+      const env = j < gate ? envelope(j) : held * (1 - (j - gate) / release)
+      const value = readTable(table, phase * low)
+      out[pos + j] += v * env * (mix ? value + mix * (readTable(table, phase * high) - value) : value)
+      phase += speed
+    }
+  }
+  // The filter is linear, so one pass on the sum replaces one per voice.
+  const { b, a1, a2 } = synthFilter(p, rate)
+  let z1 = 0,
+    z2 = 0
+  for (let j = 0; j < out.length; j++) {
+    const input = out[j] * b
+    const y = input + z1
+    z1 = 2 * input - a1 * y + z2
+    z2 = input - a2 * y
+    out[j] = y * Math.min(1, (out.length - 1 - j) / 128)
+  }
+  return out
+}
 function sequence({ sound: s, bpm, signals, zones, barSteps }: PatternJob) {
   const rate = 44100,
     step = (rate * 15) / bpm
   const frames = Math.ceil(step * s.beats! * 4)
   const stereo = stereoKit(s)
   const out = new Float32Array(frames * (stereo ? 2 : 1))
+  if (s.synth) return synthPattern(s.synth, s.notes!, out, step, rate)
   if (s.sampler) {
     const data = signals[0],
       { root, loop } = s.sampler

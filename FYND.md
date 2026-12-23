@@ -352,3 +352,228 @@ Utgångsversion för omproven är 0.18.2. Samtliga webbläsarprov använder synt
 | N-158 | Latent fel | Verifierat | När ett fokuserat klipp försvann eller sista historiksteget spärrade knappen förlorade sidan tangentbordsfokus. | `commands183.mjs` provar Delete med och utan kvarvarande klipp samt sista Ångra och Gör om. |
 | N-159 | Latent fel | Verifierat | Vid ett enskilt markerat klipp i Enkelt läge över 990 px saknades Redigera. Flermarkering hade en separat länk. | `commands183.mjs` provar 990, 991, 1 024 och 1 366 px samt kopiering och inklistring med pekskärm. |
 | N-160 | Latent fel | Verifierat | Knappnamnen för Beat, Noter och Form saknade synlig text. Enkelt läge bytte namn och angav tillstånd samtidigt. | `focus183.mjs` jämför synlig text och tillgängliga namn och kontrollerar båda lägen. ChromeVox på fysisk Chromebook återstår. |
+
+## 0.19.0 · 21 december 2026
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-161 | Latent fel | Verifierat | I 0.18.3 kunde en duplicerad låtdel smälta ihop med efterföljande originalmusik i samma klipp. Fortsatt redigering kunde ändra båda. | `arrange190.test.mjs` jämför ett tvåtaktsklipp före och efter duplicering av första takten. Kontroll av alla taktarter, utan musik, ljudfas och återläsning. |
+| N-162 | Latent fel | Verifierat | Vid ett snitt i 0.18.3 ersatte en övergång den sista automationspunkten om den låg mindre än 0,0001 slag före snittet. Skild från interpoleringen i N-003. | `arrange190.test.mjs` kontrollerar 3,99995 och själva gränsen. Oberoende kontroll vid 7,99995 med förskjuten loop. |
+| N-163 | Latent fel | Verifierat | I 0.18.3 föll en mycket kort klippdel bort vid flytt över en delgräns. Nu avvisas ändringen om ett utsnitt inte går att spara. | `arrange190.test.mjs` jämför en svans på 0,0000005 slag med 0,000002 slag. Oberoende kontroll från annan taktgräns. |
+| N-164 | Latent fel | Verifierat | I 0.18.3 kunde flyttalsrester efter delning dimma första steget och flytta steginmatningen ett steg framåt. Samma gräns påverkade nya Tonstöd. | `piano190.mjs` kontrollerar offset 3, 3,0000000000000004 och 3,00001 i 6/8. Endast lokala steg nära rutnätet rundas. |
+| N-165 | Arkitekturproblem | Verifierat | I ett mellanbygge av 0.19.0 förkortades ett tillåtet anslag på 0,01 steg till 0,0098 i ett komp och föll bort. | `variations190.test.mjs` provar ett kort C följt av G. Den oberoende granskaren kontrollerade även 0,01015, 0,011, 0,1 och 1. |
+| N-166 | Arkitekturproblem | Verifierat | I mellanbygget gav en förskjutning på 4,00000004 slag en falsk ackordgräns och ett för kort ackord i basförslaget. | `sounding190.test.mjs` prövar båda sidor om taktstrecket och en verklig upptakt. `variations190.test.mjs` kontrollerar fyra anslag i G och Am. |
+| N-167 | Arkitekturproblem | Verifierat | I mellanbygget visades Motrytm i 6/8 som flera ackord med paus när två anslag i samma figur låg längre isär än i 4/4. | `sounding190.test.mjs` jämför alla fem taktarter. Enbart figurens tysta inledning ger fortfarande paus. |
+
+## 0.19.1 · 21 december 2026
+
+Jämförelse med sparad 0.19.0 om inget annat anges. Tio nya id:n, varav ett följdfel under arbetet. Fyra återöppnade.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-018 | Latent fel | Återöppnat och verifierat | Sena meloditoner avrundades till nästa takt i MIDI. Skyddet vid 480 tick per fjärdedel gällde bara trummor. | `export191.test.mjs` jämför sent, exakt och tidigare anslag i alla taktarter. Två täta omtag av samma ton kan nu ligga på tick 1919 och 1920. |
+| N-024 | Arkitekturproblem | Återöppnat och verifierat | Kopiera till nästa takt kunde åter skriva över en dold takt. I pianorullen saknades trumverktygets kontroll. Även tonernas längd behöver rymmas. | `copy191.mjs` provar vänster och höger klipp, ofullständig takt, upptakt, omslag och hållna toner. Kontroll av tre giltiga kopior efter omladdning. |
+| N-026 | Latent fel | Återöppnat och verifierat | Enter på sista sidbytet i Variationer spärrade knappen och lämnade fokus på dokumentet. | `variations191.mjs` provar båda riktningarna efter två bildrutor, ytterligare Enter och Tab. Separat prov med 17 takter. |
+| N-124 | Arkitekturproblem | Återöppnat och verifierat | En rest på 0,0000004 fjärdedelar gav en extra takt och blockerade förslaget i Variationer. | `variations191.test.mjs` jämför fem taktarter och sparar även ett riktigt avslut på 0,01 steg. |
+| N-168 | Arkitekturproblem | Verifierat | Avrundning vid ett fritt snitt kunde ge ett extra ackord i MIDI och på notbladet eller utelämna ett trumslag i klippets början. Annan beräkning än i N-164. | `export191.test.mjs` jämför ackord, notunderlag och lästa MIDI-filer på båda sidor om gränsen efter återöppning. Ett verkligt överlapp hör till båda ackorden. |
+| N-169 | Latent fel | Verifierat | Lodrätt drag på kopians första kurvpunkt tog bort originalets slutpunkt. Draget slog ihop närliggande tider även när båda redan fanns. N-162 gällde skapandet av skarven. | `arrange191.mjs` provar 7,9999 och 8, flytt till ny skarv samt en egen punkt vid 9,99995. Oberoende kontroll med och utan rutnät. |
+| N-170 | Latent fel | Verifierat | Piltangenter kunde flytta en kurvpunkt i motsatt riktning när grannen låg närmare än minsta flyttavstånd. | `arrange191.mjs` provar båda sidorna, nivåändring och Ångra. Oberoende prov i 6/8. |
+| N-171 | Latent fel | Verifierat | Visningens taktstreck delade en bruten figur med upptakt. Slutet på ett C tolkades som Em och gav en E-bas. | `harmony191.test.mjs` provar uppskjuten start, verkliga klippgränser, omvändning, repetition, överlapp och tonartsbyte. |
+| N-172 | Arkitekturproblem | Verifierat | Rubrik, Tonstöd och bas kunde följa ett gammalt Am7 efter att det ändrats till C och Am. Summan av tonklasserna var oförändrad. | `harmony191.test.mjs` provar samtidig klang, orört septimackord, fria namn och återöppning. Separat prov med omvänd följd. |
+| N-173 | Följdfel | Verifierat | I mellanbygget efter N-171 kunde ett helt tyst taktfragment få ett basanslag eftersom hela figuren fick samma symbol. | `harmony191.test.mjs` provar tyst början och slut för märkt och omärkt material. Oberoende omprov vid start 0,02, 0,04 och 3,6. |
+| N-174 | Latent fel | Verifierat | Sidknapparna i Variationer ärvde bredden 36 px från pilknappar och texten fick inte plats. | `variations191.mjs` mäter båda knapparna med stor text vid 320, 512 och 1024 px. |
+| N-175 | Latent fel | Verifierat | I Mer kontrast blev ackordet nästan osynligt när takten låstes. | `variations191.mjs` mäter färgerna i Chrome. Kontrastförhållandet steg från 1,00 till 15,67. Låsning med pekning och tangentbord. |
+| N-176 | Latent fel | Verifierat | En del av sista takten räknades som hel vid klippdelning i 3/4, 6/8 och 5/4. Ett komp på 31–32 slag kunde därför nekas på ett fullt spår. | `variations191.test.mjs` jämför 30, 31 och 32 fjärdedelar på ett spår med 2 000 klipp och provar nästa hela takt separat. |
+| N-177 | Latent fel | Verifierat | Efter start vid 10,007 kunde ett nytt klipp få längden 32,00000000000001 men mönstret 32. Nästa ersättning spärrades. | `variations191.test.mjs` kontrollerar båda klippen efter återöppning. En verklig förlängning till 32,0000001 spärras fortsatt. |
+
+## 0.20.0 · 21 december 2026
+
+Tre nya mekanismer i lokala mellanbyggen av Syntstudio. Inga återöppnade fynd. Alla tre avser funktioner som tillkom efter 0.19.1.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-178 | Arkitekturproblem | Verifierat | Två flikar kunde båda rapportera att en favorit sparats men bara en blev kvar. Separata läsningar och skrivningar av hela listan i localStorage med Web Locks räckte inte. | `synthFiles200.mjs` lägger samtidigt till Röd och Blå, fyller biblioteket och kontrollerar gränsen från en annan flik. En transaktion i IndexedDB omfattar läsning och skrivning. `synthPanel200.mjs` provar namnbyte i en annan flik inför radering. |
+| N-179 | Arkitekturproblem | Verifierat | Vid tangentsläpp efter att hållnivån hade nåtts kunde volymrampen börja redan vid slutet av avklingningen. I mellanbygget var den uppmätta nivån upp till 17,82 dB lägre än i mönstret. | `synthEngine200.mjs` jämför live med mönstret för samtliga 18 förinställningar, även när tangenten hålls längre än avklingningen. Hållnivån förankras vid släpp. |
+| N-180 | Arkitekturproblem | Verifierat | Släpp under pågående anslag eller avklingning kunde ge ett tvärt avslut vid vissa ljudblock i Chrome. N-179 gällde en redan avslutad ramp. Schemaläggning före start dolde detta fall. | `synthFiles200Signals.mjs` pausar en körande ljudklocka vid 145 block per samplingsfrekvens. Före rättning 18 av 290 fel, efter uttrycklig nivå och ramp 0 av 290. Kontroll mot både syntesmönster och beräknad sinusnivå. |
+
+## 0.20.1 · Motprov för klang och spelrespons
+
+Utgångsversion 0.20.0 i Chrome på Windows. Sex nya fynd, inga återöppnade i denna granskning. N-185 avser ordningen vid start. Tider från en enskild körning räcker inte för att fastställa en regression mellan två versioner.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-181 | Latent fel | Verifierat | I 0.20.0 kunde favoriter se likadana eller tomma ut trots olika sparade namn. Även namnet på en åtgärd kunde förväxlas med ett val. | `delning201.mjs` provar U+200B, dubbla blanksteg, sammansatt Å och menytext. En äldre tvetydig lista numreras utan omskrivning. Kontroll i två flikar och jämförelse av projekt och historik efter radering. |
+| N-182 | Latent fel | Verifierat | Under ett pågående drag kunde Ångra även ta bort en steginmatad ton eller ångra ett annat reglage. Till skillnad från N-119 och N-144 behölls både pekarkontakt och fönsterfokus. | `reglage201.mjs` bryter ett filterdrag med en ton eller Tab följt av en ändring av Anslag. Rätt värde och tonantal kontrolleras efter Ångra och Gör om. Ett oavbrutet drag är ett steg. |
+| N-183 | Latent fel | Verifierat | Ctrl+Z mitt i ett drag nollställde kopplingen till pekaren. Varje efterföljande rörelse fick en egen ångrapost. Samma beteende kvarstod efter första rättningen av N-182. | `reglage201.mjs` fortsätter sex steg med pekaren nedtryckt. Efter släpp återställer Ångra 8 400 Hz i stället för 11 470. Oberoende omprov med åtta steg samt Ctrl+Z följt av Ctrl+Y. |
+| N-184 | Arkitekturproblem | Verifierat | Vid 44,1 kHz gav tidslinjens 35 ms och avgränsad förlyssnings 5 ms ett halvt sampels förskjutning. Interpolering dämpade MIDI 127 med 4,06 dB mot WAV och vanlig förlyssning. | `signal201.mjs` kontrollerar 44,1 och 48 kHz, pianorulle, avgränsad och hel förlyssning, tidslinje och WAV. Gemensam start på hel ljudram ger högst 0,00005 dB skillnad för detta fall vid 44,1 kHz. Vid 48 kHz påverkar även omsampling och filter. |
+| N-185 | Arkitekturproblem | Verifierat | Även med tom kö väntade första ljudjobbet på ett löfte. Den synkrona konstruktionen av ljudenheten försenade därför arbetstrådens start. Påvisat i både 0.19.1 och 0.20.0. | `queue201.test.mjs`, `signal201.mjs` och `start201.mjs` jämför första lediga jobb med efterföljande, aktivt och köat avbrott, lokal reservväg, omspelning och 144 klipp i offlineprofil. Mät första jobb separat från första signal. |
+| N-186 | Arkitekturproblem | Verifierat | Första ljudramen kunde spelas före intoningens första volymvärde. Påvisat i 0.20.0 vid 48 kHz. Efter N-184 även i mellanbygget vid 44,1 kHz. Ett eko upprepade klicket. | `reverb119.mjs` fångade steget. `signal201.mjs` provar konstant signal före effekter på tidslinjen och vid avgränsad förlyssning vid båda frekvenserna. Första värdet är nu noll. |
+
+## 0.20.2 · 21 december 2026
+
+Utgångsversion 0.20.1 i Chrome på Windows. Åtta nya fynd, inga återöppnade i granskningen. N-194 upptäcktes under motprovet av N-187. Utsläpp vid klippslut är ett dokumenterat beteende.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-187 | Arkitekturproblem | Verifierat | 0.19.1 och 0.18.3 kunde i samma profil spela en lokal synt med en annan klang och efter F2 spara dess markör utan inställningar. Hela låten avvisades därefter i 0.20.1. | `retur202.mjs` provar båda återgångarna med verklig autosparning, ljud, namnbyte, projekt och versioner. Bara berört klipp får klassisk klang med besked. Läsning ändrar inga lagrade data. Samma skada i fil avvisas. |
+| N-188 | Arkitekturproblem | Verifierat | Ett ackord som delades av ett taktstreck gav nya anslag, spärrade Variationer eller gav extra text i 0.20.1. Till skillnad från N-166 var förskjutningen verklig. N-171 och N-173 berörde tolkning av figurer och tystnad. | `takt202.test.mjs` och `form202.mjs` jämför fem taktarter, Textstudio, bas, komp och melodi. Prova snitt, hållna toner, repetition, ny kort attack, paus, överlapp och 0,0626 slag utanför gränsen. |
+| N-189 | Latent fel | Verifierat | I 0.20.1 flyttade Prova ton automatiskt fokus från instrumentlistan vid passage av Syntstudio. Varje val skapade ett steg i historiken. | `fokus202.mjs` provar två pilar till Flygel, återgång utan extra historik och Ångra efter fortsatt bläddring. Öppning med knapp ger fortfarande fokus på Prova ton. |
+| N-190 | Latent fel | Verifierat | I 0.20.1 trängde tangentupprepning på Filter ut tidigare noter ur historiken. N-182 och N-183 gällde pekardrag. | `fokus202.mjs` håller pilen i 50 ändringar, ångrar filtret och tonen, gör om och jämför med två separata tryck. Mellanliggande MIDI-inmatning får eget steg. |
+| N-191 | Latent fel | Verifierat | Form tömde i 0.20.1 hela klippmarkeringen även vid ändring av en låtdels namn eller färg. | `form202.mjs` jämför intervall från markering före och efter flytt, kopiering och ny låtdel. Befintliga id behålls och kopior tillkommer utan markering. |
+| N-192 | Latent fel | Verifierat | Vid namnbyte i en annan flik försvann den fokuserade borttagningsfrågan i Mina klanger i 0.20.1. | `fokus202.mjs` kontrollerar att bekräftelsen stängs och att fokus återgår till Välj favorit. Fokus som flyttats till Filter lämnas kvar. |
+| N-193 | Latent fel | Verifierat | Vid en tur i instrumentlistan i 0.20.1 kunde en egen klang ersättas med standardklangen. Varje mellanval bearbetade redan ändrade noter. | `fokus202.mjs` lämnar Digital · Prisma och går tillbaka. Filtervärdet ska bevaras. Oberoende motprov via Funkbas med ton 123 och med MIDI mellan valen. |
+| N-194 | Följdfel | Verifierat | Vid prov av N-187 med familj 9 visade instrumentlistan Syntstudio trots klassisk klang. Den saknade alternativ för tomt instrumentnamn över familj 3. | `retur202.mjs` provar Tenorsax via 0.18.3 och vanlig bas via 0.19.1. Kontrollera klassisk klang i F2 och vid nytt notklipp, sparning och omstart. |
+
+## 0.21.0 · 21 december 2026
+
+Sju nya fynd i mellanbyggen av 0.21.0. Inga återöppnade fynd i denna granskning. De nya klippinställningarna och tagningarna fanns inte i 0.20.2. Projekten i proven var syntetiska.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-195 | Arkitekturproblem | Verifierat | Klickskyddet dämpade båda ljuden även när de redan tonades till och från noll. Vid 1 ms övertoning blev nivån mitt i skarven 0,0500 i stället för 0,1500. Relaterat till N-186. | `signal210.mjs` provar 1 och 500 ms med lika signaler, överlappande toningar, start från mitten, upprepning, WAV och tidigare klickskydd. |
+| N-196 | Arkitekturproblem | Verifierat | Sammanhängande tagningar från olika filer kunde glida isär när tempot ändrades. Endast snitt från samma fil hade tidigare gemensamt ankare. | `comp210.test.mjs` följer en fras genom flera tempobyten, snitt i överlapp, lucka och återöppning. Fristående äldre ljud behåller rutnätets placering. |
+| N-197 | Arkitekturproblem | Verifierat | Efter N-196 skalade inklistring längder och förskjutning men behöll avstånden i slag. En skarv på 100 ms blev 1 050 ms i kopian efter 60 till 120 BPM. | `klistra210.mjs` använder Ctrl+C, tempobyte, Ctrl+V och export i Chrome. Original och kopia har var sin identitet och 100 ms skarv. `clipEdit210.test.mjs` provar omvänd klippordning. |
+| N-198 | Arkitekturproblem | Verifierat | Ackordassistentens eget tidsutsnitt startade om klippets toning vid sidbyte eller enskild takt. Nivån följde utsnittets längd i stället för positionen i originalet. | Kodgranskning och jämförelse av beräknade utsnitt. Använd samma snitt som tidslinjen för sida, första slag och vald takt. `clipEdit210.test.mjs` och `signal210.mjs` kontrollerar avgränsad kurva och förlyssning. |
+| N-199 | Arkitekturproblem | Verifierat | Ett tillfälligt tystat källspår med Solo kunde tysta även övrigt komp under ny inspelning. Enbart Mute krävde dessutom avkodning av bortvalda tagningar. | Oberoende motprov med och utan Solo. `clipEdit210.test.mjs` kontrollerar tillfälliga spår och grupper, att tidigare källor utelämnas och att originalets klipp och Solo finns kvar. |
+| N-200 | Arkitekturproblem | Verifierat | Om inspelningsjusteringen flyttade ett klipp framåt användes samma korrigerade start igen vid nästa omtag. Förskjutningen kunde därmed adderas gång på gång. | `clipEdit210.test.mjs` räknar tillbaka ursprungspositionen efter 200 ms. `studio210.mjs` provar två omtag med normal respektive negativ justering i den bromsade profilen. |
+| N-201 | Arkitekturproblem | Verifierat | Sista Ångra i utkast inaktiverade knappen och lämnade tangentbordsfokus på dokumentet. Även Fortsätt därifrån kunde inaktivera sig själv. | `studio210.mjs` aktiverar med Enter och kontrollerar Tagning A efter sista Ångra samt Till sekund efter Fortsätt därifrån. Oberoende kontroll av borttagning följd av Ångra. |
+
+## 0.21.1 · 22 december 2026
+
+Fjorton nya fynd i sparad 0.21.0. Inga återöppnade eller övertagna öppna fynd. Separata mekanismer med samband till N-196, N-197, N-199, N-200 och N-201 beskrivs nedan. Syntetiskt material och separata Chrome-profiler på Windows.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-202 | Latent fel | Verifierat | Vid väntan på mikrofon eller ljudförberedelse var Stoppa låst och Esc utan verkan. Ett sent ja startade inspelning. | `mikrofon211.mjs` provar sent ja och nej, ny tagning, projektbyte och stopp under ljudjobb. Oberoende avbrott precis efter att Chrome lämnat en ström. |
+| N-203 | Arkitekturproblem | Verifierat | F2 och Sångstudio byggde om klippet utan inspelningsförskjutning och kategori Tagning. Omtaget började för sent och en tidigare tagning kunde höras i kompet. Relaterat till N-199 och N-200. | `mikrofon211.mjs` provar ersättning, Ångra, kategori och omtag med −250 ms. `clipEdit210.test.mjs` jämför tystad tagning, vanlig sång och annan start. Oberoende omtag med +125 ms. |
+| N-204 | Arkitekturproblem | Verifierat | Duplicera i Form återanvände gruppen för originalets tagningar. Efter 80 till 60 BPM började kopian på slag 3 i stället för 4. Relaterat till N-197. | `skarv211.test.mjs` provar med och utan övertoning. `skarv211.mjs` mäter tystnad vid 3,5 s, signal i kopian och övergång i tidslinje och WAV. |
+| N-205 | Latent fel | Verifierat | Frasen efter en lucka i kombinerade tagningar återgick till slag 2 i stället för 4 efter 80, 160 och 80 BPM. Vid tillfällig kontakt användes samma grupp igen. Relaterat till N-196. | `skarv211.test.mjs` jämför fraser efter tempobyte och återimport. Även sammanhängande fraser och ordinarie klipp kontrollerade. |
+| N-206 | Latent fel | Verifierat | En överlappande kopia ersatte den enda sparade slutpunkten för en ljudfil. Nästa snitt flyttades inte med föregående vid tempoändring. | `skarv211.test.mjs` provar kopia mellan två snitt. Oberoende serie med 35 snitt och 35 kopior gav 34 fel före och noll efter. |
+| N-207 | Arkitekturproblem | Verifierat | Fria snitt utan grupp kunde efter ett tempobyte få en ny föregångare när både källans och låtens positioner stämde. Tidigare mellanrum eller överlapp gick förlorade vid återgång. | `skarv211.test.mjs` provar sparning vid exakt kontakt, annan granne mitt i följden, omvänd ordning och utebliven kontakt. Endast berörda följder behöver format 2. |
+| N-208 | Latent fel | Verifierat | Tystade avsnitt i F2 fick hörbart ljud från omgivningen vid oberoende tonhöjds- och tempoändring. | `avbrott211.mjs` jämför stereo före och efter +12 halvtoner samt baklänges i dubbelt tempo. Noll i båda kanalerna och hörbar signal utanför. Även vanlig tystning och länkat läge kontrollerades. |
+| N-209 | Latent fel | Verifierat | F2 visade fält med millisekunder men förlängde en markering på 2 ms till 10 ms. | `avbrott211.mjs` mäter 750–752 ms i exporterad låt och jämför originalets byte. Oberoende delning vid 199–200 ms. |
+| N-210 | Latent fel | Verifierat | Ett stilvillkor spärrade pekarklick på Stoppa ljud medan provlyssningen förbereddes. | `avbrott211.mjs` håller kvar ett ljudsvar, provar Enter i 0.21.0 och verkligt pekarklick efter rättningen. Ingen sen start. |
+| N-211 | Latent fel | Verifierat | Återställ i F2 visade 0 efter +12 halvtoner men ogiltigförklarade bara förlyssning. Ett väntande resultat ersatte fortfarande klippet. | `avbrott211.mjs` återställer under Använd på klipp, släpper fram svaret och startar ny förlyssning. Projektets ljuddel är byteidentisk med originalet. |
+| N-212 | Latent fel | Verifierat | Nollställ i Nivå och toningar inaktiverade sig själv och lämnade fokus på dokumentet. Annan dialog än N-201. | `avbrott211.mjs` återställer −12 dB med Enter och kontrollerar fokus på nivåreglaget. Oberoende kontroll med mus. |
+| N-213 | Latent fel | Verifierat | Välj hela i Sångstudio förlorade tangentbordsfokus efter återställd markering. | `avbrott211.mjs` flyttar början till 0,4 s och återställer med Enter. Från ska vara 0 och ha fokus. |
+| N-214 | Arkitekturproblem | Verifierat | Ett gammalt projektkort kunde skriva över nyare namn eller radera ett ändrat projekt när den andra fliken släppte låset. | `lagring211.mjs` byter namn och raderar i två flikar. Även oförändrat namn med ny sparningstid prövat. Radering från aktuell lista fungerar. |
+| N-215 | Arkitekturproblem | Verifierat | Rensa historiken kunde ta bort nytillkomna versioner som inte syntes vid bekräftelsen eller rensa efter namnbyte. | `lagring211.mjs` jämför upptaget och frigivet lås, ny version, nytt projektnamn och ny bekräftelse. Oberoende byte av versionsnyckel med oförändrat antal. |
+
+## 0.22.0 · 22 december 2026
+
+Fyra nya fynd, varav ett i provet. N-217 och N-218 gäller mellanbygget under utvecklingen. Inga återöppnade fynd. Alla prov använde syntetiskt innehåll och separata Chrome-profiler på Windows.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-216 | Arkitekturproblem | Hanterat i 0.22.0 | En lokal låt med sändningar som återexporteras i 0.21.1 får äldre filversion trots att nivåerna finns kvar. Strikt krav på version 3 hindrade återläsning. | `busFiles220.test.mjs` med NAJAD_COMPARE_0211=1 provar äldre läsare, lokal låt, historik, återexport och ny import. Ogiltiga nivåer eller fel klippversion avvisas. Den äldre appen kan fortfarande spela utan bussar. |
+| N-217 | Arkitekturproblem | Verifierat | Ett slag som väntade på avkodning kunde få nästa sessions spåringång och höras utan att finnas i den nya tagningen. | `busSignal220.mjs` fördröjer trumljudet, byter till inspelning och släpper fram svaret. Varken slag eller eko ska höras förrän ett nytt slag spelas. Utan anropet till quiet återkom felet. |
+| N-218 | Arkitekturproblem | Verifierat | Under förberedelse och inräkning användes spårnivån före första automationen. En spelad ton kunde höras även vid noll och ge eko efter start. | `busSignal220.mjs` jämför vila, lyssning och inspelning med och utan inräkning vid 40 %. Även nollnivå provades under granskningen. Felet återkom utan startvärdet. |
+| N-219 | Testproblem | Verifierat | `anslag201.mjs` kompenserade för den gamla separata förlyssningsnivån trots gemensam ljudväg. Provet visade felaktigt −7,447 dB. | Tidslinje mot WAV och klaviatur mot mönster låg redan nära noll. Direkt jämförelse mellan mönster och WAV gav högst 0,00032 dB i ton, ackord, omtag och utsläpp. Gammal kompensation kvar för 0.20.0. |
+
+## 0.22.1 · 22 december 2026
+
+Fem nya fynd på sparad 0.22.0, alla verifierade. Inga återöppnade fynd. Windows och Chrome med syntetiska projekt och separata profiler. Prov på mellanbygget för N-220 och N-223 räknas till samma rättningar.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-220 | Arkitekturproblem | Verifierat | Spårmenyn och borttagningen stoppade allt ljud. Utan stopp saknades hantering av redan köade och väntande källor på det borttagna spåret. | `mixer221.mjs` jämför 0.22.0 och slutbygget med samma fil på två kanaler. Kontrollera antal anslag, solo, upprepning, ångra och omladdning. `drop221.mjs` tar bort ett spår under ljudförberedelsen eller mitt i en förschemalagd loop. Bara den kvarvarande kanalen spelar vidare. |
+| N-221 | Latent fel | Verifierat | Fokus hamnade på dokumentet när spårmenyns knapp försvann vid borttagning. Bekräftat i 0.22.0. | `mixer221.mjs` öppnar menyn med Enter och använder Enter igen på Ta bort spår. Kontroll på nästa spårmeny och Lägg till spår efter sista spåret. Escape behåller tidigare menyväg. |
+| N-222 | Arkitekturproblem | Verifierat | För kort tidsfönster för eko i uppspelning och WAV. Den första upprepningen har ännu ingen dämpning från återkopplingen. Ett tionde eko överskred trimtröskeln. | `signal221.mjs` jämför full signal och förlängd referens mot WAV vid 50, 90 och 200 BPM, halvnivå, rum och Delay före eko. Rätt sista samplingspunkt inklusive marginal. |
+| N-223 | Arkitekturproblem | Verifierat | Vid tyst, solo eller nollad sändning beräknades stoppet enbart från den nya mixen. Redan skickat eko kunde kapas. | `signal221.mjs` jämför med och utan automatstopp. Nollad volym som kontroll. Regeländring under utdragen efterklang tar fortfarande hänsyn till gränsen på tio extra sekunder. |
+| N-224 | Arkitekturproblem | Verifierat | Klaviatur och MIDI matade båda kanalerna från ett stereosamplat instrument genom spåret. Notuppspelning använde kanal 0. Elpiano blev 3,01 dB starkare i mitten och cirka 5,33 dB starkare halvvägs åt höger. | `spel221.mjs` jämför båda kanalerna vid datoranslag, MIDI-tagning, Lyssna, tidslinje och WAV. Motprov med mono och egen stereosampling, även använd som vanligt ljudklipp. |
+
+## 0.23.0 · 22 december 2026
+
+Fyra nya verifierade fynd i lokala mellanbyggen på Windows med Chrome. Inga återöppnade fynd, inga övertagna öppna eller kvarstående fynd i dessa flöden. Se GRANSKNING.md för provmiljö och fortsatt hårdvaruprov.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-225 | Arkitekturproblem | Verifierat | Händelsekön jämförde flyttal medan renderingen använde avrundade sampel. Vid 137 BPM kunde samtidiga anslag och släpp hamna i fel ordning och ändra röstval. | `n5Signal230.mjs` jämför insteg vid 1,3 slag, överlapp och upprepning med separat tidsplan. Samma sampel ger släpp före anslag. Även 120 och 127 BPM i separat motprov. |
+| N-226 | Arkitekturproblem | Verifierat | Efter Stoppa låten stängdes ljudet men en nedtryckt tangent ägde fortfarande tonen och blockerade nytt musanslag på samma tangent. | `n5Studio230.mjs` håller F, stoppar och trycker samma ton med musen. Den gamla tangenten släpps utan att den nya rösten tystnar. Tangentägare knyts till ljudsessionen. Separat pedalprov med MIDI. |
+| N-227 | Arkitekturproblem | Verifierat | Ett tomt N-5-spår kunde sparas utan instrument eller melodiklipp. Ikonen öppnade då bara spårinställningar. | `n5Studio230.mjs` verifierar spärr efter Använd klippklanger på tomt spår, fortsatt spelbarhet och normal återgång med bevarade noter på en kopia med klipp. |
+| N-228 | Arkitekturproblem | Verifierat | Ett kort tryck på en ratt i Chrome kunde ge reglagets normala horisontella positionsändring utöver vår draghantering. | `n5Panel230.mjs` visar att tryck utan drag behåller 1 600 Hz. Piltangent och avsiktligt drag ändrar värdet. Tredje fingret kan ändra filtret under två hållna toner. |
+
+## 0.23.1 · 22 december 2026
+
+Fyra nya verifierade produktfynd. Inga återöppnade fynd, övertagna öppna eller kvarstående fynd i dessa flöden. Jämförelse med sparat 0.23.0 på Windows med Chrome, syntetiska projekt och separata profiler. Se även GRANSKNING.md.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-229 | Latent fel | Verifierat | Nedtryckning av E och släpp med tecknet € på samma fysiska tangent lämnade en ton hängande i 0.23.0. Tangentens tecken avgjorde både anslag och släpp. Skilt från kvarvarande ägare efter sessionsbyte i N-226. | `n5Spel231.mjs` använder KeyE och ändrat tecken i Chrome med filterratten i fokus. Äldre bygge gav enbart on-13, slutbygget även off-13. Motprov utan tangentkod, normalt släpp, delad tangent med pekare, pedal, omtag och avbruten beröring. |
+| N-230 | Arkitekturproblem | Verifierat | Vid hopp in i två överlappande treklanger på ett N-5-spår spelades fel fem toner om klippen låg i omvänd tidsordning. Vid insteg ersatte den gemensamma starttiden åldern. Även loopomtag berördes. Skilt från N-225 som gällde avrundning. | `n5Signal231.mjs --old --compare` skiljer tonerna i ljudsignalen. Fyra avvikelser i 0.23.0. På slutbygget 40 av 40 godkända. Även trimmad start, tidsordnade klipp, två spår, lika anslagstid och äldre instrument. |
+| N-231 | Latent fel | Verifierat | Automatisk avslutning efter ett pålägg använde ångraläget från inspelningens start. Den som hade ändrat filtret förlorade även denna ändring vid första Ångra. Bekräftat i 0.23.0. | `n5Tagning231.mjs` jämför automatiskt och manuellt stopp. Första ångringen av pålägget behåller 40 Hz i stället för att återställa 16 000 Hz. Gör om, inräkning, avbrott, kvantisering och sparade noter kontrollerade. |
+| N-232 | Arkitekturproblem | Verifierat | Spela med låten använde den tidigare klipplängden och det tidigare låtslutet i stället för den ändrade längd som skulle sparas. | `n5Tagning231.mjs` visar 8, 8, 8 slag på 0.23.0 och 8, 16, 4 på slutbygget vid ändrad längd i pianorullen. Ett delat klipp behåller två slag och det andra klippet lämnas oförändrat. |
+
+## 0.23.2 · Rättning efter extern granskning
+
+Elva nya verifierade fynd i de riktade proven, varav ett följdfel i mellanbygget. Inga återöppnade fynd i dessa flöden. Jämförelse med sparat 0.23.1 i Chrome på Windows med syntetiska projekt.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-233 | Arkitekturproblem | Verifierat | Ett annat fingers släpp på klaviaturen avslutade rattens ångragrupp. Fortsatt drag trängde ut tidigare noter. Relaterat till N-182 och N-183, här saknades pekar-id. | `n5Peka232.mjs` gör 60 fortsatta rörelser. 10 110 Hz gick vid ångring till 10 010 i 0.23.1 och till 1 600 i slutbygget. Nästa ångring tar bort noten. Även Gör om och Syntstudio med Ctrl+Z mitt i drag. |
+| N-234 | Arkitekturproblem | Verifierat | Spara spårklang och Skapa N-5-spår saknade plats för instrumentvolym när inga nya noter sparades. | `n5Niva232.mjs` öppnade 37 och 0 procent som 100 i äldre version. Förvalet bevaras nu. Ett tidigare klipp på 65 procent behåller sin nivå. |
+| N-235 | Arkitekturproblem | Verifierat | Redan startade och planerade N-5-toner behöll nivån från anslaget eller mönstrets början. | `n5Niva232.mjs` mäter ljud vid hållen ton, Lyssna och övning med låten. Nivån kan sänkas till noll och höjas även efter tyst anslag. Kompet på samma spår hörs hela tiden. Äldre klippklang fungerar. |
+| N-236 | Latent fel | Verifierat | Fokus hamnade på BODY vid avmontering eller inaktivering av redigeringsknappar. | `n5Peka232.mjs` aktiverar sista Ångra, Gör om, Redigera noter och Använd klippklanger med Enter. Samtliga behåller fokus på N-5. |
+| N-237 | Latent fel | Verifierat | Skärmtangenter med Enter eller mellanslag släpptes långt innan ett långsamt N-5-anslag var färdigt. | `n5Type232.mjs` mäter meddelandena till ljudtråden. Båda tangenterna ger ett anslag och ett släpp efter drygt 3 160 ms vid tre sekunders anslag, tidigare cirka 220 ms. |
+| N-238 | Arkitekturproblem | Verifierat | Noteditor och Ackordassistent tappade spårklangen vid förlyssning. | `n5Preview232.mjs` kontrollerar ljud, händelser och källa för notinmatning, klipp, en takt, med och utan ackord. Även transponering, klippfas, avbrott, avslut, sampler och vanligt instrument. |
+| N-239 | Arkitekturproblem | Verifierat | Direkt skapat N-5-spår med noter fick flygelikon och MIDI-program 0. Tomt N-5-spår fick synt. | `n5Type232.mjs` läser ikon, fil och MIDI. Typ 3 och program 80, efter återgång typ 2 och program 0 med samma noter och klangdata. `n5Studio230.mjs` provar tomt spår. |
+| N-240 | Latent fel | Verifierat | Skift mitt i ett rattdrag räknade om hela förflyttningen. | `n5Peka232.mjs` visar 5 860 till 2 050 Hz i 0.23.1. Nu 5 860 till 5 880 och vidare till 6 090 när Skift släpps. |
+| N-241 | Arkitekturproblem | Verifierat | Samplern erbjöd N-5 och spårinstrumentet tog över samplerns noter. | `n5Preview232.mjs` öppnar sampler med F2 på blandat spår. Knappen visas bara i äldre version. Noteditorns sampler använder ljudbuffert medan grannklippet spelar på N-5. |
+| N-242 | Latent fel | Verifierat | Sökning efter borttagning av längsta spåret återanvände föregående automatiska loopslut. | `mixer221.mjs --seek --whole` jämför med --prior231. Bredden går från 575,294 till 287,647 vid sökning. Utan --whole ligger det valda området kvar på 28,7647. Fortsatt uppspelning före sökning är oförändrad. |
+| N-243 | Följdfel | Verifierat | Efter N-234 kunde borttagning av instrumentet i 0.23.1 lämna kvar förvalet vid återexport i v1. Första mellanbygget avvisade låten. | `n5Retur232.mjs` går från v4 genom 0.23.1 och tillbaka i tre profiler. Hela låten jämförs efter omladdning. `n5Files230.test.mjs` provar även lokal läsning, gränsvärden, orörd indata och ogiltiga värden. |
+
+### Kompletterande granskning i 0.23.2
+
+Sex ytterligare bekräftade fel i 0.23.1 och två följdfel i mellanbyggen. De två fokusproblemen har olika orsaker. Totalt 19 nya fynd i 0.23.2 inklusive tre följdfel. Inga återöppnade fynd i genomgången.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-244 | Arkitekturproblem | Verifierat | Vid överlapp visade ackordväljaren lagrade rubriker även när tidslinjen visade transponerade ackord eller en varning. | `namn232.mjs` jämför Variationer, Textstudio och Tonstöd vid byte från C till D dur. Testar även en hög treklang som passerar MIDI-gränsen och en egen rubrik. |
+| N-245 | Latent fel | Verifierat | Flytt till ytterkant, borttagning och sista tillåtna kopian av en låtdel lämnade fokus på BODY. | `fokus232.mjs` kontrollerar namnfältet på rätt rad, sista borttagna delen, kopiering till 64, vanliga flyttar och kopior. |
+| N-246 | Latent fel | Verifierat | Ctrl+mellanslag vid Filter i Syntstudio låste det fokuserade reglaget utan att ge fokus till inspelningen. | `fokus232.mjs` kontrollerar Avsluta tagning och Spela in instrument vid stopp. Även N-5. |
+| N-247 | Arkitekturproblem | Verifierat | Nytt klipp på ett Syntstudio-spår kopierade hela föregående ljudet som förval, inklusive ackordrubriken som fastnade även efter instrumentbyte. | `namn232.mjs` jämför sparade noter, namn, synt, nivå och tonkontroll. F2 behåller tidigare ackord. Ett nytt klipp heter Najad Synth 1, byte till Flygel följer instrumentet och egen rubrik ligger kvar. |
+| N-248 | Arkitekturproblem | Verifierat | MIDI flyttade sena anslag över ett inre taktstreck och kunde därmed slå ihop två anslag. | `midi232.test.mjs` jämför toner och trummor i fem taktarter. I 4/4 får anslagen tick 1919 och 1920. Även replaceBar, upprepning, flytt, klippdelning och sluttid. |
+| N-249 | Latent fel | Verifierat | Vid klangbyte i en kortare loop kunde avrundad uppspelningshastighet linda startpositionen till den bortklippta början av bufferten. | `loop232.mjs` jämför ljudet i Chrome vid 51 och 143 BPM. 220 Hz från den dolda delen i 0.23.1, 440 Hz från rätt del i slutbygget. Även vanliga loopar och övergång över skarv. |
+| N-250 | Följdfel | Verifierat | Första rättningsförslaget för N-249 räknade på hela buffertens längd vid kortare inspelning. I ett test över skarven blev resultatet tyst. | Mellanformeln i minnesbygge gav 2,25 s. Inspelningsfallet i `loop232.mjs` ger 0,625 s och 440 Hz i både utgångsversion och slutbygge. |
+| N-251 | Följdfel | Verifierat | Första rättningen av N-248 drog tillbaka ett sent lokalt anslag även när själva klippet flyttats förbi gränsen. | `midi232.test.mjs` flyttar klippet 0,0000001 respektive 0,00000014 slag. Tick 1919 i mellanbygget och 1920 i 0.23.1 och slutbygget. |
+
+## 0.24.0 · 23 december 2026
+
+Fyra bekräftade fynd under arbetet med den nya panelen. Samtliga gäller mellanbyggen. Inga återöppnade fynd i genomgången.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-252 | Latent fel | Verifierat | Aktivera och stäng av Bandpass. Fokusera Filterform och ångra. Reglaget försvann och fokus hamnade på BODY. Relaterat till N-236 men här byts filterläge genom historiken. | `n5Panel240.mjs` provar Ctrl+Z vid Filterform i både Studie och Avancerat. Fokus går till Bandpass och Gör om återställer Filterform. Delete vid ett vanligt reglage fungerar också. |
+| N-253 | Arkitekturproblem | Verifierat | Studievyn ritade sågtand med omvänt tecken och triangel en kvarts period fel. Det gav fel bild av två blandade oscillatorer. | En oberoende granskare jämförde med motorns övertoner. `n5Panel240.mjs` mäter den ritade summan med en fyrkantsvåg vid fas 0,25. Sågtand gav y 13,5 i mellanbygget och 32,5 efter rättning. Triangel ger 4. |
+| N-254 | Latent fel | Verifierat | Vid effektbyte under tystnad började utjämningen först när nästa ton hördes. Anslaget kunde skilja sig från samma förval vid export. | `n5Tones240.test.mjs` jämför direkt effektstart med byte efter tystnad och block om 127 sampel vid 44,1 och 48 kHz. Under pågående ton fasas effekten in. Noll effekt bevarar torr signal. |
+| N-255 | Latent fel | Verifierat | Visaren på de stora rattarna i Enkelt ärvde sidomåtten från små rattar och blev ett brett färgfält. | Visuell kontroll av panelbilder före och efter ändrade mått. `n5Panel240.mjs --screens` visar sex smala visare. Rattdrag, återställning och pekstyrning i Avancerat kontrollerades också. |
+
+## 0.24.1 · 23 december 2026
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-256 | Latent fel | Verifierat | I 0.24.0 kunde en ratt fastna efter drag förbi sitt ändläge. Det interna dragmålet fortsatte utanför tillåtet värde. | `n5Access241.mjs` provar båda ändlägena. Efter 83 px utanför maximum och 15 px tillbaka ger Filterfrekvens 14 400 Hz mot tidigare 16 000 Hz. Normala drag, Skift, återställning och pek provades också. |
+| N-257 | Latent fel | Verifierat | I mellanbygget kunde kurvan börja en samplingsram efter första anslaget eller korsa föregående ramp vid omtag. AudioParam och anslag avrundades olika. | `n5Audio241.mjs` jämför insteg och flera loopvarv vid 44,1 och 48 kHz. Första värdet förbereds före den avrundade ramen. Senare punkter behåller exakt tid, även vid 0,0001 slags övergång. Motprov utan kurva och vid avstängning. |
+| N-258 | Latent fel | Verifierat | Vid automatiskt stopp kunde en hand som fortsatte samma rattgest ändra grundklangen från 1 600 till 6 920 Hz i mellanbygget. | `n5Audio241.mjs` håller pekaren nere efter klippslut, provar ändringar på slag 5,5 och 6,75 i ett trimmat klipp och släpper efter slag 7. Ett anslag, 1 600 Hz i grundklangen och oförändrade senare punkter. |
+| N-259 | Latent fel | Verifierat | I mellanbygget tappades tangentbordsfokus om Avbryt tagning försvann vid automatiskt stopp. | `n5Review241.mjs` flyttar fokus från Avsluta tagning med Tab, inväntar automatiskt stopp och kontrollerar Spela in instrument. Även manuell avbrytning samt bibehållen volymkurva och avstängd filterkurva provades. |
+| N-260 | Latent fel | Verifierat | I 0.24.0 hänvisade uppspelningen till en annan ljudfil när N-5-modulen saknades. WAV kunde ge ett tekniskt fel från webbläsaren. | `n5Guard241.mjs` provar samma modulavslag i båda byggena. 0.24.1 pekar ut N-5 och offlinekontroll. `n5Motion241.mjs` kontrollerar att ingen ofullständig WAV hämtas, att projektet kan hämtas och att nytt försök ger samma WAV. |
+| N-261 | Latent fel | Verifierat | Orsaken till läsfel för en okänd lokal instrumentklang doldes av ett allmänt felbesked vid start och projektbyte. | `n5Guard241.mjs` ändrar klangversionen till 99 i en separat testprofil. 0.24.0 visar bara läsfel, 0.24.1 förklarar klangfelet och att originalet finns kvar. Oförändrade lagrade data i båda fallen. Vid avbrutet projektbyte kontrollerades lokalt lås och läsning i `n5Format241.test.mjs`. |
+
+## 0.24.2 · 23 december 2026
+
+Samtliga rapporterade fel visades i 0.24.1. N-270 tillkom i ett mellanbygge av 0.24.2.
+
+| Id | Huvudklass | Status | Konsekvens och orsak | Prov och motprov |
+| --- | --- | --- | --- | --- |
+| N-262 | Latent fel | Verifierat | I N-5-panelen kunde kortkommandon ändra eller radera toner i den dolda pianorullen. | `fokus242.mjs` provar pilar, Ctrl+D, Ctrl+A och radering med två toner. Markeringen finns kvar efter panelbyte. Med synliga noter fungerar flytt, kopiering, radering och ångra. |
+| N-263 | Arkitekturproblem | Verifierat | Ångra återställde klangen medan panelens lokala referens fortfarande pekade på det ångrade valet. Vid panelbyte kunde referensen ersättas av en pågående ändring. | `klang242.mjs` väljer Bas, ångrar, ändrar till 900 Hz och återställer till 1 600 Hz. Även Gör om, byte av vy, hel klang och favorit. |
+| N-264 | Arkitekturproblem | Verifierat | Nollställda tillägg tvingade fram klangversion 2 och kunde hindra öppning i 0.23.x. Fältordning och neutrala fält kunde ge fel förinställning eller falsk varning. | `klang242.mjs` provar fem tillägg på fyra v1-klanger, rundresa med Norrsken och oförändrad import av neutral v2. 0.23.2 öppnar den återställda v1-klangen och avvisar fortfarande aktivt Rum. Se även N-270. |
+| N-265 | Latent fel | Verifierat | Det gick inte att spara Använd klippklanger på ett tomt N-5-spår. Sparvillkoret krävde ett befintligt melodiklipp eller nya toner. | `spar242.mjs` sparar, laddar om och granskar arkivet utan extra klipp. Eget spårnamn och klipp på ett pianospår bevaras. |
+| N-266 | Latent fel | Verifierat | När sista punkten togs bort eller kurvan rensades försvann tangentbordsfokus. | `fokus242.mjs` provar volym och filterfrekvens. Fokus återgår till kurvan vid sista och enda punkt samt Rensa kurva. Vid radering i mitten får nästa punkt fokus. |
+| N-236 | Latent fel | Återöppnat och verifierat | Historikknapparna i notvyn kunde fortfarande tappa fokus när de spärrades. Även Rensa berördes. | `fokus242.mjs` provar Enter på sista Ångra och Gör om samt Rensa. Fokus flyttas till en aktiv historikknapp. N-5-panelens tidigare prov i `n5Peka232.mjs` finns kvar. |
+| N-267 | Latent fel | Verifierat | N-5 krävde Delete för att återställa ett reglage från tangentbordet. | `klang242.mjs` provar både Backspace och Delete på Rymd och volymkurvans anslag. Fokus på ratten behålls. |
+| N-268 | Latent fel | Verifierat | Miniatyren i Mina projekt sparade spårets ursprungliga färg även med aktiv N-5. | `spar242.mjs` kontrollerar rosa med N-5 och pianots färg efter bortkoppling. Tidigare sparade miniatyrer uppdateras vid nästa sparning. |
+| N-269 | Latent fel | Verifierat | Variationer förklarade inte att N-5 styr ljudet när ett klipp ersätts på spåret. | `spar242.mjs` kontrollerar beskedet och kopplingen till instrumentvalet. Elpiano finns kvar efter bortkoppling. Vanligt pianospår får inget besked och kan välja Flygel. |
+| N-270 | Följdfel | Verifierat | I mellanbygget efter N-264 kunde upprepad återställning av en importerad neutral v2 ge ett tomt ångrasteg. | `klang242.mjs` ändrar till 570 Hz, återställer två gånger och ångrar en gång. Resultatet ska vara 570 Hz. Ett nytt val med annan referens måste fortfarande kunna ändra vad återställning gör. |
+| N-271 | Testproblem | Verifierat | Redigeringssviten i 0.24.2 förutsatte att den lokala arkivkopian av läsaren 0.23.2 fanns på varje dator. | klang242.mjs kör alla prov av aktuellt bygge i ren kopia. --prior och --old kördes även lokalt med läsaren. Aktivt Rum avvisades i båda fallen och bara den återställda klangen från 0.24.2 kunde öppnas. |
+| N-272 | Testproblem | Verifierat | spel221.mjs läste instrument från utvecklingsmappen public. I ren kopia saknades timbres/0-60.wav där efter produktionsbygget. | Läs ljuden ur dist. Samma SHA-256 för filen i utvecklingsmappen och i den rena kopians dist. Normalprovet och --old ger förväntade nivåer. |

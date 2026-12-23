@@ -1,0 +1,116 @@
+.synthStudio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 12px;
+  background: #131821;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.synthHead,
+.synthRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.synthStudio button,
+.synthStudio select {
+  min-height: 36px;
+  height: auto;
+  max-width: 100%;
+}
+.synthStudio button {
+  gap: 6px;
+  padding: 6px 10px;
+  background: #2a3241;
+  white-space: normal;
+}
+.synthHead button:first-child,
+.synthStudio button[aria-expanded='true'] {
+  color: var(--foam);
+  background: #204244;
+}
+.synthHead button[aria-expanded='true'] .lucide-chevron-down {
+  transform: rotate(180deg);
+}
+.synthHead select,
+.synthRow select,
+.synthRow input {
+  flex: 1 1 220px;
+}
+.synthStudio p {
+  margin: 0;
+  line-height: 1.4;
+}
+.synthGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr));
+  column-gap: 18px;
+  row-gap: 6px;
+}
+@media (min-width: 900px) {
+  .synthGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.synthGrid label {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  align-items: center;
+}
+.synthGrid span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 6px;
+  min-height: 22px;
+}
+.synthGrid b,
+.synthGrid svg,
+.synthFavorites [role='status'] {
+  color: var(--foam);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.editor .synthGrid input[type='range'] {
+  width: 100%;
+  height: 36px;
+  --hue: var(--foam);
+}
+.synthGrid input[type='range']::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+}
+.synthFavorites {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  border-block: 1px solid var(--line);
+  padding-block: 10px;
+}
+.synthFavorites [role='status']:empty {
+  display: none;
+}
+.largeRead .synthStudio {
+  font-size: 16px;
+}
+.moreContrast .synthStudio {
+  background: #030b10;
+}
+.moreContrast .synthGrid input[type='range']::-webkit-slider-runnable-track {
+  outline: 1px solid white;
+}
+/* Keep the save controls close to the short version of the panel. */
+.editor:has(.synthStudio) .noteViewport {
+  max-height: clamp(156px, calc(96dvh - 584px), 530px);
+}
+@media (max-height: 720px) {
+  .editor:has(.synthStudio) .noteViewport {
+    max-height: clamp(140px, calc(96dvh - 528px), 350px);
+  }
+}

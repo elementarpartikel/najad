@@ -1,3 +1,64 @@
+import { synthFilter, synthNote } from './pattern'
+import type { SynthPatch } from './synth'
+
+// Use a single band-limited cycle instead of rendering a full note at key
+// down. The device clock drives the envelope even if the UI is busy.
+export function patchVoice(ac: AudioContext, p: SynthPatch, pitch: number, output: AudioNode) {
+  const { table, low, high, mix } = synthNote(p, pitch)
+  const filter = synthFilter(p, ac.sampleRate)
+  const lowpass = ac.createBiquadFilter()
+  lowpass.type = 'lowpass'
+  lowpass.frequency.value = filter.frequency
+  lowpass.Q.value = filter.q
+  const envelope = ac.createGain()
+  envelope.connect(lowpass).connect(output)
+  const buffer = ac.createBuffer(1, table.length, ac.sampleRate)
+  buffer.copyToChannel(table, 0)
+  const sources: AudioScheduledSourceNode[] = []
+  const vibrato = ac.createGain()
+  if (p.vibrato) {
+    const lfo = ac.createOscillator()
+    lfo.frequency.value = p.rate
+    lfo.connect(vibrato)
+    vibrato.gain.value = p.vibrato
+    sources.push(lfo)
+  }
+  function oscillator(hz: number, level: number) {
+    const node = ac.createBufferSource()
+    node.buffer = buffer
+    node.loop = true
+    node.playbackRate.value = hz * buffer.duration
+    if (p.vibrato) vibrato.connect(node.detune)
+    const gain = ac.createGain()
+    gain.gain.value = level * filter.gain
+    node.connect(gain).connect(envelope)
+    sources.push(node)
+  }
+  oscillator(low, 1 - mix)
+  if (mix) oscillator(high, mix)
+  const at = ac.currentTime
+  const peak = at + p.attack / 1000
+  const tail = p.release / 1000
+  envelope.gain
+    .setValueAtTime(0, at)
+    .linearRampToValueAtTime(1, peak)
+    .linearRampToValueAtTime(p.sustain, peak + p.decay / 1000)
+  for (const node of sources) node.start(at)
+  function release(now: number) {
+    // Anchor explicitly even during a ramp. cancelAndHoldAtTime can lose
+    // the current value on a running context at a render quantum boundary.
+    const level =
+      now < peak
+        ? (now - at) / (peak - at)
+        : 1 - (1 - p.sustain) * Math.min(1, ((now - peak) * 1000) / p.decay)
+    const gain = envelope.gain
+    gain.cancelScheduledValues(now)
+    if (now > at && now <= peak + p.decay / 1000) gain.linearRampToValueAtTime(level, now)
+    gain.setValueAtTime(level, now).linearRampToValueAtTime(0, now + tail)
+  }
+  return { sources, tail, release }
+}
+
 // Live counterparts of the classic instruments in pattern.ts. The audio thread
 // runs the oscillators, so a first chord doesn't enqueue several full clips.
 const cosine = new WeakMap<AudioContext, PeriodicWave>()

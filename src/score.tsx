@@ -8,10 +8,13 @@ import {
   type Track,
   barLength,
   transpose,
+  usesTrackInstrument,
   bound,
   noteName,
 } from './music'
 import { presets } from './bank'
+import { auditionMs } from './synth'
+import { n5AuditionMs } from './n5'
 import { editedPattern, patternTitle } from './patternTitle'
 import * as audio from './audio'
 import { timelineNotes } from './midiFile'
@@ -136,6 +139,7 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
       beats: barLength(p) * 4, // Start a new melody with four measures.
     },
   )
+  const instrument = usesTrackInstrument(sound) ? source?.t.instrument : undefined
   const notes = sound.notes!,
     steps = Math.round(sound.beats! * 4)
   const [cursor, go] = useState(0),
@@ -230,8 +234,16 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
     }
     update(kept, !chord || n === undefined)
     if (n !== undefined && kept.length <= 512) {
-      const release = audio.press(sound, p, n, () => info('Tonen kunde inte spelas.'))
-      setTimeout(release, 240)
+      const fail = () => info('Tonen kunde inte spelas.')
+      if (instrument) {
+        // Schedule the entire note after the worklet loads, including on a cold first press.
+        const beats = (n5AuditionMs(instrument) * p.bpm) / 60000
+        const tone: Sound = { ...sound, beats, notes: [[0, n, beats * 4]] }
+        void audio.preview(tone, p, () => {}, undefined, instrument).catch(fail)
+      } else {
+        const release = audio.press(sound, p, n, fail)
+        setTimeout(release, auditionMs(sound.synth, 240))
+      }
     }
   }
   const canPrintTrack =
@@ -447,7 +459,7 @@ function ScoreClip({ p, source, save, dirty }: Props & { source?: Source }) {
             if (playing) return stop()
             listen(true)
             audio
-              .preview(sound, p, () => listen(false))
+              .preview(sound, p, () => listen(false), undefined, instrument)
               .catch(() => {
                 listen(false)
                 info('Kan inte spela klippet.')

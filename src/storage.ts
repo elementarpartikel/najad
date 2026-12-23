@@ -6,6 +6,10 @@ import {
   safeName,
   needsRecovery,
   checkLimits,
+  checkTrackSettings,
+  readTrackSettings,
+  checkClip,
+  checkClipMix,
   IncompatibleProject,
   maxAudio,
 } from './projectLimits'
@@ -18,16 +22,17 @@ import {
   names,
   end,
   uid,
-  targets,
   meters,
   keyNames,
   effects,
+  trackKind,
 } from './music'
 import { hasLegacy, musicCopy } from './legacy'
 import { version } from '../package.json'
 
 import type { Link } from './projectFiles'
 import { voiceByName } from './bank'
+import { synthVoice } from './synth'
 
 const db = new Promise<IDBDatabase>((resolve, reject) => {
   const req = indexedDB.open('najad-studio', 1)
@@ -85,17 +90,43 @@ export async function restore(beforeRead?: (id: string) => Promise<void>) {
     const legacy = await exists('legacy')
     id = legacy ? 'legacy' : uid()
     await beforeRead?.(id)
-    return { id, song: legacy ? await localSong(id) : undefined, tabOnly: false, migrate: legacy }
+    return {
+      id,
+      song: legacy ? await localSong(id) : undefined,
+      tabOnly: false,
+      migrate: legacy,
+    }
   }
   await beforeRead?.(id)
   // Reloading a background tab must not change what a new window opens.
   return { id, song: await localSong(id), tabOnly: id !== active }
 }
-// Correct round-off from pre-0.11.4 loop moves on already saved projects as well as file imports.
+// 0.23–0.24.0 ignore unknown local curves but reject unknown instrument fields.
+// Mark only the IndexedDB copy. Never introduce an instrument on a dormant track.
+function storedTracks(tracks: Song['tracks']) {
+  return tracks.map((track) =>
+    track.instrument && track.automation?.Filterfrekvens
+      ? { ...track, instrument: { ...track.instrument, filterAutomation: 1 } }
+      : track,
+  )
+}
+function readStored(song: Song) {
+  // These are private structured clones from IndexedDB, never a live song or a file.
+  for (const track of song.tracks) {
+    const instrument = track.instrument
+    if (instrument && typeof instrument === 'object' && 'filterAutomation' in instrument) {
+      if (instrument.filterAutomation !== 1 || !track.automation?.Filterfrekvens)
+        throw new IncompatibleProject('Filterrörelsen saknas eller kräver en nyare version av Najad Studio.')
+      const { filterAutomation, ...patch } = instrument
+      track.instrument = patch
+    }
+  }
+  return normalizeStored(song)
+}
 export async function localSong(id: string) {
   const song = await get<Song>(songKey(id))
   if (!song) throw Error('Projektet saknas.')
-  return normalizeStored(song)
+  return readStored(song)
 }
 export async function overview() {
   const store = (await db).transaction('session', 'readonly').objectStore('session')
@@ -128,6 +159,13 @@ export async function overview() {
     }
     req.onerror = () => reject(req.error)
   })
+}
+// Check the card again under the project lock. Another tab may already have
+// changed and closed the project while this list was on screen.
+export async function sameSummary(id: string, title: string, changed?: number) {
+  const info = await get<Summary>('info:' + id)
+  if (!info) return id === 'legacy' && !changed && (await exists('legacy'))
+  return info.title === title && (changed === undefined || info.changed === changed)
 }
 async function write(fn: (store: IDBObjectStore) => void, owner?: string) {
   const tx = (await db).transaction('session', 'readwrite')
@@ -247,21 +285,54 @@ function summary(p: Song, id: string, changed: number): Summary {
     tracks: p.tracks.length,
     seconds: (length * 60) / p.bpm,
     bpm: p.bpm,
-    lanes: p.tracks.slice(0, 8).map((t) => t.kind),
+    lanes: p.tracks.slice(0, 8).map(trackKind),
     layout: p.tracks.slice(0, 8).map((t) => t.clips.slice(0, 80).map((c) => [c.start / span, c.len / span])),
   }
 }
-function putProject(store: IDBObjectStore, p: Song, id: string, activate: boolean) {
+function checkLocalWrite(p: Song) {
   // Never write the original under a different title or silently migrate it in place.
   if (hasLegacy(p)) throw new IncompatibleProject('Öppna låten som en musikkopia först.')
+  checkTrackSettings(p)
+  for (const t of p.tracks) for (const c of t.clips) checkClip(c)
+}
+function putProject(store: IDBObjectStore, p: Song, id: string, activate: boolean) {
+  checkLocalWrite(p)
   const info = summary(p, id, Date.now())
-  store.put(compact(p), songKey(id))
+  store.put({ ...compact(p), tracks: storedTracks(p.tracks) }, songKey(id))
   store.put(info, 'info:' + id)
   if (activate) store.put(id, 'active')
 }
 export function save(p: Song, id: string, activate = true) {
   return write((store) => putProject(store, p, id, activate))
 }
+
+// Keep profile data outside project and version key ranges. Serialize the whole
+// read-modify-write operation across tabs, including the final capacity check.
+function profileLibrary(key: string) {
+  return {
+    read: () => get<unknown>(key),
+    async edit(change: (stored: unknown) => unknown[] | string) {
+      let error = ''
+      await write((store) => {
+        const request = store.get(key)
+        request.onsuccess = () => {
+          try {
+            const next = change(request.result)
+            if (typeof next === 'string') error = next
+            else if (next.length) store.put(next, key)
+            else store.delete(key)
+          } catch {
+            store.transaction.abort()
+          }
+        }
+      })
+      return error
+    },
+  }
+}
+export const synthLibrary = profileLibrary('profile:synth:1')
+export const n5Library = profileLibrary('profile:n5:1')
+
 // The list contains metadata only. Each immutable recording is shared by every
 // version that needs it, even after it has disappeared from the live project.
 const versionPrefix = (id: string) => 'versions:' + id + ':'
@@ -282,8 +353,8 @@ export async function versions(id: string) {
 export function clearVersions(id: string) {
   return write((store) => store.delete(versionRange(id)))
 }
-export function remember(song: Song, id: string, label: string, createOwner = false) {
-  if (hasLegacy(song)) return Promise.reject(new IncompatibleProject('Öppna låten som en musikkopia först.'))
+export async function remember(song: Song, id: string, label: string, createOwner = false) {
+  checkLocalWrite(song)
   const prefix = versionPrefix(id)
   const { assets, ...state } = compact(song)
   if (Object.values(assets).reduce((total, b) => total + b.size, 0) > 96 * 1024 * 1024)
@@ -329,7 +400,7 @@ export function remember(song: Song, id: string, label: string, createOwner = fa
         for (const key of known) if (!used.has(key)) store.delete(prefix + 'file:' + key)
         for (const [key, file] of Object.entries(assets))
           if (!known.has(key)) store.put(file, prefix + 'file:' + key)
-        store.put(state, prefix + 'state:' + entry.key)
+        store.put({ ...state, tracks: storedTracks(state.tracks) }, prefix + 'state:' + entry.key)
         store.put(keep, prefix + 'list')
       }
     },
@@ -349,11 +420,24 @@ export async function readVersion(id: string, v: Revision): Promise<Song> {
     ),
   ])
   if (!song) throw Error('Versionen finns inte kvar.')
-  return normalizeStored({ ...song, assets: Object.fromEntries(files) })
+  return readStored({ ...song, assets: Object.fromEntries(files) })
 }
 // Keep ordinary files readable in older versions. Dense arrangements can share immutable
 // patterns by referring to a previous full sound in track order. Never expand nested references.
 const maxHeader = 16_000_000
+// Use the oldest reader that can reproduce the mix. Local songs stay at version 1.
+function archiveVersion(song: Omit<Song, 'assets'>, writer?: string) {
+  const supports = (since: string) => !writer || writer.localeCompare(since, 'en', { numeric: true }) >= 0
+  // Older file readers and writers reject this target, including disabled or dormant curves.
+  if (song.tracks.some((t) => t.automation?.Filterfrekvens !== undefined)) return 5
+  if (supports('0.23.0') && song.tracks.some((t) => t.instrument !== undefined)) return 4
+  if (supports('0.22.0') && (song.returns !== undefined || song.tracks.some((t) => t.sends !== undefined)))
+    return 3
+  const mixed = song.tracks.some((t) =>
+    t.clips.some((c) => c.mix !== undefined || c.comp !== undefined || c.takeLead !== undefined),
+  )
+  return mixed ? 2 : 1
+}
 function encode(song: Omit<Song, 'assets'>, index: (string | number)[][], share: boolean) {
   const sounds = new Map<string, number>()
   const byObject = new WeakMap<Sound, number>()
@@ -372,12 +456,15 @@ function encode(song: Omit<Song, 'assets'>, index: (string | number)[][], share:
     return sound
   }
   const tracks = share
-    ? song.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => ({ ...c, sound: encodeSound(c.sound) })) }))
+    ? song.tracks.map((t) => ({
+        ...t,
+        clips: t.clips.map((c) => ({ ...c, sound: encodeSound(c.sound) })),
+      }))
     : song.tracks
   return new TextEncoder().encode(
     JSON.stringify({
       appVersion: version,
-      song: { ...song, tracks },
+      song: { ...song, tracks, version: archiveVersion(song) },
       index,
       sharedSounds: share || undefined,
     }),
@@ -395,7 +482,9 @@ export async function archive(p: Song) {
   const intro = new Uint8Array(8)
   intro.set([78, 65, 74, 49])
   new DataView(intro.buffer).setUint32(4, header.length, true)
-  const blob = new Blob([intro, header, ...Object.values(assets)], { type: 'application/x-najad' })
+  const blob = new Blob([intro, header, ...Object.values(assets)], {
+    type: 'application/x-najad',
+  })
   // Every download must pass the same reader as a linked save.
   try {
     await openArchive(blob)
@@ -434,10 +523,8 @@ export async function openArchive(file: Blob): Promise<Song> {
   if (at > file.size) throw Error()
   const { song, index, appVersion, sharedSounds } = JSON.parse(await file.slice(8, at).text())
   const sounds: Sound[] = []
-  const newer =
-    typeof appVersion === 'string' &&
-    /^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(appVersion) &&
-    appVersion.localeCompare(version, 'en', { numeric: true }) > 0
+  const knownVersion = typeof appVersion === 'string' && /^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(appVersion)
+  const newer = knownVersion && appVersion.localeCompare(version, 'en', { numeric: true }) > 0
   const missingSound = () =>
     new IncompatibleProject(
       newer
@@ -459,13 +546,18 @@ export async function openArchive(file: Blob): Promise<Song> {
     ids.add(id)
   }
   check(
-    p.version === 1 &&
+    (song.version === 1 ||
+      song.version === 2 ||
+      song.version === 3 ||
+      song.version === 4 ||
+      song.version === 5) &&
       range(p.bpm, 50, 200) &&
       label(p.title) &&
       range(p.master, 0, 1) &&
       Array.isArray(p.tracks) &&
       p.tracks.length <= 1024,
   )
+  p.tracks = readTrackSettings(p)
   if (p.meter !== undefined) check(meters.includes(p.meter))
   if (p.tonality !== undefined) check(keyNames.includes(p.tonality))
   if (p.autoLoops !== undefined) check(typeof p.autoLoops === 'boolean')
@@ -497,25 +589,6 @@ export async function openArchive(file: Blob): Promise<Song> {
       )
     }
     unique(t.id)
-    if (t.automation !== undefined) {
-      check(t.automation && typeof t.automation === 'object' && !Array.isArray(t.automation))
-      for (const [name, curve] of Object.entries(t.automation)) {
-        check(
-          targets.some((t) => t === name) &&
-            Array.isArray(curve.points) &&
-            curve.points.length > 0 &&
-            curve.points.length <= 4096,
-        )
-        if (curve.disabled !== undefined) check(typeof curve.disabled === 'boolean')
-        let last = -1
-        for (const point of curve.points) {
-          check(Array.isArray(point) && point.length === 2)
-          const [x, y] = point
-          check(range(x) && x > last && range(y, 0, 1))
-          last = x
-        }
-      }
-    }
     if (t.effects !== undefined) {
       check(
         Array.isArray(t.effects) &&
@@ -549,9 +622,11 @@ export async function openArchive(file: Blob): Promise<Song> {
         const ref: number = c.sound
         check(Number.isSafeInteger(ref) && ref >= 0 && ref < sounds.length)
         c.sound = sounds[ref]
+        checkClipMix(c)
         continue
       }
       const s = c.sound
+      checkClip(c)
       if (s.loopPitch !== undefined)
         check(validPitch(s.loopPitch) && !!s.file && !Object.hasOwn(p.assets, s.file))
       check(label(s.name) && range(s.kind, 0, names.length - 1) && Number.isInteger(s.kind))
@@ -623,9 +698,9 @@ export async function openArchive(file: Blob): Promise<Song> {
             if (note.length === 4 && note[3] === null) note[3] = 1
           }
         }
-        if (s.voice && !voiceByName.has(s.voice)) throw missingSound()
+        if (s.voice && s.voice !== synthVoice && !voiceByName.has(s.voice)) throw missingSound()
         check(
-          (!s.voice || voiceByName.get(s.voice)?.kind === s.kind) &&
+          (!s.voice || s.voice === synthVoice || voiceByName.get(s.voice)?.kind === s.kind) &&
             range(s.beats!, 1, 32) &&
             Array.isArray(s.notes) &&
             s.notes.length <= 512 &&
@@ -717,6 +792,12 @@ export async function openArchive(file: Blob): Promise<Song> {
       )
     }
   }
+  // An older app can re-export a local song with intact but unknown track
+  // settings. Accept only the version that writer would have chosen.
+  check(
+    song.version === archiveVersion(p) || (knownVersion && song.version === archiveVersion(p, appVersion)),
+  )
+  p.version = 1
   check(end(p) < 100000)
   const result = compact(p)
   if (needsRecovery(result)) throw new LargeProject(result)

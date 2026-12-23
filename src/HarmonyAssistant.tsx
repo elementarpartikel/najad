@@ -1,3 +1,4 @@
+import { portion } from './clipEdit'
 import { useMemo, useState, type ReactNode } from 'react'
 import { maxStartMs, ownRecording, recordingBeats, type Profile } from './recordingAnalysis'
 import { RecordingStart, RecordingGrid, gridError, type Grid } from './AnalysisPanel'
@@ -220,7 +221,13 @@ function Part({
   grid,
   profile,
   update,
-}: Props & { source: Clip; page: Page; grid?: Grid; update: (next: Page) => void; profile?: Profile }) {
+}: Props & {
+  source: Clip
+  page: Page
+  grid?: Grid
+  update: (next: Page) => void
+  profile?: Profile
+}) {
   const bar = barLength(p)
   const perPage = harmonyPageSize(p)
   const bpm = grid ? Number(grid.bpm) : p.bpm
@@ -231,12 +238,13 @@ function Part({
   const count = harmonyBarCount(p, length)
   const part = useMemo(() => {
     const skip = first * bar + (shift * bpm) / 60
-    return {
-      ...source,
-      start: source.start + skip,
-      offset: source.offset * (bpm / p.bpm) + skip,
-      len: Math.min(length - first * bar, perPage * bar),
-    }
+    const ratio = bpm / p.bpm
+    return portion(
+      { ...source, offset: source.offset * ratio, len: source.len * ratio },
+      skip,
+      Math.min(length - first * bar, perPage * bar),
+      bpm,
+    )
   }, [source, first, bar, perPage, shift, bpm, p.bpm, length])
   const bars = useMemo(() => {
     if (!profile) return analyzeHarmony(p, part)
@@ -275,16 +283,7 @@ function Part({
   const barId = (i: number, chord?: HarmonyChord) => 'bar' + i + '-' + (chord?.name ?? '')
   function playBar(i: number, chord?: HarmonyChord) {
     const skip = i * bar
-    hear(
-      [chord],
-      barId(i, chord),
-      {
-        ...part,
-        offset: part.offset + skip,
-        len: Math.min(bar, part.len - skip),
-      },
-      bpm,
-    )
+    hear([chord], barId(i, chord), portion(part, skip, Math.min(bar, part.len - skip), bpm), bpm)
   }
   function icon(id: string) {
     return playing === id ? <Square aria-hidden /> : <Play aria-hidden />
@@ -325,7 +324,9 @@ function Part({
       </div>
       <div
         className={bars.length > 4 ? 'barChoices manyBars' : 'barChoices'}
-        style={{ gridTemplateColumns: 'repeat(' + Math.min(bars.length, 4) + ',minmax(0,1fr))' }}
+        style={{
+          gridTemplateColumns: 'repeat(' + Math.min(bars.length, 4) + ',minmax(0,1fr))',
+        }}
       >
         {bars.map((analysis, i) => {
           const chord = sequence[i]

@@ -1,6 +1,199 @@
-# Najad Studio 0.18.3
+# Najad Studio 0.24.2
 
-**Version 0.18.3, 20 december 2026.** Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome på Chromebook. För lokal körning i Windows, dubbelklicka på Starta Najad Studio.bat och öppna http://127.0.0.1:4173/ i Chrome. Kontrollera 0.18.3 i Arkiv → Installera appen. Vänta på Redo offline. Om en uppdatering väntar, stäng alla fönster på samma adress efter nedladdningen och öppna igen.
+**Najad Studio 0.24.2, 23 december 2026.** Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome. Kontrollera 0.24.2 i Arkiv → Installera appen och vänta på Redo offline. Vid väntande uppdatering, stäng alla fönster på samma adress och öppna igen. För lokal körning, starta med [Starta Najad Studio.bat](Starta%20Najad%20Studio.bat) och öppna http://127.0.0.1:4173/.
+
+## Klart i 0.24.2
+
+- **N-5 och pianorullen.** Kortkommandon kan inte längre flytta, duplicera eller radera dolda toner. Markeringen finns kvar när du återgår till noterna. Fokus stannar på en aktiv kontroll när du ångrar, gör om eller rensar toner och när du tar bort punkter i Automatisering.
+- **Återställning.** Ångra, Gör om och byte av panel behåller rätt referensklang. Både Backspace och Delete återställer reglaget. Upprepad återställning ger inget tomt ångrasteg.
+- **Äldre projekt.** När alla tillägg återställs kan den redigerade klangen sparas som v1 och läsas av 0.23.2. Oförändrade äldre filer skrivs inte om automatiskt. Aktiva v2-tillägg kräver fortfarande 0.24.0 och filterkurvor 0.24.1 eller senare.
+- **Spår.** N-5 går att koppla bort även från ett tomt spår. I Mina projekt uppdateras spårfärgen vid nästa sparning. I Variationer förklaras när det valda klippinstrumentet hörs på ett N-5-spår.
+- Tre underagenter gjorde oberoende granskningar och motprov. Alla rapporterade fel samt ett följdfel rättade. Se [N-236 och N-262–N-270](FYND.md) och [versionsgranskningen](GRANSKNING.md).
+
+## Slutprov och kvarstående arbete i 0.24.2
+
+- Typkontroll och bygge, 212 enhetsprov, alla tre huvudsviter, tidigare jämförelser, 20 uppgraderingar och sex omstartsprov godkända. Alla 850 filer i offlinelistan verifierade. 48 543 941 byte inklusive sw.js och 822 oförändrade ljudfiler.
+- **144 klipp.** 120 växelvisa starter. Med två N-5-spår gav direktjämförelsen 356 ms i median för 0.24.2 mot 345 ms för 0.24.0, omspelning 75 respektive 73 ms. Längsta starten i alla serier tog 682 ms, varav 399 ms för ljudmiljön. Två fulla filterkurvor gav 481 ms vid första starten i ett separat prov.
+- **Livespel.** Tre godkända tiominutersprov offline i bromsad Chrome med 352 femstämmiga ackord vardera. Sista provet omfattade även aktiv filterkurva med chorus, rum och komp. Fysisk Chromebook med wifi av, hörlurar, USB-MIDI, kontroll av knaster och anslagsfördröjning, styrplatta, pekskärm, 125 procent zoom och ChromeVox återstår.
+- Nästa utvecklingsetapp är **0.25.0 med Najad Mono och gemensam instrumentgrund** enligt [projektplanen](PROJEKTPLAN.md).
+
+## Klart i 0.24.1
+
+- **Spela in filter** är ett tillval i N-5. Tryck sedan på Spela in och ändra Ljushet eller Frekvens efter inräkningen. En rörelse kan spelas in ensam eller med nya toner. Avsluta tagning behåller resultatet. Avbryt tagning slänger nya toner och filterdata. En ångring återställer hela tagningen.
+- **Automatisering → Filterfrekvens** på spåret låter dig flytta, lägga till och ta bort punkter. Kurvan följer låtdelen vid flytt med musik och återges även med stängd panel och i WAV. Grundklang, LFO och filterenvelopp hålls isär. [Lyssna på fyra takter](checks/N5-svep-0241.wav), öppna [Ljus över sundet](checks/N5-svep-0241.najad) eller [se kurvan](checks/v241-svep.png).
+- **Projekt.** NAJ1 v1–v4 kan fortfarande öppnas. NAJ1 v5 används bara för projekt med filterkurvor, även avstängda eller vilande. Dessa kräver 0.24.1 eller senare. Prova äldre appar i en separat profil. Vid modulfel kan du spara projektet även om det inte går att spela eller exportera WAV.
+- Tre underagenter gjorde oberoende granskningar och motprov. Sex bekräftade fel rättades, se [N-256–N-261](FYND.md) och [versionsgranskningen](GRANSKNING.md).
+
+## Slutprov och kvarstående arbete i 0.24.1
+
+- Typkontroll och bygge, 212 enhetsprov, alla tre huvudsviter, tidigare jämförelser, 19 uppgraderingar och sex omstartsprov godkända. Omstart med avstängd server och nätanslutning bevarade kurvan, grundvärdet och samma WAV. Offlinelistan omfattar 850 verifierade filer. 48 542 530 byte inklusive sw.js och 822 oförändrade ljudfiler.
+- **144 klipp.** 120 växelvisa starter. Direktjämförelsen med två N-5-spår gav 339,5 ms för 0.24.1 mot 335,5 ms för 0.24.0, omspelning 74 ms för båda. Inga flersekundsstarter i serierna. Två fulla kurvor med 4 096 punkter vardera gav 348 ms vid första starten i ett separat prov.
+- **Livespel.** Två godkända tiominutersprov med 354 femstämmiga ackord vardera i bromsad Chrome offline. Provet med Studie behövde köras om efter ett avbrott med överskriden tidsgräns. Fysisk Chromebook med wifi av, verklig anslagsfördröjning, hörlurar, styrplatta, pekskärm, 125 procent zoom, USB-MIDI och ChromeVox återstår.
+
+## Klart i 0.24.0
+
+- **N-5 har tre vyer.** Enkelt har sex stora reglage. Studie visar vågform, filter och två envelopper med pausbar grafik. Avancerat är kvar som startvy med finjustering och återställning per reglage. Byt vy mitt i ett ackord utan att avbryta spelet.
+- **Klang och effekter.** Steglöst filter från lågpass via bandspärr till högpass, separat bandpass, valbar långsam drift, chorus och rumsklang. Tolv egna klanger i sex familjer. [Lyssna på klangerna](checks/N5-klanger-0240.wav) eller öppna [provlåten](checks/N5-klanger-0240.najad) i Najad.
+- **Sparande.** Upp till 48 egna N-5-klanger per lokal profil. Hela spårklangen följer med projektet även utan favoriten. NAJ1 v1–v4 kan fortfarande läsas. Äldre N-5-klanger gav samma ljud som i 0.23.2. Projekt med det utökade klangformatet kräver 0.24.0 eller senare.
+- Oberoende granskningar och motprov ledde till fyra rättade fynd i mellanbyggen. Se [N-252–N-255](FYND.md) och [granskningen](GRANSKNING.md).
+
+## Slutprov och kvarstående arbete i 0.24.0
+
+- Typkontroll, bygge, 206 enhetsprov, alla tre huvudsviter, tidigare jämförelser, 18 uppgraderingar och fem omstartsprov godkända. Alla 850 offlinefiler verifierade. Bygget är 48 536 250 byte inklusive sw.js. Samtliga 822 ljudfiler är oförändrade.
+- **144 klipp.** Vid jämförelse med 0.23.0 var medianen 326 mot 325 ms utan N-5 och 341,5 mot 337,5 ms med två N-5-spår. Tidigare långa starter behöver följas upp på fysisk utrustning.
+- **Livespel.** Bromsad Chrome offline klarade två tiominutersprov med 352 respektive 354 femstämmiga ackord. På en enklare Chromebook med wifi av återstår tiominutersprov och mätning av faktisk anslagsfördröjning mot målet 50 ms vid 95:e percentilen. Kontrollera även pekskärm, ljud i hörlurar, USB-MIDI, mikrofon och ChromeVox.
+
+## Klart i 0.23.2
+
+- **N-5.** Ett rattdrag kan ångras i ett steg även när andra fingrar släpper tangenter. Skift finjusterar utan hopp. Långsamma anslag hinner höras med Enter och mellanslag. Fokus behålls när knappar försvinner.
+- **Volym och klang.** Instrumentvolymen sparas även utan nytt klipp och kan ändras under spel. F2 ändrar klippets egen nivå. Kompet behåller sin nivå. Noteditor och Ackordassistent använder rätt spårklang. Samplern behåller sitt ljud. N-5 har syntikon och MIDI-program 80. Automatisk loop får aktuell längd vid ny sökning.
+- **Äldre flöden.** Rättade ackordrubriker i tre väljare, namn på nya Syntstudio-klipp, fokus i Form och vid inspelningsstart, MIDI precis före taktstreck samt klangbyte i trimmad loop. Se [granskningen](GRANSKNING.md) och [N-233–N-251](FYND.md). 16 bekräftade fel i 0.23.1 och tre följdfel i mellanbyggen är rättade. Inga återöppnade fynd.
+- NAJ1 v1–v4 behålls. N-5 har ett nytt valfritt volymförval som äldre versioner inte använder. Återimport efter borttaget instrument i 0.23.1 är provad. Äldre blandade N-5-spår med sampler kan låta annorlunda eftersom samplingen nu hörs.
+
+## Slutprov och kvarstående arbete i 0.23.2
+
+- Typkontroll, bygge, 190 enhetsprov, alla tre huvudsviter, tidigare motprov, fjorton uppgraderingar och fyra omstartsprov godkända. Identisk PCM i WAV efter femte omstarten utan nät eller server. Alla 850 offlinefiler verifierade. 48 517 424 byte inklusive sw.js, varav 822 oförändrade ljudfiler.
+- **144 klipp.** 96 växelvisa starter. Vid jämförelse med 0.23.0 var medianen 350,5 mot 369 ms utan N-5 och 371 mot 364 ms med två N-5-spår. I en separat serie mot 0.22.0 och 0.22.1 var alla tre byggen betydligt långsammare. 0.23.2 gav då 2 157,5 ms. Följ upp spridningen på fysisk utrustning.
+- **Spelprov.** Bromsad Chrome offline klarade 317 femstämmiga ackord på drygt tio minuter. För 32 enskilda anslag var 95:e percentilen 10,8 ms i ljudklockan och 34,4 ms till besked i fönstret. Fysisk anslagsfördröjning återstår att mäta.
+
+## Klart i 0.23.1
+
+- **N-5 vid insteg.** När flera toner konkurrerar om fem röster vid hopp eller loopomtag avgör den hörbara anslagstiden vilka som får klinga vidare. Ett trimmat klipp räknas tidigast från sin start. Vid klippslut får volymkurvan klinga ut. Äldre instrument behåller sina tidigare avslutningar.
+- **Klaviatur och inspelning.** En tangent släpps även om dess tecken har ändrats under spelet. Ångra efter automatiskt inspelningsstopp behåller separata reglageändringar. Spela med låten följer klippets nya längd redan före godkännandet. Delade klipp behåller sin längd.
+- Fyra nya verifierade fynd N-229–N-232. Inga återöppnade fynd i genomgången. Se [granskningen](GRANSKNING.md) och [fyndregistret](FYND.md). Projektformatet och de 822 ljudfilerna är oförändrade.
+
+## Slutprov och kvarstående arbete i 0.23.1
+
+- Typkontroll, bygge, 184 enhetsprov, samtliga tre huvudsviter, tidigare motprov, tretton uppgraderingar och fyra omstartsprov godkända. Identisk PCM i WAV efter femte omstarten utan server eller nät. Även [Sista färjan](checks/Sista-farjan-N5.najad) från 0.23.0 gav samma ljud och noter. Offlinepaketet har vuxit med 25,6 KiB sedan 0.22.1.
+- **144 klipp.** 96 växelvisa starter. I den direkta jämförelsen utan N-5 tog första mätarutslaget 929 ms i median mot 1 036,5 ms för 0.23.0. Med två N-5-spår 995,5 mot 1 015,5 ms. Båda byggena varierade kraftigt jämfört med förra granskningen. Ingen tydlig försämring mellan versionerna. Följ upp de långsamma starterna på fysisk utrustning.
+- **Spelprov.** I bromsad Chrome utan nät fungerade två N-5, trummor, chorus, filterrörelser, fyra sekunders utsläpp och 304 femstämmiga ackord i drygt tio minuter. Intern uppskattning vid 95:e percentilen för 32 anslag inför långprovet var 34,1 ms. Rapporten tillbaka i fönstret tog 78,6 ms vid samma percentil. Fysisk tid till hörbart ljud är okänd.
+
+## Klart i 0.23.0
+
+- **Najad N-5.** Välj Spela instrument → N-5. Håll A, D och G nere och dra upp Frekvens. Varm stråkklang, Kort pluck och Bas finns från början. Forma två oscillatorer, sub, brus, lågpassfilter, två kurvor och LFO medan du spelar. De fem röstlamporna visar fördelningen mellan tangenter och klipp på samma spår.
+- **Spela och spela in.** Öva med låten, använd datorns tangenter, pekskärm eller MIDI med pedal. Ställ in fyra takter i notvyn och spela in redigerbara noter. Spara hela klangen på spåret, även utan klipp. Duplicera spår för att ändra kopian separat. Rattrörelser under inspelning ändrar grundklangen för hela spåret. Inspelning av rörelserna planeras till 0.24.1.
+- **Projekt.** Projektfiler med N-5 använder NAJ1 version 4. Övriga behåller format 1–3. Najad Synth 1 och de underliggande klippklangerna finns kvar. Vid nedgradering bör en separat profil användas. Äldre appar kan spela den lokala låten med klippens tidigare ljud. Exemplet [Sista färjan](checks/Sista-farjan-N5.najad) och [WAV-filen](checks/Sista-farjan-N5.wav) finns i det lokala provunderlaget.
+
+## Slutprov och kvarstående arbete i 0.23.0
+
+- Fyra verifierade fynd i mellanbyggen, inga återöppnade fynd. Se [granskningen](GRANSKNING.md) och [fyndregistret](FYND.md). Typkontroll, bygge, 184 enhetsprov, samtliga tre huvudsviter, äldre motprov, bromsade prov, tolv uppgraderingar och fyra omstartsprov godkända. Samma PCM-värden i WAV efter femte omstarten utan server eller nät. Offlinepaketet växte med 25,3 KiB. Alla 822 ljudfiler är oförändrade.
+- **144 klipp utan N-5.** Vid 36 växelvisa starter blev medianen till första mätarutslag 333 ms i 0.23.0 mot 353 ms i båda 0.22-versionerna. Omspelning 74,5 ms. Oförändrad avkodning och buffertmängd.
+
+## Klart i 0.22.1
+
+- **Mixer under uppspelning.** Öppna spårmenyn och ta bort ett spår medan de andra spelar vidare. Det fungerar även när två spår delar samma ljudfil, under ljudförberedelsen och vid upprepning. En pågående automatisk loop behåller sin längd tills du stoppar. Fokus flyttas till närmaste spårmeny eller Lägg till spår.
+- **Rum och Eko.** Redan skickat ljud får klinga ut vid tystning, solo eller nollad sändning. Även ett sent eko över trimtröskeln kommer med i WAV. Gränsen på tio extra sekunder kvarstår.
+- **Samplade instrument.** Klaviatur och MIDI använder samma samplingskanal som inspelade noter. Det rättar nivåskillnader för exempelvis Elpiano. Vanliga stereoklipp behåller båda kanalerna. Projektformatet och de 822 ljudfilerna är oförändrade.
+
+## Slutprov och kvarstående arbete i 0.22.1
+
+- Fem nya verifierade fynd, inga återöppnade fynd. Se [granskningen](GRANSKNING.md) och [fyndregistret](FYND.md). Typkontroll, bygge, 173 enhetsprov, alla tre huvudsviter, äldre motprov, bromsade prov, elva uppgraderingar och tre omstartsprov godkända. Efter fjärde omstarten utan server eller nät gav WAV samma samplingsvärden.
+- **144 klipp.** Vid 36 växelvisa starter blev medianen till första mätarutslag 349 ms för 0.22.1, 356 ms för 0.22.0 och 346 ms för 0.21.1. Omspelning tog 74,5 ms i 0.22.1. En separat start i studiosviten tog 805 ms. Inget tydligt tecken på varaktig försämring. Oförändrad avkodning och buffertmängd.
+- Kontrollera hörbar start, minne, ChromeVox, pekskärm, mikrofon, hörlurar och USB-MIDI på en fysisk enklare Chromebook. Kända begränsningar för ekots återkoppling i Chrome och en extrem syntklang vid 48 kHz kvarstår. Vid återgång till en äldre version bör en separat profil användas.
+
+## Klart i 0.22.0
+
+- **Mixer → Delade effekter.** Skicka valfri mängd från varje spår till Rum och Eko. Ställ in returerna på master och öppna mastering direkt på masterkanalen. Spårens egna effekter ligger kvar i samma ordning. Låtar utan sändningar får inga extra effektprocessorer.
+- **Spela instrument.** Klaviatur, MIDI och Lyssna i instrumentpanelen följer spårets volym, panorering, tyst, solo, grupp, automation, effekter och mastering. En ny tagning släpper inte igenom ett sent trumslag från föregående lyssning. Automationen gäller redan vid inräkningen.
+- **Projekt.** Låtar med sparade sändningar eller returer behöver 0.22.0 för korrekt återgivning. Vanliga projektfiler behåller version 1 och filer med klippmix version 2. De nya inställningarna ger version 3. Vid återgång kan en äldre app i samma profil spela lokala låtar utan delade effekter. Använd separat profil. Se [handboken](README.md#mixa).
+
+## Slutprov och kvarstående arbete i 0.22.0
+
+- Typkontroll, bygge, 173 enhetsprov, alla tre huvudsviter, jämförelseprov, bromsade prov, tio uppgraderingar och tre omstartsprov godkända. Efter fjärde omstarten utan server eller nät var de nya inställningarna och WAV-ljudet oförändrade. 822 oförändrade ljud. Fyra nya fynd inklusive ett i testkoden, inga återöppnade fynd. Se [granskningen](GRANSKNING.md) och [fyndregistret](FYND.md).
+- **144 klipp.** Vid 36 växelvisa starter blev medianen till första mätarutslag 332 ms i 0.22.0, 356,5 ms i 0.21.1 och 351,5 ms i 0.20.2. Omspelning 73,5 ms i 0.22.0. Samma avkodning och buffertmängd. Med båda effekterna på tolv spår delade de ett rum och ett eko. Mät hörbar starttid och minne även på fysisk enklare Chromebook. ChromeVox, pekskärm, mikrofon, hörlurar och USB-MIDI återstår på sådan utrustning.
+- Första ekot ligger på en punkterad åttondel. Vid varje efterföljande upprepning tillkom ett ljudblock i Chrome, cirka 2,7–2,9 ms. Känd skillnad för extrem syntklang vid 48 kHz kvarstår.
+
+## Klart i 0.21.1
+
+- **Inspelning och omtag.** Stoppa eller Esc avbryter medan Najad väntar på mikrofonen eller förbereder ljudet. Ett sent svar kan inte starta en avbruten inspelning. När du ersätter ljudet i F2 eller Sångstudio behåller tagningen sin inspelningsförskjutning och tystas fortfarande tillfälligt under omtag vid samma start.
+- **Klipp och tagningar.** F2 behåller millisekundsnitt och tystade avsnitt även efter ändrad tonhöjd eller hastighet. Återställ under bearbetning hindrar att ett gammalt resultat ersätter klippet. Nollställ och Välj hela behåller tangentbordsfokus. Form-kopior och fria snitt följer avsedd start när tempot ändras fram och tillbaka.
+- **Två flikar.** Mina projekt och Versionshistorik kontrollerar att bekräftelsen fortfarande gäller. En gammal lista kan inte längre rensa nytillkomna versioner efter att den andra fliken stängt projektet.
+- **Äldre projekt.** Tidigare projekt går fortfarande att öppna. Inget nytt filformat. Vid ett tempobyte kan fristående snitt få en egen grupp om de råkar mötas exakt i både låt och källfil. Sådana filer behöver då 0.21.0 eller senare, precis som kombinerade tagningar.
+
+## Slutprov och kvarstående arbete i 0.21.1
+
+- Fjorton nya fynd, samtliga rättade och verifierade. Inga återöppnade fynd. Se [granskningen](GRANSKNING.md) och [fyndregistret](FYND.md). Typkontroll, bygge, 169 enhetsprov, alla tre huvudsviter, stage, stretch, nio uppgraderingar, bromsade prov och båda omstartsproven godkända. Efter fjärde fullständiga omstarten utan server eller nät var klippinställningar och WAV oförändrade. De 822 ljuden är oförändrade.
+- **Lokalt provunderlag.** Alla 850 filer i `checks/version-0211` och de 121 filerna i `checks/src-0211` har kontrollerats mot slutbygget respektive källorna med SHA-256. Efter verifiering togs 45 dubbla webbarkiv bort. ZIP för 0.18.3 finns kvar för återställning. För 0.10, 0.10.1 och 0.10.2 finns webbarkiven kvar för uppackning vid behov i `checks/version-010`, `checks/version-0101` respektive `checks/version-0102`. Version 0.1 finns i `checks/old-version`. Följ [arkivrutinen](KVALITETSKRAV.md#jämförelsebyggen-och-arkiv) vid kommande byggen.
+- **144 klipp.** Vid 36 växelvisa starter blev medianen till första mätarutslag 353,5 ms i 0.21.1, 348,5 ms i 0.21.0 och 353,5 ms i 0.20.2. Omspelning i 0.21.1 tog 74 ms. Oförändrad avkodning och buffertmängd. Enstaka starter i 0.21.1 tog upp till 2 093 ms. Ingen tydlig bestående försämring. Mät hörbar starttid och minne på en fysisk enklare Chromebook med wifi av. ChromeVox, pekskärm, mikrofon, hörlurar och USB-MIDI återstår på sådan utrustning. Känd avvikelse för ett extremt syntljud vid 48 kHz kvarstår.
+
+## Klart i 0.21.0
+
+- **Ljudklipp.** Tryck F2 för att markera, trimma eller dela på tidslinjen med bevarad källfil. Dra i toningshandtagen eller öppna Redigera → Nivå och toningar för att ange exakta tider och nivåer. Välj Spara på nytt spår för att behålla det gamla klippet vid annan ljudbearbetning. Använd på klipp ersätter klippet som tidigare.
+- **Tagningar.** Öppna Sång → Tagningar eller Redigera → Tagningar. Spela in från samma läge på separata spår, jämför A och B och kombinera valda delar på ett nytt spår. Övertoning är frivillig och förkortar utkastet med överlappets längd. Källfilerna återanvänds.
+- **Sångstudio.** Markera en fras, bearbeta bara den delen och lyssna före och efter. Lägg till ett eget sångspår om originalet ska finnas kvar. Ett separat körspår är tyst utanför markeringen.
+- **Filer.** Vanliga projekt behåller tidigare filformat. Projekt med nya klippinställningar eller kombinerade tagningar behöver 0.21.0 eller senare. Kör inte en äldre app på samma adress och profil. Hela inspelningar, även borttrimmade avsnitt och tystade spår, följer med i projektfilen. Dela WAV för att bara lämna ut den hörbara mixen.
+
+## Prov och kvarstående arbete i 0.21.0
+
+- Sju nya fynd i mellanbyggen är rättade och verifierade. Inga återöppnade fynd i [granskningen](GRANSKNING.md). Bygge, typkontroll, 163 enhetsprov, samtliga tre lokala provsviter, stage, stretch, åtta uppgraderingar och båda omstartsproven godkända. Efter fjärde omstarten utan server eller nät var klippinställningar och WAV oförändrade. Alla 850 filer i Najad-Studio-0.21.0-webb.zip stämmer med slutbygget. De 822 ljuden är oförändrade.
+- För 144 klipp i bromsad Chrome var medianen till första mätarutslag 397,5 ms mot 354,5 ms i 0.20.2, tolv nya starter per version. Den andra serien gav 332,5 respektive 339 ms. Tid till hörbart ljud på verklig enhet behöver följas upp. Samma avkodade ljudmängd och aktiva buffertar. Förbehållet för yttertoner vid 48 kHz kvarstår.
+
+## Klart i 0.20.2
+
+- **Lokala låtar och versioner.** Om en äldre app har sparat ett syntklipp utan klangdata öppnas låten med ett besked och en klassisk ersättningsklang i just det klippet. Noterna finns kvar. För originalklangen, kontrollera Versionshistorik eller en projektfil från före ändringen. Att bara öppna låten ändrar inget i databasen. Projektfiler med saknade syntinställningar avvisas fortfarande.
+- **Variationer och Textstudio.** Små förskjutningar vid taktstrecken ger inte längre extra ackord, anslag eller en tom sista takt. Bas, komp och melodi fungerar även efter fri flytt. Klippens och noternas tider behålls.
+- **Tangentbord.** Bläddra förbi Syntstudio utan att tappa fokus. En tur tillbaka till samma instrument behåller klang och toner. Håll en pil på Filter och ångra hela ändringen i ett steg. Vid ändring i en annan flik återgår förlorat fokus till Välj favorit.
+- **Form och ljud.** Markerade klipp finns kvar som val när du ändrar eller flyttar låtdelar. Hjälpen vid Utsläpp förklarar hur mönster och klippslut begränsar tonen i uppspelning och WAV. Ljudmotorn och projektformatet är oförändrade.
+
+## Prov och kvarstående arbete i 0.20.2
+
+- Åtta nya fynd rättade och verifierade. Inga återöppnade fynd i [granskningen](GRANSKNING.md). Bygge, typkontroll, 147 enhetsprov, alla tre lokala provsviter, stage, stretch och båda omstartsproven godkända. Alla 850 filer i Najad-Studio-0.20.2-webb.zip stämmer med slutbygget. De 822 ljuden är oförändrade.
+- Uppgradering från sju versioner mellan 0.16.2 och 0.20.1 bevarade provlåten. Även återgång via 0.18.3 och 0.19.1 på samma adress har provats med syntetiska projekt. Undvik att redigera syntprojekt med en äldre app. Spara en projektfil före versionsbyte. Efter tredje omstarten utan server eller nät fanns klang och favorit kvar och WAV var identisk.
+- Vid 144 klipp i en bromsad Chrome-profil tog det i en körning 406 ms till första utslag och 73 ms vid omspelning. Fysisk Chromebook med wifi av, ChromeVox, pekskärm, mikrofon, hörlurar och USB-MIDI återstår. Det kända nivåförbehållet för yttertoner vid 48 kHz kvarstår.
+
+## Klart i 0.20.1
+
+- **Syntstudio och Ångra.** En ton som du matar in medan du drar i ett reglage får en egen ångrapost. Du kan också växla till ett annat reglage med Tab. Om du ångrar mitt i ett drag kan du sedan ångra resten av draget i ett steg.
+- **Mina klanger.** Favoriter med tomma eller likadana synliga namn skiljs åt i äldre bibliotek. Både listan och frågan om att ta bort en klang visar nummer vid behov. Befintliga namn behålls. Vid ny eller ändrad favorit kontrolleras även den text som syns i listan.
+- **Ljud.** Tidslinjen och avgränsad förlyssning börjar på en hel ljudram, vilket bevarar diskanten vid 44,1 kHz. Klippets volym börjar på noll så att första ljudprovet inte ger ett klick. En ledig arbetstråd får börja bearbeta mönster medan webbläsaren öppnar ljudenheten.
+- **Kompatibilitet.** Samma projektformat, klanger, ljudbibliotek och resursgränser som i 0.20.0. Egna syntklanger kräver fortfarande minst 0.20.0 för redigering. Allt fungerar lokalt efter installation. Se [granskningen](GRANSKNING.md) och [fyndregistret](FYND.md).
+
+## Prov och kvarstående arbete i 0.20.1
+
+- Sex nya bekräftade fynd rättades och verifierades. Inga återöppnade fynd i denna granskning. Bygge, typkontroll, 139 enhetsprov, samtliga tre lokala provsviter, stage, stretch och båda omstartsproven godkända. Alla 850 filer i Najad-Studio-0.20.1-webb.zip stämmer med slutbygget. De 822 ljuden är oförändrade.
+- Uppgradering från sex sparade versioner mellan 0.16.2 och 0.20.0 bevarade provlåten. WAV stämde exakt vid delning till en tom profil och efter tredje omstarten utan server eller nät.
+- **144 klipp.** Vid sex nya Chrome-starter per version sjönk medianen för första jobb till arbetstråden från 493 till 11 ms och för första anrop till en ljudkälla från 1 599 till 1 386 ms. Mätarens första utslag kom efter 2 068 respektive 2 135 ms. För omspelning var tiderna 145 och 113 ms. Testdatorns belastning varierade kraftigt. Den hörbara starttiden behöver fortfarande kontrolleras på en enklare Chromebook.
+- Vanliga toner, ackord och omtag gav högst 0,022 dB nivåskillnad mellan livespel och förlyssning. Vid 48 kHz skiljer den högsta MIDI-tonen med provets filter 3,05 dB på grund av omsampling och filter. Fysisk Chromebook med begränsat minne, wifi av, ChromeVox, pekskärm, mikrofon, hörlurar och USB-MIDI återstår. Inget har publicerats.
+
+## Klart i 0.20.0
+
+- **Syntstudio** finns i pianorullen. Markera till exempel ett basspår från Variationer, öppna notklippet med F2, välj Syntstudio och tryck på Lyssna. Välj bland 18 klanger i nio familjer. Ändra vågform, filter, anslag och utsläpp medan mönstret går. Under Fördjupning finns även resonans, svävning, avklingning, hållnivå, vibrato, LFO och FM. Att bara öppna panelen eller prova en ton lämnar klippet orört.
+- **Mina klanger** rymmer 48 favoriter i den lokala webbläsarprofilen. Ett sparat klipp har sin egen kopia av klangen. Den följer med projektet och dess versioner även om du tar bort favoriten. Läs [arbetsgången](README.md#gör-en-egen-klang).
+- **Delning** fungerar offline utan nya ljudpaket. Tidigare projekt går att öppna som förut. Den som vill redigera en låt med egen synt behöver 0.20.0 eller senare. Vid import av en sådan projektfil i 0.19.1 visas ett uppdateringsbesked. Den lokala autosparningen på samma adress saknar det skyddet. WAV innehåller den färdiga mixen, MIDI förmedlar noterna.
+
+## Prov och kvarstående arbete i 0.20.0
+
+- Tre bekräftade fel rättades i mellanbyggen. Två flikar kan nu spara favoriter samtidigt. Tangentsläpp under anslag, avklingning och hållnivå har kontrollerats mot mönstrets ljud. Samtliga 290 avbrott vid 44,1 och 48 kHz klarade omprovet. Se [granskningen](GRANSKNING.md) och [fyndregistret](FYND.md).
+- Typkontroll, 137 enhetsprov, samtliga tre lokala provsviter, stage, stretch och båda omstartsproven godkända. Alla 18 klanger provades i sex arrangemang. WAV överensstämde exakt efter delning till en tom profil och efter full omstart offline. Uppgradering från 0.16.2, 0.18.2, 0.18.3, 0.19.0 och 0.19.1 bevarade provlåten. Alla 850 filer i Najad-Studio-0.20.0-webb.zip stämmer med bygget, inklusive 822 oförändrade ljud.
+- Följ upp första uppspelningen med 144 klipp på en enklare Chromebook. I fyra Chrome-starter per version steg mediantiden till uppmätt signal från 506 till 614 ms med stor spridning. Omspelning tog 73–76 ms i 0.20.0. Testprofilen ersätter inte prov med begränsat minne, wifi av, ChromeVox, pekskärm, mikrofon, hörlurar och USB-MIDI.
+- Inget har publicerats.
+
+## Klart i 0.19.1
+
+- **Ackord och variationer** följer en bruten figur med upptakt över taktstrecket. Helt tysta delar förblir pauser. Ett tidigare Am7 som har redigerats till C och Am ger rätt bas även efter tonartsbyte.
+- **Kopiera till nästa takt** skyddar dolda toner i delade notklipp. Vid en låtdelsgräns kan du ändra nivån i kopian utan att ta bort en närliggande automationspunkt i originalet. Piltangenter flyttar punkterna i vald riktning eller stannar vid gränsen.
+- **Variationer** behåller fokus vid sidbyte, visar hela knapptexterna och har läsbara låsta ackord i Mer kontrast. Även en del av en sista takt kan rymmas i ett 32 slag långt mönster. Längre förslag delas fortfarande vid taktgränser.
+- **MIDI och noter** följer klippets gränser vid fri delning. Sena meloditoner hamnar i rätt takt. Samma projektformat, ljudbibliotek och offlineinstallation som i 0.19.0. Se [granskningen](GRANSKNING.md) och [fyndregistret](FYND.md).
+
+## Prov och kvarstående arbete i 0.19.1
+
+- Tio nya och fyra återöppnade fynd verifierade efter rättning, inklusive ett följdfel från ett mellanbygge. Typkontroll, 134 enhetsprov, samtliga tre lokala provsviter, stage, stretch och båda omstartsproven godkända. Uppgradering från 0.16.2, 0.18.2, 0.18.3 och 0.19.0 behöll låten och fungerade offline. Tonartsgranskningens fem tidigare signaler är oförändrade.
+- Förlyssning, sparade toner, MIDI och WAV kontrollerades i alla fem taktarter. I den enklare testprofilen tog förnyad förlyssning 37 ms till schemalagda ljudkällor och använd JavaScript-heap var cirka 18 MB vid avläsningen. Alla 850 filer i Najad-Studio-0.19.1-webb.zip är kontrollerade mot bygget, inklusive 822 oförändrade ljud.
+- Fysisk Chromebook med begränsat minne och avstängt wifi, ChromeVox, pekskärm, mikrofon, hörlurar och USB-MIDI återstår. Inget har publicerats.
+
+## Klart i 0.19.0
+
+- Välj **Mallar → Fyra popackord** eller skapa kompet till Rain Neon. Markera ackordklippet, gå till **Ackord → Variationer** och jämför basen med originalet. Lås två takter, prova en annan fortsättning och lägg till spåret. Komp och melodi fungerar på samma sätt. Alla noter går att redigera och hela tillägget ångras i ett steg.
+- **Tonstöd** i pianorullen markerar ackordtoner och skala. Fri notinmatning finns kvar. Både Tonstöd och Variationer fungerar i Enkelt läge. Stödet följer första varvet vid upprepningar och visar sparade toner under pågående redigering.
+- I **Form** kan du skapa en låtdel från markerade klipp eller ett loopområde och se vad som följer med vid duplicering. En ny markering får ligga inom en del eller efter sista delen. Delning lämnar texten i första stycket. Vill du byta komp i en refräng kan du ersätta ett helt markerat ackordklipp med tydligt underlag. Vid dolda toner eller upprepningar används ett nytt spår.
+- I **Text** kan du välja en låtdel, hämta ackord, granska resultatet och infoga en fristående kopia. Ett tidigare ackordfält kan behållas, utökas eller ersättas. Låttexten ändras inte vid hämtningen.
+- Läs [arbetsgången](README.md#från-vers-till-refräng) och [granskningen](GRANSKNING.md). Äldre projekt använder samma filformat. Inga nya ljud eller driftberoenden.
+
+## Prov och kvarstående arbete i 0.19.0
+
+- Alla tre lokala provsviter, stage, stretch, tonartsgranskning och uppdatering från 0.16.2, 0.18.2 och 0.18.3 passerade. Uppdateringarna behöll testlåtens 16 klipp. Båda omstartsproven gick igenom i separata Chrome-profiler utanför sandlådan med server och nät avstängda efter installation. Inne i sandlådan gav beständiga testprofiler ett internt CacheStorage-fel även i 0.18.3. Se [granskningen](GRANSKNING.md).
+- Typkontroll och 123 enhetsprov godkända. Alla 849 filer i offlineförteckningen stämmer med bygget. De 822 ljudfilerna är byteidentiska med 0.18.3. Det lokala webbpaketet omfattar 48 423 512 byte inklusive service worker. Samtliga 850 filer i Najad-Studio-0.19.0-webb.zip har kontrollerats.
+- En fysisk Chromebook med begränsat minne, wifi av, ChromeVox, mikrofon, hörlurar och USB-MIDI återstod vid den här granskningen.
 
 ## Klart i 0.18.3
 

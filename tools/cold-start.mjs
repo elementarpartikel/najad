@@ -1,7 +1,8 @@
 import { openDevice } from './openDevice.mjs'
+import { arrangeOffline, checkReturn } from './return191.mjs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
@@ -11,7 +12,13 @@ const profile = mkdtempSync(join(tmpdir(), 'najad-test-'))
 const url = 'http://127.0.0.1:4189/'
 const server = await preview({ preview: { host: '127.0.0.1', port: 4189, strictPort: true } })
 const launch = () => chromium.launchPersistentContext(profile, { channel: 'chrome', headless: true })
-const harmony = process.argv.includes('--harmony')
+const motion = process.argv.includes('--motion')
+const panel = motion || process.argv.includes('--panel')
+const n5 = panel || process.argv.includes('--n5')
+const mixer = n5 || process.argv.includes('--mixer')
+const takes = mixer || process.argv.includes('--takes')
+const synth = takes || process.argv.includes('--synth')
+const harmony = synth || process.argv.includes('--harmony')
 const first = harmony ? 'Rain Neon' : 'Boom Bap'
 const errors = []
 async function pilot(app, afterRestart) {
@@ -139,6 +146,14 @@ async function checkAssistant(app) {
   await app.locator('.offline.ok').waitFor()
   assert.equal(await app.locator('.clip').count(), 2)
   assert.equal(await app.locator('.clipTitle span').last().innerText(), 'Dm · B♭ · Gm · A')
+  await app.locator('.clip').last().click()
+  await click('Ackordverktyg')
+  await click('Variationer')
+  assert.deepEqual(await app.locator('.variationBars strong').allTextContents(), ['Dm', 'B♭', 'Gm', 'A'])
+  await click('Lägg till basspår')
+  await app.getByText('Sparat lokalt', { exact: true }).waitFor()
+  assert.equal(await app.locator('.clip').count(), 3)
+  console.log('Bas från brutet Poly Pluck-komp efter omstart offline OK')
 }
 
 try {
@@ -147,7 +162,29 @@ try {
     const app = ctx.pages()[0]
     app.on('pageerror', (err) => errors.push(err.message))
     await app.goto(url)
-    await app.getByText('Redo offline').waitFor({ timeout: 60000 })
+    try {
+      await app.getByText('Redo offline').waitFor({ timeout: 60000 })
+    } catch (error) {
+      console.error(
+        'Installation i ny testprofil',
+        errors,
+        await app.evaluate(async () => {
+          const reg = await navigator.serviceWorker?.getRegistration()
+          return {
+            status: document.querySelector('.offline')?.textContent,
+            installing: reg?.installing?.state,
+            active: reg?.active?.state,
+            entries: await caches
+              .keys()
+              .then((keys) =>
+                Promise.all(keys.map(async (key) => (await (await caches.open(key)).keys()).length)),
+              )
+              .catch((e) => e.message),
+          }
+        }),
+      )
+      throw error
+    }
     await app.locator('.startSurface').waitFor()
     assert.equal(await app.locator('.clip').count(), 0)
     if (harmony) await app.getByLabel('Sök loopar och ljud').fill(first)
@@ -165,6 +202,7 @@ try {
     await ctx.close()
     await server.close()
   }
+  let arranged
   ctx = await launch()
   try {
     const app = ctx.pages()[0]
@@ -193,8 +231,258 @@ try {
     console.log(
       'Projekt och uppspelning fungerar efter full Chrome-omstart med avstängd server och avstängt nätverk.',
     )
+    if (harmony) {
+      await app.getByRole('button', { name: 'Stoppa', exact: true }).click()
+      arranged = await arrangeOffline(app)
+    }
   } finally {
     await ctx.close()
+  }
+  if (arranged) {
+    let shared, withN5, n5Clip
+    async function render(page) {
+      await page.getByRole('button', { name: 'Exportera', exact: true }).click()
+      const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByText('WAV · färdig mix', { exact: true }).click(),
+      ])
+      return readFileSync(await file.path())
+    }
+    ctx = await launch()
+    try {
+      await ctx.setOffline(true)
+      const page = ctx.pages()[0]
+      page.on('pageerror', (err) => errors.push(err.message))
+      await page.goto(url)
+      await checkReturn(page, arranged)
+      if (synth) {
+        await page.locator('.clip').nth(2).press('F2')
+        const click = (name) => page.getByRole('button', { name, exact: true }).click()
+        await click('Syntstudio')
+        await page.getByLabel('Förinställning', { exact: true }).selectOption({ label: 'Elpiano · Kväll' })
+        await page.getByLabel('Filter', { exact: true }).press('ArrowRight')
+        await click('Mina klanger')
+        await page.getByLabel('Favoritnamn').fill('Nattpiano')
+        await click('Spara favorit')
+        await page.getByText('Favoriten sparades.', { exact: true }).waitFor()
+        await click('Spara ändringar')
+        await page.getByText('Sparat lokalt', { exact: true }).waitFor()
+        shared = await render(page)
+      }
+    } finally {
+      await ctx.close()
+    }
+    let comp, clipId
+    if (shared) {
+      ctx = await launch()
+      try {
+        await ctx.setOffline(true)
+        const page = ctx.pages()[0]
+        page.on('pageerror', (err) => errors.push(err.message))
+        await page.goto(url)
+        await page.locator('.offline.ok').waitFor()
+        await page.locator('.title').getByText(arranged.title, { exact: true }).waitFor()
+        const wav = await render(page)
+        assert.equal(wav.length, shared.length)
+        let delta = 0
+        for (let i = 44; i < wav.length; i += 2)
+          delta = Math.max(delta, Math.abs(wav.readInt16LE(i) - shared.readInt16LE(i)))
+        assert(delta <= 2)
+        await page.locator('.clip').nth(2).press('F2')
+        await page.getByRole('button', { name: 'Syntstudio', exact: true }).click()
+        assert.equal(await page.getByLabel('Filter', { exact: true }).inputValue(), '3410')
+        await page.getByRole('button', { name: 'Mina klanger', exact: true }).click()
+        await page.getByLabel('Välj favorit').selectOption({ label: 'Nattpiano' })
+        console.log('Syntklang, favorit och WAV efter tredje omstarten utan server eller nät OK', { delta })
+        if (takes) {
+          await page.reload()
+          await page.locator('.offline.ok').waitFor()
+          const click = (name) => page.getByRole('button', { name, exact: true }).click()
+          // Take the first two seconds of this synthetic arrangement.
+          const source = Buffer.from(shared.subarray(0, 44 + 2 * 44100 * 4))
+          source.writeUInt32LE(source.length - 8, 4)
+          source.writeUInt32LE(source.length - 44, 40)
+          await page
+            .locator('input[type=file]')
+            .first()
+            .setInputFiles({ name: 'Omstart.wav', mimeType: 'audio/wav', buffer: source })
+          await page
+            .locator('.clip.selected')
+            .getByText(/Omstart/)
+            .first()
+            .waitFor()
+          await click('Nivå och toningar')
+          await page.getByLabel('Klippnivå i dB').fill('-6')
+          await page.getByLabel('Intoning i millisekunder').fill('240')
+          await click('Använd nivå och toningar')
+          await click('Redigera')
+          await click('Tagningar')
+          await click('Hela A')
+          await click('Lägg till A')
+          await click('Lägg till A')
+          await page.getByLabel('Övertoning', { exact: true }).selectOption('100')
+          await page.getByLabel('Tysta källspår vid infogning').check()
+          await click('Lägg till som nytt spår')
+          await page.getByText('Sparat lokalt', { exact: true }).waitFor()
+          clipId = await page.locator('.clip.selected').getAttribute('data-clip')
+          const before = await render(page)
+          if (mixer) {
+            await click('Mixer')
+            await click('Delade effekter')
+            const sends = page.locator('.strips .strip').last().locator('.busLevels input')
+            await sends.first().press('End')
+            await sends.last().press('PageUp')
+            await page.locator('.output .busLevels input').last().press('ArrowRight')
+            await page.locator('.mixProfile').click()
+            await page.locator('.profiles button').nth(1).click()
+            await click('Använd mastering')
+            await click('Stäng mixer')
+            await page.getByText('Sparat lokalt', { exact: true }).waitFor()
+            comp = await render(page)
+            assert(!comp.equals(before))
+          } else comp = before
+        }
+      } finally {
+        await ctx.close()
+      }
+    }
+    if (comp) {
+      ctx = await launch()
+      try {
+        await ctx.setOffline(true)
+        const page = ctx.pages()[0]
+        page.on('pageerror', (err) => errors.push(err.message))
+        await page.goto(url)
+        await page.locator('.offline.ok').waitFor()
+        const wav = await render(page)
+        assert.equal(wav.length, comp.length)
+        let diff = 0
+        for (let i = 44; i < wav.length; i += 2)
+          diff = Math.max(diff, Math.abs(wav.readInt16LE(i) - comp.readInt16LE(i)))
+        assert(diff <= 2)
+        if (mixer) {
+          const click = (name) => page.getByRole('button', { name, exact: true }).click()
+          await click('Mixer')
+          await click('Delade effekter')
+          const sends = page.locator('.strips .strip').last().locator('.busLevels input')
+          assert.equal(await sends.first().inputValue(), '100')
+          assert.equal(await sends.last().inputValue(), '10')
+          assert.equal(await page.locator('.output .busLevels input').last().inputValue(), '51')
+          await page.getByRole('button', { name: 'Mastering i mixern · Pop' }).waitFor()
+          await click('Stäng mixer')
+          console.log('Rum, eko, retur och mastering efter full omstart offline OK')
+        }
+        await page.locator('[data-clip="' + clipId + '"]').press('Enter')
+        await page.getByRole('button', { name: 'Nivå och toningar', exact: true }).click()
+        for (const [name, value] of [
+          ['Klippnivå i dB', '-6'],
+          ['Intoning i millisekunder', '240'],
+          ['Uttoning i millisekunder', '100'],
+        ])
+          assert.equal(await page.getByLabel(name, { exact: true }).inputValue(), value)
+        console.log('Tagningar, nivå, toningar och WAV efter fjärde omstarten offline OK', { diff })
+        if (n5) {
+          await page.keyboard.press('Escape')
+          const click = (name) => page.getByRole('button', { name, exact: true }).click()
+          await click('Spela instrument')
+          await page.getByLabel('Klippets längd').selectOption({ label: '4 takter' })
+          await click('N-5')
+          await page.getByLabel('Förinställning N-5').selectOption({ label: 'Bas' })
+          await page.getByLabel('Filterfrekvens', { exact: true }).press('ArrowUp')
+          if (panel) {
+            for (const [name, value] of [
+              ['Filterform', '0.37'],
+              ['Drift', '0.51'],
+              ['Chorus', '0.22'],
+              ['Rum', '0.3'],
+            ])
+              await page.getByRole('slider', { name, exact: true }).fill(value)
+            await click('Mina N-5-klanger')
+            const input = page.getByLabel('Namn på ny N-5-klang')
+            await input.fill('Spårprov')
+            await click('Spara ny klang')
+            await page.getByText('Spårprov sparades.', { exact: true }).waitFor()
+            await click('Stäng klanglistan')
+          }
+          await click('Steginmatning')
+          for (const key of 'adgf') await page.keyboard.press(key)
+          if (motion) {
+            await click('Spela in filter')
+            await click('Inräkning')
+            await click('Spela in instrument')
+            await page.locator('.redTime').filter({ hasText: 'Takt 1' }).waitFor()
+            const hz = page.getByLabel('Filterfrekvens', { exact: true })
+            await hz.press('End')
+            await page.waitForTimeout(330)
+            await hz.press('Home')
+            await page.waitForTimeout(240)
+            await click('Avsluta tagning')
+            await page
+              .locator('.n5History')
+              .getByText(/Filterkurva · på/)
+              .waitFor()
+          }
+          await click('Lägg till i låten')
+          await page.getByText('Sparat lokalt', { exact: true }).waitFor()
+          n5Clip = await page.locator('.clip.selected').getAttribute('data-clip')
+          withN5 = await render(page)
+          assert(!withN5.equals(wav))
+        }
+      } finally {
+        await ctx.close()
+      }
+    }
+    if (withN5) {
+      ctx = await launch()
+      try {
+        await ctx.setOffline(true)
+        const page = ctx.pages()[0]
+        page.on('pageerror', (err) => errors.push(err.message))
+        await page.goto(url)
+        await page.locator('.offline.ok').waitFor()
+        const wav = await render(page)
+        assert.equal(wav.length, withN5.length)
+        let diff = 0
+        for (let i = 44; i < wav.length; i += 2)
+          diff = Math.max(diff, Math.abs(wav.readInt16LE(i) - withN5.readInt16LE(i)))
+        assert(diff <= 2)
+        await page.locator('[data-clip="' + n5Clip + '"]').press('F2')
+        const cutoff = page.getByLabel('Filterfrekvens', { exact: true })
+        assert.equal(await cutoff.inputValue(), '420')
+        if (motion) {
+          await page
+            .locator('.n5History')
+            .getByText(/Filterkurva · på/)
+            .waitFor()
+          console.log('Inspelad filterrörelse och separat grundvärde efter omstart OK')
+        }
+        if (panel) {
+          const click = (name) => page.getByRole('button', { name, exact: true }).click()
+          await click('Mina N-5-klanger')
+          await page.getByLabel('Sparade N-5-klanger').selectOption({ label: '1. Spårprov' })
+          await click('Hämta klang')
+          await click('Studie')
+          assert.equal(await page.locator('.n5Graph').count(), 4)
+          assert.equal(
+            await page.getByRole('slider', { name: 'Filterform', exact: true }).inputValue(),
+            '0.37',
+          )
+          await click('Avancerat')
+          assert.equal(await page.getByRole('slider', { name: 'Drift', exact: true }).inputValue(), '0.51')
+          console.log('Utökad N-5-klang, favorit och fyra diagram efter omstart OK')
+        }
+        await cutoff.focus()
+        await page.keyboard.down('a')
+        await page.locator('.n5Voices .lit').first().waitFor()
+        await page.keyboard.up('a')
+        await page.locator('.n5Voices .lit').first().waitFor({ state: 'hidden' })
+        await page.getByRole('button', { name: 'N-5', exact: true }).click()
+        assert.equal(await page.locator('.noteBlock').count(), 4)
+        console.log('N-5, noter, livespel och WAV efter femte omstarten offline OK', { diff })
+      } finally {
+        await ctx.close()
+      }
+    }
   }
   assert.deepEqual(errors, [])
 } finally {

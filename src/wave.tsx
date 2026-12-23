@@ -126,7 +126,16 @@ async function process(buf: AudioBuffer, s: Edit, mono: boolean) {
     return dst
   })
   const rendered = independent ? await transform(data, frames, speed, s.pitch) : data
-  const out = new AudioBuffer({ numberOfChannels: data.length, length: frames, sampleRate: rate })
+  const out = new AudioBuffer({
+    numberOfChannels: data.length,
+    length: frames,
+    sampleRate: rate,
+  })
+  // Stretching mixes neighbouring frames. Silence both the source (above)
+  // and its interval on the output timeline before measuring the peak.
+  const mute = s.action === 'silence' && (independent || speed !== 1)
+  const muteStart = Math.round((s.reverse ? count - end : from) / speed)
+  const muteEnd = Math.round((s.reverse ? count - from : end) / speed)
   let peak = 0
   for (let ch = 0; ch < rendered.length; ch++) {
     const dst = out.getChannelData(ch),
@@ -136,9 +145,15 @@ async function process(buf: AudioBuffer, s: Edit, mono: boolean) {
         i = Math.floor(at),
         f = at - i
       const value = source[i] * (1 - f) + source[Math.min(i + 1, source.length - 1)] * f
+      const edge = mute ? Math.max(0, muteStart - 1 - j, j - muteEnd) / 88 : 1
       dst[j] =
         value *
-        Math.min(1, j / Math.max(1, frames * s.fadeIn), (frames - 1 - j) / Math.max(1, frames * s.fadeOut))
+        Math.min(
+          1,
+          edge,
+          j / Math.max(1, frames * s.fadeIn),
+          (frames - 1 - j) / Math.max(1, frames * s.fadeOut),
+        )
       peak = Math.max(peak, Math.abs(dst[j]))
     }
   }
@@ -153,6 +168,7 @@ export function Wave({
   p,
   clip,
   sampler,
+  trim,
   apply,
   instrument,
   dirty,
@@ -160,7 +176,8 @@ export function Wave({
   p: Song
   clip?: Clip
   sampler: boolean
-  apply: (s: Sound, b: Blob) => void
+  trim: (a: number, b: number, divide: boolean) => void
+  apply: (s: Sound, b: Blob, copy: boolean) => void
   instrument: (s: Sound, b?: Blob) => void
   dirty: (changed: boolean) => void
 }) {
@@ -175,7 +192,7 @@ export function Wave({
   const input = useRef<HTMLInputElement>(null),
     node = useRef<AudioBufferSourceNode | null>(null),
     version = useRef(0),
-    previewRequest = useRef(0)
+    renderRequest = useRef(0)
   const clips = p.tracks.flatMap((t) => t.clips.filter((c) => c.sound.file))
   const samples = Array.from(
     new Map(
@@ -200,7 +217,7 @@ export function Wave({
   const duration =
     (seconds * (edit.action === 'cut' ? 1 - fraction : edit.action === 'keep' ? fraction : 1)) / factor(edit)
   function stop() {
-    previewRequest.current++
+    renderRequest.current++
     node.current?.stop()
     node.current = null
     hear(false)
@@ -245,7 +262,7 @@ export function Wave({
       rect = el.getBoundingClientRect()
     const x = (value: number) => bound((value - rect.left) / rect.width, 0, 1)
     const start = x(e.clientX),
-      min = Math.min(1, 0.01 / seconds)
+      min = Math.min(1, 0.001 / seconds)
     const part = (e.target as HTMLElement).dataset.handle
     el.setPointerCapture(e.pointerId)
     const update = (ev: globalThis.PointerEvent) => {
@@ -259,7 +276,25 @@ export function Wave({
       el.onpointermove = null
     }
   }
-  async function render(preview: boolean) {
+  const manual =
+    edit.reverse ||
+    edit.normalize ||
+    edit.fadeIn ||
+    edit.fadeOut ||
+    edit.gain ||
+    edit.pitch ||
+    factor(edit) !== 1 ||
+    edit.action !== 'keep' ||
+    name !== clip?.sound.name.slice(0, 60)
+  function useSelection(divide: boolean) {
+    stop()
+    try {
+      trim(edit.a, edit.b, divide)
+    } catch (e) {
+      warn((e as Error).message)
+    }
+  }
+  async function render(preview: boolean, copy = false) {
     if (playing && preview) {
       stop()
       return
@@ -268,8 +303,8 @@ export function Wave({
     stop()
     warn('')
     const id = ++version.current
-    const request = previewRequest.current
-    const cancelled = () => version.current !== id || (preview && request !== previewRequest.current)
+    const request = renderRequest.current
+    const cancelled = () => version.current !== id || request !== renderRequest.current
     try {
       let ac: AudioContext | undefined
       if (preview) {
@@ -304,7 +339,6 @@ export function Wave({
       const file = 'user-' + uid(),
         label = name.trim() || 'Eget ljud',
         blob = encodeWav(out)
-      dirty(false)
       if (asSample)
         instrument(
           {
@@ -317,8 +351,15 @@ export function Wave({
         )
       else
         apply(
-          { name: label, kind: clip?.sound.kind ?? 6, file, seconds: out.duration, category: 'Eget ljud' },
+          {
+            name: label,
+            kind: clip?.sound.kind ?? 6,
+            file,
+            seconds: out.duration,
+            category: 'Eget ljud',
+          },
           blob,
+          copy,
         )
     } catch (e) {
       if (!cancelled()) {
@@ -349,7 +390,11 @@ export function Wave({
           min={min}
           max={max}
           aria-label={label}
-          style={{ '--value': ((v - min) / (max - min)) * 100 + '%' } as CSSProperties}
+          style={
+            {
+              '--value': ((v - min) / (max - min)) * 100 + '%',
+            } as CSSProperties
+          }
           value={v}
           onChange={(e) => change({ [key]: Number(e.target.value) / factor })}
         />
@@ -404,7 +449,13 @@ export function Wave({
               {samples.map((s) => (
                 <button
                   key={s.sampler!.file}
-                  onClick={() => instrument({ ...s, notes: undefined, name: s.sampler!.name })}
+                  onClick={() =>
+                    instrument({
+                      ...s,
+                      notes: undefined,
+                      name: s.sampler!.name,
+                    })
+                  }
                 >
                   <KeyboardMusic />
                   {s.sampler!.name}
@@ -420,6 +471,7 @@ export function Wave({
           <div className="waveTools">
             <input
               aria-label="Ljudnamn"
+              disabled={busy}
               maxLength={60}
               value={name}
               onChange={(e) => {
@@ -428,8 +480,13 @@ export function Wave({
               }}
             />
             <button
+              className="resetWave"
               onClick={() => {
                 stop()
+                if (clip && !asSample) {
+                  rename(clip.sound.name.slice(0, 60))
+                  dirty(false)
+                }
                 set({ ...reset, b: asSample ? Math.min(1, 30 / seconds) : 1 })
                 scale(1)
                 warn('')
@@ -452,7 +509,10 @@ export function Wave({
               </svg>
               <div
                 className="waveSelection"
-                style={{ left: edit.a * 100 + '%', width: (edit.b - edit.a) * 100 + '%' }}
+                style={{
+                  left: edit.a * 100 + '%',
+                  width: (edit.b - edit.a) * 100 + '%',
+                }}
               >
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none">
                   <polyline
@@ -474,7 +534,11 @@ export function Wave({
               <TimeField
                 label="Markering start"
                 value={edit.a * seconds}
-                change={(v) => change({ a: bound(v / seconds, 0, Math.max(0, edit.b - 0.01 / seconds)) })}
+                change={(v) =>
+                  change({
+                    a: bound(v / seconds, 0, Math.max(0, edit.b - 0.001 / seconds)),
+                  })
+                }
               />{' '}
               s
             </label>
@@ -483,11 +547,15 @@ export function Wave({
               <TimeField
                 label="Markering slut"
                 value={edit.b * seconds}
-                change={(v) => change({ b: bound(v / seconds, Math.min(1, edit.a + 0.01 / seconds), 1) })}
+                change={(v) =>
+                  change({
+                    b: bound(v / seconds, Math.min(1, edit.a + 0.001 / seconds), 1),
+                  })
+                }
               />{' '}
               s
             </label>
-            <b>{(fraction * seconds).toFixed(2)} s</b>
+            <b>{(fraction * seconds).toFixed(3)} s</b>
             <button aria-pressed={edit.reverse} onClick={() => change({ reverse: !edit.reverse })}>
               <ArrowLeftRight />
               Baklänges
@@ -497,6 +565,21 @@ export function Wave({
               Normalisera
             </button>
           </div>
+          {clip && !asSample && (
+            <div className="waveCuts">
+              <button disabled={busy || !!manual || fraction === 1} onClick={() => useSelection(false)}>
+                Trimma på tidslinjen
+              </button>
+              <button disabled={busy || !!manual || fraction === 1} onClick={() => useSelection(true)}>
+                Dela vid markeringen
+              </button>
+              <small>
+                {manual
+                  ? 'Återställ bearbetningen för att göra snitt i originalet.'
+                  : 'Markera en del. Trimma behåller den på sin plats. Dela behåller också ljudet på båda sidor.'}
+              </small>
+            </div>
+          )}
           <div className="waveOptions">
             <select
               aria-label="Redigera markering"
@@ -510,7 +593,7 @@ export function Wave({
             <button aria-pressed={edit.linked} onClick={() => change({ linked: !edit.linked })}>
               {edit.linked ? 'Tonhöjd och tempo länkade' : 'Länka tonhöjd och tempo'}
             </button>
-            <span>Resultat · {duration.toFixed(2)} s</span>
+            <span>Resultat · {duration.toFixed(3)} s</span>
           </div>
           <div className="waveSliders splitPitch">
             {slider('gain', 'Förstärkning', -24, 12, 'dB')}
@@ -534,7 +617,7 @@ export function Wave({
 
             {asSample
               ? 'Upp till 30 sekunder sparas i mono. Spela originaltonen på C4.'
-              : 'Klippet blir en ny ljudfil vid samma startpunkt och får fast längd. Du kan ångra ändringen.'}
+              : 'Bearbetningen utgår från källan. Spara på nytt spår behåller originalklippet. Använd på klipp ersätter det med en ny ljudfil vid samma startpunkt. Du kan ångra.'}
           </p>
         </>
       )}
@@ -552,6 +635,7 @@ export function Wave({
           {!sampler && (
             <button
               aria-pressed={asSample}
+              disabled={busy}
               onClick={() => {
                 stop()
                 if (!asSample && duration > 30)
@@ -565,6 +649,11 @@ export function Wave({
             >
               <KeyboardMusic />
               Använd i sampler
+            </button>
+          )}
+          {clip && !asSample && (
+            <button disabled={busy} onClick={() => render(false, true)}>
+              Spara på nytt spår
             </button>
           )}
           <button disabled={busy} className="primary" onClick={() => render(false)}>

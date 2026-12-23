@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   AudioLines,
+  ListMusic,
   Piano,
   Play,
   Square,
@@ -31,6 +32,7 @@ import { voiceByName } from './bank'
 import { Btn } from './components'
 import { preview, previewHarmony, quiet } from './audio'
 import { maxTracks } from './projectLimits'
+import { Variations, type AcceptVariation } from './VariationsPanel'
 import './chords.css'
 import './harmony.css'
 
@@ -123,13 +125,18 @@ export function Chords({
   chosen,
   startAssistant,
   add,
+  accept,
 }: {
   p: Song
   chosen?: Clip
   startAssistant: boolean
+  accept: AcceptVariation
   add: (s: Sound, at?: { part: Clip; bpm: number }) => void
 }) {
-  const [assistant, showAssistant] = useState(startAssistant)
+  const [mode, setMode] = useState<'build' | 'assistant' | 'variations'>(
+    startAssistant ? 'assistant' : 'build',
+  )
+  const assistant = mode === 'assistant'
   // Keep the loaded panel mounted while comparing, but never cache a failed import across dialogs.
   const [HarmonyAssistant, setAssistant] = useState<typeof import('./HarmonyAssistant').default>()
   useEffect(() => {
@@ -244,10 +251,10 @@ export function Chords({
     <div className="chords">
       <div className="chordModes" role="group" aria-label="Välj ackordverktyg">
         <button
-          aria-pressed={!assistant}
+          aria-pressed={mode === 'build'}
           onClick={() => {
             stop()
-            showAssistant(false)
+            setMode('build')
           }}
         >
           <Piano />
@@ -257,15 +264,26 @@ export function Chords({
           aria-pressed={assistant}
           onClick={() => {
             stop()
-            showAssistant(true)
+            setMode('assistant')
           }}
         >
           <AudioLines />
           Ackordassistent
         </button>
-        {!assistant && <span>Få förslag till ett klipp i låten.</span>}
+        <button
+          aria-pressed={mode === 'variations'}
+          onClick={() => {
+            stop()
+            setMode('variations')
+          }}
+        >
+          <ListMusic />
+          Variationer
+        </button>
+        {mode === 'build' && <span>Prova bas, komp och melodi i Variationer.</span>}
       </div>
-      {p.tracks.length >= maxTracks && (
+      {mode === 'variations' && <Variations p={p} chosen={chosen} accept={accept} />}
+      {mode !== 'variations' && p.tracks.length >= maxTracks && (
         <p className="tempoNotice" role="status">
           Gränsen är {maxTracks} spår. Du kan lyssna här, men behöver ta bort ett spår innan du kan lägga till
           ett nytt. Dina val i den här rutan försvinner när du stänger den.
@@ -285,7 +303,7 @@ export function Chords({
           />
         </div>
       )}
-      {!assistant && (
+      {mode === 'build' && (
         <>
           <div className="chordControls">
             <label>

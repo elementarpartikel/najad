@@ -105,6 +105,8 @@ export function useMidi(
   message: (v: string) => void,
   fail: () => void,
   recording = false,
+  input?: import('./audio').KeyInput,
+  sessionId = 0,
 ) {
   const [access, set] = useState<MIDIAccess>(),
     [ports, update] = useState<MIDIInput[]>([]),
@@ -112,9 +114,9 @@ export function useMidi(
   const [pending, wait] = useState(false),
     [keys, mark] = useState<number[]>([])
   const [lastHit, showHit] = useState('')
-  const latest = useRef({ sound, p, enter, leave, message, fail })
+  const latest = useRef({ sound, p, enter, leave, message, fail, input })
   useLayoutEffect(() => {
-    latest.current = { sound, p, enter, leave, message, fail }
+    latest.current = { sound, p, enter, leave, message, fail, input }
   })
   async function connect() {
     if (!navigator.requestMIDIAccess) {
@@ -223,7 +225,7 @@ export function useMidi(
         cmd = status & 240,
         ch = status & 15,
         key = ch * 128 + pitch
-      const { sound, p, enter, fail, message } = latest.current
+      const { sound, p, enter, fail, message, input } = latest.current
       const drum = sound.kind === 0
       if (cmd === 176) {
         const all = pitch === 120 || pitch === 123
@@ -270,7 +272,7 @@ export function useMidi(
       held.set(key, { n, pedal: false })
       if (!voices.has(n)) {
         const strength = value / 127
-        voices.set(n, press(sound, p, n, fail, strength))
+        voices.set(n, press(sound, p, n, fail, strength, input))
         enter(n, strength, e.timeStamp)
         label = (drum ? pads[n] : noteName(pitch)) + ' · ' + value + '/127'
       }
@@ -292,7 +294,7 @@ export function useMidi(
       showHit('')
       mark((prev) => (prev.length ? [] : prev))
     }
-  }, [access, port, sound.voice, sound.kind, sound.sampler?.file])
+  }, [access, port, sound.voice, sound.kind, sound.sampler?.file, sessionId])
   return {
     keys,
     connected: !!port,

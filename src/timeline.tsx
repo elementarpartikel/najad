@@ -1,3 +1,4 @@
+import { Envelope } from './ClipLevels'
 import {
   Fragment,
   memo,
@@ -38,7 +39,15 @@ export const BarNumbers = memo(function BarNumbers({
   }, [viewport, bar, length])
   const start = Math.max(0, Math.min((page - 1) * block, length - 3 * block))
   return Array.from({ length: Math.min(length, 3 * block) }, (_, n) => (
-    <span key={start + n} style={{ position: 'absolute', left: (start + n) * bar, top: 0, bottom: 0 }}>
+    <span
+      key={start + n}
+      style={{
+        position: 'absolute',
+        left: (start + n) * bar,
+        top: 0,
+        bottom: 0,
+      }}
+    >
       {start + n + 1}
     </span>
   ))
@@ -108,13 +117,25 @@ export const TrackClips = memo(function TrackClips({
             (c.start + 1).toFixed(2).replace('.', ',') +
             ', längd ' +
             c.len.toFixed(2).replace('.', ',') +
-            ' slag. Enter eller mellanslag markerar. Skift och piltangent flyttar markerade klipp.' +
+            (c.mix
+              ? ' slag. Klippnivå ' +
+                c.mix.db +
+                ' dB, intoning ' +
+                c.mix.fadeIn.toFixed(3) +
+                ' sekunder, uttoning ' +
+                c.mix.fadeOut.toFixed(3) +
+                ' sekunder.'
+              : ' slag.') +
+            ' Enter eller mellanslag markerar. Skift och piltangent flyttar markerade klipp.' +
             (c.sound.notes || c.sound.file ? ' F2 redigerar.' : '')
           }
           data-clip={c.id}
           aria-pressed={marked}
           className={'clip ' + (marked ? 'selected' : '')}
-          style={{ left: item.start * px, width: Math.max(5, item.len * px - 2) }}
+          style={{
+            left: item.start * px,
+            width: Math.max(5, item.len * px - 2),
+          }}
           onPointerDown={(e) => actions.current.drag(e, actions.current.track(id), c)}
           onDoubleClick={() => actions.current.edit(actions.current.track(id), c)}
           onKeyDown={(e) => actions.current.key(e, actions.current.track(id), c)}
@@ -130,6 +151,9 @@ export const TrackClips = memo(function TrackClips({
             asset={c.sound.file ? assets[c.sound.file] : undefined}
             width={Math.max(1, item.len * px)}
           />
+          {item.sound.file && (item.mix || (marked && item.len * px >= 90)) && (
+            <Envelope c={item} bpm={bpm} handles={marked && item.len * px >= 90} />
+          )}
           <div
             className="extend"
             title={c.sound.beats ? 'Dra för att ändra längd eller upprepa' : 'Dra för att trimma slutet'}

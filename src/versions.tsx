@@ -3,6 +3,7 @@ import { History, Download, Copy, Clock3 } from 'lucide-react'
 import { editClosedProject, ProjectInUse } from './projectLock'
 import {
   versions,
+  sameSummary,
   readVersion,
   remember,
   clearVersions,
@@ -12,7 +13,7 @@ import {
   type Revision,
 } from './storage'
 import type { Song } from './music'
-import { needsRecovery } from './projectLimits'
+import { needsRecovery, missingPatchNotice } from './projectLimits'
 import { hasLegacy, legacyNotice, musicCopy } from './legacy'
 import { useDialogSignal } from './components'
 
@@ -93,6 +94,8 @@ export function Versions({
     const signal = signalForDialog()
     const song = await readVersion(id, v)
     if (signal.aborted) return
+    const notice = missingPatchNotice(song)
+    if (notice) window.alert(notice)
     if (needsRecovery(song)) {
       if (
         confirm(
@@ -120,6 +123,16 @@ export function Versions({
   }
   async function refresh() {
     list(await versions(id))
+  }
+  async function clearShown() {
+    if (!current && !(await sameSummary(id, title)))
+      throw new IncompatibleProject('Projektet har bytt namn eller tagits bort. Öppna Mina projekt igen.')
+    const latest = await versions(id)
+    if (latest.length !== rows.length || latest.some((v, i) => v.key !== rows[i].key)) {
+      list(latest)
+      throw new IncompatibleProject('Historiken har ändrats. Kontrollera den nya listan innan du rensar.')
+    }
+    await clearVersions(id)
   }
   async function run(task: () => Promise<void>) {
     if (busy) return
@@ -220,8 +233,8 @@ export function Versions({
                 )
               )
                 void run(async () => {
-                  if (current) await clearVersions(id)
-                  else await editClosedProject(id, () => clearVersions(id))
+                  if (current) await clearShown()
+                  else await editClosedProject(id, clearShown)
                   await refresh()
                 })
             }}

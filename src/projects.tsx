@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Plus, Copy, Trash2, FolderOpen, Search, Download, Pencil, HardDrive } from 'lucide-react'
-import { needsRecovery } from './projectLimits'
+import { needsRecovery, missingPatchNotice } from './projectLimits'
 import { hasLegacy, legacyNotice, musicCopy } from './legacy'
 import { Glyph } from './harbour'
 import { deleteClosedProject, editClosedProject, ProjectInUse } from './projectLock'
@@ -9,6 +9,7 @@ import { type Song, colors, clock, uid, fresh } from './music'
 import {
   type Summary,
   overview,
+  sameSummary,
   save,
   localSong,
   removeLocal,
@@ -41,8 +42,20 @@ export function Projects({
   const [title, name] = useState(''),
     [editing, edit] = useState('')
   const signalForDialog = useDialogSignal()
-  const read = (id: string) => (id === active ? song : localSong(id))
+  async function read(id: string, signal: AbortSignal) {
+    if (id === active) return song
+    const source = await localSong(id)
+    const notice = missingPatchNotice(source)
+    if (notice && !signal.aborted) window.alert(notice)
+    return source
+  }
   const refresh = async () => list(await overview())
+  async function checkCard(row: Summary) {
+    if (await sameSummary(row.id, row.title, row.changed)) return
+    edit('')
+    await refresh()
+    throw new IncompatibleProject('Projektet har ändrats eller tagits bort. Kontrollera den nya listan.')
+  }
   useEffect(() => {
     refresh().catch(() => warn('Kunde inte läsa projekten.'))
   }, [])
@@ -132,7 +145,14 @@ export function Projects({
                   if (title.trim())
                     void action(async () => {
                       await editClosedProject(s.id, async () => {
+                        await checkCard(s)
                         const original = await localSong(s.id)
+                        const notice = missingPatchNotice(original)
+                        if (
+                          notice &&
+                          !confirm(notice + ' Vill du spara med den klassiska klangen och det nya namnet?')
+                        )
+                          return
                         if (hasLegacy(original))
                           throw new IncompatibleProject('Öppna en musikkopia för att byta namn på låten.')
                         await save({ ...original, title: title.trim() }, s.id, false)
@@ -177,7 +197,7 @@ export function Projects({
                   onClick={() =>
                     action(async () => {
                       const signal = signalForDialog()
-                      const source = await read(s.id)
+                      const source = await read(s.id, signal)
                       if (signal.aborted) return
                       if (needsRecovery(source))
                         throw new IncompatibleProject(
@@ -200,7 +220,7 @@ export function Projects({
                   onClick={() =>
                     action(async () => {
                       const signal = signalForDialog()
-                      const source = await read(s.id)
+                      const source = await read(s.id, signal)
                       if (signal.aborted || (hasLegacy(source) && !confirm(legacyNotice))) return
                       const project = musicCopy(source)
                       const file = await archive(project)
@@ -222,7 +242,10 @@ export function Projects({
                       )
                     )
                       void action(async () => {
-                        await deleteClosedProject(s.id, () => removeLocal(s.id, active))
+                        await deleteClosedProject(s.id, async () => {
+                          await checkCard(s)
+                          await removeLocal(s.id, active)
+                        })
                         await refresh()
                       })
                   }}

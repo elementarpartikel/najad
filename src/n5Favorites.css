@@ -1,0 +1,23 @@
+.n5Head .n5Favorites {
+  flex: 1 1 100%;
+  order: 10;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  background: #18212a;
+  border: 1px solid #638782;
+  border-radius: 8px;
+}
+.n5Favorites > div {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.editor .n5Head .n5Favorites :is(input, select) {
+  flex: 1 1 13em;
+  min-width: 0;
+  max-width: 100%;
+}

@@ -1,0 +1,74 @@
+.variation .harmonyFields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+.variationVoice,
+.variationVoice label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.variationVoice {
+  margin: 12px 0;
+  color: var(--soft);
+}
+.variationVoice input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--foam);
+}
+.variation .partPages button {
+  width: auto;
+  min-height: 40px;
+  height: auto;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.moreContrast .variationBars button[aria-pressed='true'] strong {
+  color: inherit;
+}
+.variationBars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 94px), 1fr));
+  gap: 8px;
+}
+.variationBars button {
+  display: grid;
+  padding: 10px;
+  min-height: 96px;
+  height: auto;
+  gap: 6px;
+  grid-template-rows: auto 1fr auto;
+  border: 1px solid var(--line);
+  background: #1b3140;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.variationBars button[aria-pressed='true'] {
+  background: #21444a;
+  border-color: var(--foam);
+}
+.variationBars small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--soft);
+}
+.variationBars strong {
+  font-size: 1.28em;
+  color: var(--foam);
+}
+.variation .actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.variation .actions button {
+  min-height: 40px;
+  height: auto;
+  white-space: normal;
+}
+.variation .actions button[aria-pressed='true'] {
+  border-color: var(--foam);
+  color: var(--foam);
+}

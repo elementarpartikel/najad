@@ -83,8 +83,21 @@ function convert(l: Lane, p: Song, at: number) {
   return track(v.kind, clips, name)
 }
 
+// Match sounding.ts (1e-7 quarters). A rounding remnant at a free cut
+// must not turn into a full written note or the minimum one MIDI tick.
+const stepEpsilon = 4e-7
+// Adding the clip position can round the last local hit (replaceBar) onto
+// the bar line. Check it before adding, but tolerate drift in a cut or move.
+function midiOnset(time: number, local: number, bar: number) {
+  const boundary = Math.round(time / bar) * bar
+  if (!boundary || Math.abs(time - boundary) >= 1e-10) return time
+  const localBoundary = Math.round(local / bar) * bar
+  if (local < localBoundary && localBoundary - local <= stepEpsilon)
+    return time < boundary ? time : boundary - boundary * Number.EPSILON
+  return boundary
+}
 // Flatten the audible portion of each loop, including trims through a held note.
-export function timelineNotes(t: Track, p: Song, drums = false) {
+export function timelineNotes(t: Track, p: Song, drums = false, forMidi = false) {
   const result: Note[] = []
   const barSteps = barLength(p) * 4
   for (const c of t.clips) {
@@ -95,15 +108,18 @@ export function timelineNotes(t: Track, p: Song, drums = false) {
     if (!audible.length) continue
     for (let base = -((4 * c.offset) % period); base < 4 * c.len; base += period) {
       for (const [x, n, len, v] of audible) {
-        const pos = base + struckAt(x, s, barSteps),
+        const hit = struckAt(x, s, barSteps),
+          pos = base + hit,
           start = Math.max(0, pos),
           to = Math.min(4 * c.len, pos + len, base + period)
-        if (to <= start || (drums && pos < 0)) continue
+        if (to - start <= stepEpsilon || (drums && pos < -stepEpsilon)) continue
         if (result.length >= 30000) throw Error('För många toner. Välj ett kortare spår.')
+        const time = 4 * c.start + start
+        const onset = forMidi ? midiOnset(time, pos < 0 ? 0 : hit, barSteps) : time
         result.push([
-          4 * c.start + start,
+          onset,
           drums ? [46, 42, 39, 38, 36][n] : bound(n + transpose(p), 0, 127),
-          to - start,
+          to - start + (time - onset),
           drums ? drumGain(s, n, v) : v,
         ])
       }
@@ -133,22 +149,24 @@ export function midi(p: Song, tracks: Track[]) {
     total = 0
   for (const t of tracks)
     for (const drums of [false, true]) {
-      const notes = timelineNotes(t, p, drums)
+      const notes = timelineNotes(t, p, drums, true)
       if (!notes.length) continue
       if ((total += notes.length) > 30000 || data.length >= 128)
         throw Error('Välj färre spår. Högst 30 000 toner och 127 stämmor.')
       const sound = t.clips.find((c) => c.sound.notes?.length && (c.sound.kind === 0) === drums)!.sound
       const family = families.indexOf(sound.voice ?? '')
       const programNumber =
-        sound.voice === 'Elpiano'
-          ? 4
-          : family >= 0
-            ? family * 8
-            : sound.kind === 1
-              ? 32
-              : sound.kind === 3
-                ? 80
-                : 0
+        !drums && t.instrument
+          ? 80
+          : sound.voice === 'Elpiano'
+            ? 4
+            : family >= 0
+              ? family * 8
+              : sound.kind === 1
+                ? 32
+                : sound.kind === 3
+                  ? 80
+                  : 0
       if (!drums && index >= 15)
         throw Error('MIDI har plats för 15 melodispår och en trumkanal. Exportera färre spår åt gången.')
       const channel = drums ? 9 : index++
@@ -159,7 +177,7 @@ export function midi(p: Song, tracks: Track[]) {
       for (const [x, n, len, v] of notes.sort(([a], [b]) => a - b)) {
         // A very late attack must not round into the following bar at 480 PPQ.
         const nextBar = (Math.floor(x / barSteps) + 1) * barSteps * 120
-        const start = drums ? Math.min(Math.round(x * 120), nextBar - 1) : Math.round(x * 120),
+        const start = Math.min(Math.round(x * 120), nextBar - 1),
           stop = Math.max(start + 1, Math.round((x + len) * 120))
         const velocity = drums ? (v ?? 1) : bound(Math.round((v ?? 1) * 127), 1, 127)
         if (drums) drumPeak = Math.max(drumPeak, velocity)

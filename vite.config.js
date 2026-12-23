@@ -6,7 +6,7 @@ export default {
     rollupOptions: {
       output: {
         manualChunks: {
-          library: ['./src/collection.json', './src/meta.json', './src/samples.json'],
+          library: ['./src/collection.json', './src/meta.json', './src/samples.json', './src/harmonyData.json'],
           react: ['react', 'react-dom/client'],
         },
       },

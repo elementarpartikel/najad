@@ -1,7 +1,8 @@
-import { useState, type PointerEvent } from 'react'
+import { useRef, useState, type PointerEvent } from 'react'
 import { Power, Trash2 } from 'lucide-react'
-import { type Target, type Track, type Point, bound } from './music'
+import { type Target, type Track, type Point, bound, trackKind } from './music'
 import { Btn, tint } from './components'
+import { filterHz, filterPosition } from './filterScale'
 import { useDragReset } from './drag'
 
 export function Automation({
@@ -24,13 +25,18 @@ export function Automation({
   const [chosen, choose] = useState<Target>('Volym'),
     [draft, draw] = useState<Point[]>()
   const [selected, select] = useState(-1)
+  const laneRef = useRef<HTMLDivElement>(null)
   const watchDrag = useDragReset(project, blocked)
   const options: Target[] = ['Volym', 'Panorering', ...(track.effects ?? []).map((e) => e.type)]
+  if (track.instrument || track.automation?.Filterfrekvens) options.push('Filterfrekvens')
   const target = options.includes(chosen) ? chosen : 'Volym'
   const curve = track.automation?.[target],
     points = draft ?? curve?.points ?? []
-  const baseline =
-    target === 'Volym'
+  const frequency = target === 'Filterfrekvens'
+  const display = (v: number) => (frequency ? Math.round(filterHz(v)) + ' Hz' : Math.round(v * 100) + ' %')
+  const baseline = frequency
+    ? filterPosition(track.instrument?.cutoff ?? 800)
+    : target === 'Volym'
       ? 1
       : target === 'Panorering'
         ? (track.pan + 1) / 2
@@ -46,8 +52,13 @@ export function Automation({
     set({ automation })
   }
   function remove(i: number) {
+    if (blocked) return
+    // Buttons use index keys. The next point keeps the same focused element.
+    const focused = laneRef.current?.querySelector<HTMLButtonElement>('button:focus')
+    const index = focused ? Number(focused.dataset.point) : -1
+    if (index === points.length - 1) laneRef.current?.focus({ preventScroll: true })
     commit(points.filter((_, index) => index !== i))
-    select(-1)
+    select(index < points.length - 1 ? index : -1)
   }
   function drag(e: PointerEvent<HTMLDivElement>) {
     if (blocked || e.button !== 0) return
@@ -61,12 +72,15 @@ export function Automation({
     let next = points
     function move(ev: { clientX: number; clientY: number }) {
       const raw = (ev.clientX - rect.left) / px
-      const x = bound(grid ? Math.round(raw / grid) * grid : raw, 0, Math.min(width / px, 100000))
+      const snap = (time: number) => (grid ? Math.round(time / grid) * grid : time)
+      const target = bound(snap(raw), 0, Math.min(width / px, 100000))
+      // The end of one section and the start of the next can be less than
+      // a pixel apart. A level edit must preserve both exact timestamps.
+      const x =
+        idx >= 0 && (ev.clientX === e.clientX || snap(points[idx][0]) === target) ? points[idx][0] : target
       const v = bound(1 - (ev.clientY - rect.top - 8) / 80, 0, 1)
       const point: Point = [x, v]
-      next = [...points.filter(([a], i) => i !== idx && Math.abs(a - x) > 0.0001), point].sort(
-        (a, b) => a[0] - b[0],
-      )
+      next = [...points.filter(([a], i) => i !== idx && a !== x), point].sort((a, b) => a[0] - b[0])
       select(next.indexOf(point))
       draw(next)
     }
@@ -83,7 +97,7 @@ export function Automation({
     }
   }
   return (
-    <div className={'row autoRow ' + (curve?.disabled ? 'off' : '')} style={tint(track.kind)}>
+    <div className={'row autoRow ' + (curve?.disabled ? 'off' : '')} style={tint(trackKind(track))}>
       <div className="rail">
         <select
           aria-label={'Automatisera ' + track.name}
@@ -96,7 +110,13 @@ export function Automation({
           {options.map((o) => (
             <option key={o} value={o}>
               {o}
-              {o === 'Volym' || o === 'Panorering' ? '' : ' · mängd'}
+              {o === 'Filterfrekvens'
+                ? track.instrument
+                  ? ' · N-5'
+                  : ' · vilande'
+                : o === 'Volym' || o === 'Panorering'
+                  ? ''
+                  : ' · mängd'}
               {track.automation?.[o] ? ' •' : ''}
             </option>
           ))}
@@ -112,17 +132,26 @@ export function Automation({
           </Btn>
           <small>
             {points[selected]
-              ? Math.round(points[selected][1] * 100) + ' % · ' + points[selected][0].toFixed(2)
+              ? display(points[selected][1]) + ' · ' + points[selected][0].toFixed(2)
               : points.length
                 ? points.length + ' punkter'
                 : 'Klicka i banan'}
           </small>
-          <Btn label="Rensa kurva" disabled={blocked || !points.length} onClick={() => commit([])}>
+          <Btn
+            label="Rensa kurva"
+            disabled={blocked || !points.length}
+            onClick={() => {
+              laneRef.current?.focus({ preventScroll: true })
+              select(-1)
+              commit([])
+            }}
+          >
             <Trash2 />
           </Btn>
         </div>
       </div>
       <div
+        ref={laneRef}
         className="automationLane"
         role="group"
         tabIndex={blocked ? -1 : 0}
@@ -161,7 +190,8 @@ export function Automation({
             onFocus={() => select(i)}
             className={selected === i ? 'picked' : ''}
             aria-label={target + ' punkt ' + (i + 1)}
-            title={'Slag ' + x.toFixed(2) + ' · ' + Math.round(v * 100) + ' %'}
+            aria-description={'Slag ' + x.toFixed(2) + ' · ' + display(v)}
+            title={'Slag ' + x.toFixed(2) + ' · ' + display(v)}
             style={{ left: x * px, top: y(v) }}
             onContextMenu={(e) => {
               e.preventDefault()
@@ -180,8 +210,9 @@ export function Automation({
               const val = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0
               const min = i ? points[i - 1][0] + 0.001 : 0
               const max = i + 1 < points.length ? points[i + 1][0] - 0.001 : Math.min(width / px, 100000)
-              const at = !delta || min > max ? x : bound(x + delta * (grid || 0.25), min, max)
-              commit(points.map((p, j) => (j === i ? [at, bound(v + val * 0.025, 0, 1)] : p)))
+              const at = bound(x + delta * (grid || 0.25), Math.min(min, x), Math.max(max, x))
+              const level = bound(v + val * 0.025, 0, 1)
+              if (at !== x || level !== v) commit(points.map((p, j) => (j === i ? [at, level] : p)))
             }}
           />
         ))}

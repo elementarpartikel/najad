@@ -38,6 +38,7 @@ import {
 import { arrangements } from './bank'
 import { library, colors, names, type Song, type Sound, type Clip, noteName, transpose, pads } from './music'
 import { preview, quiet, press } from './audio'
+import { auditionMs } from './synth'
 import { requestWaveform } from './waveforms'
 import { compatibleLoop, firstLoopSetsKey, librarySound, loopLabel, projectKey } from './loopKey'
 import './libraryKey.css'
@@ -782,6 +783,10 @@ export function Library({
   )
 }
 export function Keyboard({
+  sessionId,
+  audition,
+  power,
+  input,
   midiKeys = [],
   sound,
   p,
@@ -793,6 +798,10 @@ export function Keyboard({
   sound: Sound
   p: Song
   base: number
+  power: number
+  sessionId: number
+  audition?: number
+  input: import('./audio').KeyInput
   midiKeys?: number[]
   enter: (n: number, stamp?: number) => void
   leave: (n: number, stamp?: number) => void
@@ -802,7 +811,10 @@ export function Keyboard({
   const bindings = drum ? 'ASDFG' : 'AWSEDFTGYHUJKOLP'
   // A physical key, one or more fingers and an accessible button activation
   // may hold the same note. Only the last release ends it.
-  type Owner = 'key' | number | symbol
+  type Owner = string | number | symbol
+  // Play the character shown on the user's layout, but release the physical
+  // key even when AltGr or a layout change produces another character.
+  const pitches = useRef(new Map<string, number>())
   const held = useRef(new Map<number, { release: () => void; owners: Set<Owner> }>())
   const [down, mark] = useState<number[]>([])
   function start(n: number, owner: Owner, stamp?: number) {
@@ -811,13 +823,13 @@ export function Keyboard({
       if (drum && !voice.owners.has(owner)) {
         leave(n, stamp)
         voice.release()
-        voice.release = press(sound, p, n, fail)
+        voice.release = press(sound, p, n, fail, power, input)
         enter(n, stamp)
       }
       voice.owners.add(owner)
       return
     }
-    held.current.set(n, { release: press(sound, p, n, fail), owners: new Set([owner]) })
+    held.current.set(n, { release: press(sound, p, n, fail, power, input), owners: new Set([owner]) })
     mark([...held.current.keys()])
     enter(n, stamp)
   }
@@ -831,16 +843,22 @@ export function Keyboard({
     mark([...held.current.keys()])
   }
   function release(stamp?: number) {
+    pitches.current.clear()
     for (const n of held.current.keys()) stop(n, undefined, stamp)
   }
   const pitch = (i: number) => (drum ? 4 - i : base + i)
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.key.length !== 1) return
-    const i = bindings.indexOf(e.key.toUpperCase())
-    if (i >= 0 && e.type === 'keyup') {
-      stop(pitch(i), 'key', e.timeStamp)
+    const key = e.code && e.code !== 'Unidentified' ? e.code : 'char:' + e.key.toUpperCase()
+    if (e.type === 'keyup') {
+      const n = pitches.current.get(key)
+      if (n !== undefined) {
+        pitches.current.delete(key)
+        stop(n, key, e.timeStamp)
+      }
       return
     }
+    if (e.key.length !== 1) return
+    const i = bindings.indexOf(e.key.toUpperCase())
     if (
       i < 0 ||
       e.ctrlKey ||
@@ -851,22 +869,31 @@ export function Keyboard({
     )
       return
     e.preventDefault()
-    if (!e.repeat) start(pitch(i), 'key', e.timeStamp)
+    if (!e.repeat && !pitches.current.has(key)) {
+      const n = pitch(i)
+      pitches.current.set(key, n)
+      start(n, key, e.timeStamp)
+    }
   })
   const blur = useEffectEvent(release)
   useEffect(() => {
     const key = (e: KeyboardEvent) => handleKey(e)
     const releaseAll = (e: FocusEvent) => blur(e.timeStamp)
+    const hidden = () => {
+      if (document.hidden) blur()
+    }
+    document.addEventListener('visibilitychange', hidden)
     window.addEventListener('keydown', key)
     window.addEventListener('keyup', key)
     window.addEventListener('blur', releaseAll)
     return () => {
+      document.removeEventListener('visibilitychange', hidden)
       window.removeEventListener('keydown', key)
       window.removeEventListener('keyup', key)
       window.removeEventListener('blur', releaseAll)
     }
   }, [])
-  useEffect(() => () => release(), [base, sound.voice])
+  useEffect(() => () => release(), [base, sound.voice, sessionId])
   let white = 0
   return (
     <div className={drum ? 'padBoard' : 'keyboard'}>
@@ -893,7 +920,7 @@ export function Keyboard({
               if (e.detail === 0) {
                 const owner = Symbol()
                 start(n, owner, e.timeStamp)
-                window.setTimeout(() => stop(n, owner), 220)
+                window.setTimeout(() => stop(n, owner), audition ?? auditionMs(sound.synth, 220))
               }
             }}
           >

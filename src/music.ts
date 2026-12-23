@@ -22,13 +22,20 @@ export type Effect = {
   b?: number
 }
 export type Note = [number, number, number, number?] // step, MIDI pitch or drum row, duration in sixteenths
-export type Sample = { file: string; name: string; root: number; loop: boolean }
-export const targets = ['Volym', 'Panorering', ...effects] as const
+export type Sample = {
+  file: string
+  name: string
+  root: number
+  loop: boolean
+}
+// Filterfrekvens uses the same beat axis, with 0..1 spanning 40..16000 Hz logarithmically.
+export const targets = ['Volym', 'Panorering', ...effects, 'Filterfrekvens'] as const
 export type Target = (typeof targets)[number]
 export type Point = [number, number]
 export type Curve = { points: Point[]; disabled?: boolean }
 export type Curves = Partial<Record<Target, Curve>>
 export type Sound = {
+  synth?: import('./synth').SynthPatch
   sampler?: Sample
   name: string
   kind: number
@@ -53,8 +60,28 @@ export type Sound = {
   loopPitch?: 'auto' | number
   bpm?: number
 }
-export type Clip = { id: string; sound: Sound; start: number; offset: number; len: number }
+export type ClipMix = {
+  db: number
+  fadeIn: number
+  fadeOut: number
+  left?: number
+  right?: number
+}
+export type Clip = {
+  id: string
+  sound: Sound
+  start: number
+  offset: number
+  len: number
+  mix?: ClipMix
+  comp?: string
+  takeLead?: number
+}
+export type BusLevels = { room: number; echo: number }
 export type Track = {
+  instrument?: import('./n5').N5Patch
+  instrumentLevel?: number
+  sends?: BusLevels
   amp?: import('./amp').Amp
   id: string
   name: string
@@ -67,6 +94,9 @@ export type Track = {
   effects?: Effect[]
   clips: Clip[]
 }
+export const trackKind = (t: Track) => (t.instrument ? 3 : t.kind)
+export const usesTrackInstrument = (s: Sound) => s.kind !== 0 && !s.sampler && !!s.notes && !!s.beats
+
 export type Group = {
   id: string
   name: string
@@ -85,6 +115,7 @@ export type Section = {
 }
 export type Mastering = { profile: number; amount: number; normalize: boolean }
 export type Song = {
+  returns?: BusLevels
   sections?: Section[]
   notebook?: { lyrics: string; chords: string; notes: string }
   mastering?: Mastering
@@ -211,9 +242,13 @@ const generated = [
   'Soft Keys|Late Night|Piano Rain|Glass Keys',
   'Aurora|Skyline|Daydream|Afterglow',
 ].flatMap((set, kind) =>
-  set
-    .split('|')
-    .map((name, v): Sound => ({ name, kind, category: names[kind], beats: 8, notes: pattern(kind, v) })),
+  set.split('|').map((name, v): Sound => ({
+    name,
+    kind,
+    category: names[kind],
+    beats: 8,
+    notes: pattern(kind, v),
+  })),
 )
 const recorded = samples.map(([file, type]): Sound => {
   const tempo = Number(file.match(/(\d+) BPM/)?.[1])
@@ -349,30 +384,102 @@ export const clock = (sec: number) =>
     .map((n) => String(n).padStart(2, '0'))
     .join(':')
 export const bound = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+export function timedClips(items: Clip[], ratio: number) {
+  // An overlapping copy must not replace the anchor of a preceding cut.
+  // Only inspect clips ending at this beat, allowing for rounding across bins.
+  const epsilon = 1e-7
+  type Anchor = { clip: Clip; chain: Clip[]; source: Clip }
+  type Ends = Map<number, Anchor[]>
+  const original: Ends = new Map(),
+    shifted: Ends = new Map()
+  function remember(index: Ends, clip: Clip, chain: Clip[], source = clip) {
+    const key = Math.round((clip.start + clip.len) / epsilon)
+    const group = index.get(key) ?? []
+    group.push({ clip, chain, source })
+    index.set(key, group)
+  }
+  function adjacent(a: Clip, b: Clip) {
+    return (
+      a.sound.file === b.sound.file &&
+      Math.abs(a.start + a.len - b.start) < epsilon &&
+      Math.abs(a.offset + a.len - b.offset) < epsilon
+    )
+  }
+  function contiguous(index: Ends, c: Clip, shiftedCut?: Anchor) {
+    const key = Math.round(c.start / epsilon)
+    for (let i = key - 1; i <= key + 1; i++) {
+      const candidates = index.get(i)
+      if (!candidates) continue
+      for (let j = candidates.length - 1; j >= 0; j--) {
+        const anchor = candidates[j]
+        if (!adjacent(anchor.clip, c)) continue
+        if (shiftedCut && (anchor.chain === shiftedCut.chain || adjacent(anchor.source, shiftedCut.source)))
+          continue
+        return anchor
+      }
+    }
+  }
+  // A sequence assembled from different takes has a common timeline in
+  // seconds. A gap starts a new phrase anchored to its own grid position.
+  const phrases = new Map<string, { first: number; end: number; group: string }>()
+  const clips = new Map<string, Clip>()
+  for (const c of [...items].sort((a, b) => a.start - b.start)) {
+    if (c.sound.beats || !c.sound.file) continue
+    let chain: Clip[] | undefined,
+      start: number,
+      comp = c.comp
+    if (c.comp) {
+      let phrase = phrases.get(c.comp)
+      if (!phrase || c.start > phrase.end + epsilon) {
+        // A faster tempo may close the gap. Keep the two phrases independent
+        // on subsequent tempo changes, including after saving and reopening.
+        phrase = { first: c.start, end: c.start + c.len, group: phrase ? uid() : c.comp }
+        phrases.set(c.comp, phrase)
+      }
+      phrase.end = Math.max(phrase.end, c.start + c.len)
+      start = phrase.first + (c.start - phrase.first) * ratio
+      comp = phrase.group
+    } else {
+      const anchor = contiguous(original, c)
+      const previous = anchor && clips.get(anchor.clip.id)
+      start = previous ? previous.start + previous.len : c.start
+      chain = anchor?.chain ?? []
+      remember(original, c, chain)
+    }
+    const next = {
+      ...c,
+      ...(comp && { comp }),
+      start,
+      len: c.len * ratio,
+      offset: c.offset * ratio,
+    }
+    clips.set(c.id, next)
+    if (chain) {
+      chain.push(next)
+      remember(shifted, next, chain, c)
+    }
+  }
+  // Two independent cuts can land exactly end to end in BOTH the timeline
+  // and the file. Mark the chain gaining a new neighbour (even at an
+  // internal cut) so a future tempo change can recover its grid position.
+  // Other old projects stay at v1.
+  for (const group of shifted.values()) {
+    for (const cut of group) {
+      if (cut.clip.comp || !contiguous(shifted, cut.clip, cut)) continue
+      const id = uid()
+      for (const part of cut.chain) part.comp = id
+    }
+  }
+  return items.map((c) => clips.get(c.id) ?? c)
+}
+
 export function tempo(p: Song, bpm: number): Song {
   const ratio = bpm / p.bpm
   return {
     ...p,
     bpm,
     tracks: p.tracks.map((t) => {
-      // Preserve contiguous cuts of a single recording. Other clips stay on the grid.
-      const anchors = new Map<string, { end: number; offset: number; start: number }>()
-      const clips = new Map<string, Clip>()
-      for (const c of [...t.clips].sort((a, b) => a.start - b.start)) {
-        if (c.sound.beats || !c.sound.file) continue
-        const prev = anchors.get(c.sound.file)
-        const start =
-          prev && Math.abs(prev.end - c.start) < 1e-7 && Math.abs(prev.offset - c.offset) < 1e-7
-            ? prev.start
-            : c.start
-        clips.set(c.id, { ...c, start, len: c.len * ratio, offset: c.offset * ratio })
-        anchors.set(c.sound.file, {
-          end: c.start + c.len,
-          offset: c.offset + c.len,
-          start: start + c.len * ratio,
-        })
-      }
-      return { ...t, clips: t.clips.map((c) => clips.get(c.id) ?? c) }
+      return { ...t, clips: timedClips(t.clips, ratio) }
     }),
   }
 }

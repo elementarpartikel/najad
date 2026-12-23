@@ -1,4 +1,4 @@
-# Najad Studio 0.18.3
+# Najad Studio 0.24.2
 
 Spela in, redigera och mixa musik i Chrome. Najad fungerar offline efter installationen, utan konto. Dina låtar sparas lokalt i webbläsarprofilen.
 
@@ -7,6 +7,86 @@ Spela in, redigera och mixa musik i Chrome. Najad fungerar offline efter install
 Öppna ljudbiblioteket, spela ett instrument eller spela in på den tomma tidslinjen. **Enkelt läge** ger färre verktyg i samma låt. Tryck på samma knapp igen för att visa hela studion.
 
 Välj **Mallar** till vänster eller **Arkiv → Musikmallar** för att börja med en av sex låtar. Du kan ändra alla spår. Välj **Arkiv → Öppna exempellåt** för att lyssna på *Midnattsljus*.
+
+## Spela Najad N-5
+
+1. Välj **Spela instrument → N-5**. Håll A, D och G samtidigt i **Varm stråkklang** och dra ratten **Frekvens** uppåt. Du kan också spela med flera fingrar på skärmen eller ansluta ett MIDI-klaviatur med hållpedal via **MIDI**.
+2. Välj **Kort pluck** eller **Bas** för att prova andra ljud. Ställ in oscillatorerna, subbasen och bruset. Volymkurvan formar tonens styrka och filterkurvan styr hur ljus den är under tiden den klingar.
+3. **Skapa N-5-spår** sparar klangen och instrumentvolymen även när du bara har provspelat. Klicka på spårets instrumentikon för att öppna det igen. Finns det musik i låten kan du öva med **Spela med låten** utan att skriva in noter.
+4. Välj **N-5 · Visa noter** och ställ in **4 takter**. Öppna panelen igen, tryck på **Spela in** och spela efter inräkningen. Lägg till klippet i låten. Du kan ändra noterna i pianorullen med F2.
+5. N-5 har fem röster per spår. Klipp och livespel delar röster och effekter. Prova **Fx → Chorus** och **Mixer → Delade effekter → Rum**. Med **Spårmeny → Duplicera spår** kan du göra en andra klang av samma noter.
+
+### Spela in ett filtersvep
+
+1. Öppna ett N-5-klipp med **F2**. Välj **Pålägg** om du vill spela med de befintliga tonerna. Välj **Spela in filter** och tryck sedan på **Spela in**.
+2. Efter inräkningen drar du **Ljushet** i Enkelt eller **Frekvens** i Studie eller Avancerat. Du kan spela nya toner samtidigt eller låta klippet spela som det är. När funktionen är på styr du filtret för hand under tagningen.
+3. Välj **Avsluta tagning** för att behålla det du spelade. Från första filterrörelsen fram till stopp ersätts den delen av kurvan och hela kurvan aktiveras. Om du aldrig rör filtret bevaras den gamla kurvan. **Avbryt tagning** kastar de nya tonerna och filterrörelserna. **Ångra N-5** återställer en avslutad tagning i ett steg.
+4. Spara. Öppna **Automatisering** på spåret och välj **Filterfrekvens**. Dra punkter, eller tryck **Enter** i banan för att lägga till en punkt och flytta den med piltangenterna. **Delete** tar bort en punkt. Stäng av kurvan med **Aktivera kurva** för att höra grundklangen igen.
+
+Kurvan följer spårets tidslinje. När du flyttar en låtdel i **Form**, markera **Flytta och duplicera även klipp och automation** så att filterrörelsen följer med. LFO och filterenvelopp fortsätter att påverka klangen. Kurvan följer med i projektfilen och hörs i WAV. Öppna projekt med en sådan kurva i **0.24.1** eller senare, även när kurvan är avstängd.
+
+### Tre sätt att spela samma klang
+
+Håll ett ackord och växla mellan **Enkelt**, **Studie** och **Avancerat**. Du kan fortsätta spela medan du byter vy. Panelen öppnas i Avancerat.
+
+| Vy | Prova så här |
+| --- | --- |
+| Enkelt | Välj **Norrsken**. Dra upp **Ljushet** för att flytta filtrets frekvens. **Mjukhet** styr anslagstiden, **Längd** utsläppet, **Fyllighet** suboscillatorn, **Rörelse** LFO-djupet och **Rymd** rumsklangen. |
+| Studie | Byt vågform på A eller B. Följ blandningen, filtrets grundkurva och de två kurvorna för anslag, avklingning, hållnivå och utsläpp. **Pausa grafiken** fryser bilderna medan du fortsätter spela. **Fortsätt grafiken** visar de nya lägena. |
+| Avancerat | Dra **Filterform** från lågpass vid 0 % genom bandspärr vid 50 % till högpass vid 100 %. **Bandpass** kopplar in ett separat filterläge. Stäng av det för att få tillbaka den tidigare formen. **Drift och effekter ↓** leder till långsamma variationer i stämningen, chorus och rum. Sätt Drift till noll för stadig stämning. |
+
+Välj bland två klanger vardera för bas, pad, lead, pluck, brass och klaviatur. Tryck på ett värde eller använd **Backspace** eller **Delete** på reglaget för att återställa det. **Återställ klang** går tillbaka till klangen som du öppnade i redigeraren eller senast hämtade eller valde. Även det valet följer med när du ångrar och gör om. Du kan växla mellan noter och panel utan att ändra återställningsvärdena.
+
+**Mina N-5-klanger** sparar upp till 48 egna klanger i den här webbläsarprofilen. Skriv ett namn och tryck **Spara ny klang**. Välj en sparad klang och tryck **Hämta klang** för att spela den. Spåret har en egen kopia som följer med projektfilen även om du tar bort favoriten.
+
+### Röster och inspelning
+
+När sex toner konkurrerar om fem röster väljer N-5 i första hand den svagaste tonen som håller på att klinga ut. Om alla fem hålls nere ersätts den äldsta. Vid hopp mitt i ett ackord slår N-5 an de kvarvarande tonerna på nytt i deras ursprungliga tidsordning. Vid klippslut och loopgränser släpps tonerna. Ratten **Utsläpp** i volymkurvan avgör hur länge ljudet klingar kvar. WAV med efterklang tar med utsläppet, med högst tio sekunder extra för hela mixen.
+
+Håll **Skift** för att finjustera under ett rattdrag. Du kan släppa en tangent med ett annat finger och ändå ångra hela rattdraget i ett steg. Med **Enter** eller **Mellanslag** på en skärmtangent hinner även långsamma klanger höras.
+
+**Volym** påverkar det du spelar och klippet du lyssnar på i pianorullen. **Spara spårklang** lagrar volymen som förval för nya klipp. När du öppnar ett befintligt klipp med F2 ändrar du bara det klippets volym. Använd **Mixer** om du vill ändra nivån på hela spåret.
+
+Rattarnas slutlägen gäller melodiklipp på spåret. Noteditor och Ackordassistent använder också spårets N-5-klang. Samplerklipp behåller sitt eget ljud. Inspelningen sparar noterna och anslagsstyrkan. Välj även **Spela in filter** för att spara ett filtersvep. **Använd klippklanger** återställer de enskilda klippens ljud, även Najad Synth 1. Du kan också koppla bort N-5 på ett tomt spår och välja **Spara spårklang**. Om du ersätter ett klipp via **Variationer** spelar N-5 även de nya tonerna. Det instrument du väljer i Variationer sparas i klippet och hörs när du kopplar bort N-5. Spara en projektfil eller duplicera spåret först om du vill behålla båda varianterna.
+
+Projektfilen bevarar instrumentet, WAV återger ljudet och MIDI-filen innehåller noterna. N-5 får programnummer 80 (Synth Lead, räknat från noll). Själva syntklangen följer bara med i projektfilen. Använd 0.24.0 eller senare för projekt med utökade N-5-klanger. Tidigare klanger kan fortfarande öppnas i 0.23.0–0.23.2. Använd en separat profil om du vill prova en äldre version. En äldre app på samma adress kan spela de lokala klippen med deras tidigare klanger.
+
+## Klipp, toningar och tagningar
+
+1. Markera en inspelning eller ett importerat ljud. Öppna **Redigera → Nivå och toningar**. Ange nivån i dB och tiderna i millisekunder. Lyssna före ändringen. På tillräckligt breda markerade ljudklipp kan du också dra i de två toningshandtagen. Zooma in om de inte syns.
+2. Tryck **F2** och markera genom att dra i vågformen eller ange start och slut i sekunder. **Trimma på tidslinjen** behåller det markerade avsnittet på sin plats. **Dela vid markeringen** behåller även delarna på båda sidor. Dra ut klippkanterna för att åter visa borttrimmat ljud. Snitten och toningarna ändrar aldrig källfilen.
+3. För annan bearbetning, till exempel baklängesljud, kan du välja **Spara på nytt spår** för att behålla det gamla klippet bredvid resultatet. **Använd på klipp** ersätter det gamla klippet med en ny ljudfil. Ångra eller spara en version före ersättning om du vill kunna återgå.
+4. Öppna **Sång → Tagningar** eller **Redigera → Tagningar**. Välj en inspelning som A och tryck på **Spela in ny tagning**. Utan befintlig tagning börjar du vid markören. Medan du väntar på mikrofonen eller ljudet kan du avbryta med **Stoppa** eller **Esc**. Om Chrome fortfarande frågar om tillstånd kommer ett sent svar inte att starta inspelningen. När inspelningen har börjat sparar **Stoppa** det du spelat in. Under inspelningen tystas de valda källspåren och andra tagningar vid samma start tillfälligt. Använd hörlurar.
+5. Välj A och B. Markera en fras och jämför den i båda tagningarna. Tiderna räknas från början av varje klipp. Välj **Lägg till A**, sedan **Fortsätt därifrån** och **Lägg till B**. **Övertoning** lägger delarna omlott och förkortar därför utkastet. Välj Av om du behöver bevara takten exakt.
+6. Välj **Lyssna på utkast**. **Lägg till som nytt spår** ger redigerbara klipp. Om du väljer att tysta källspåren tystas alla klipp på respektive spår. Du kan slå på dem igen i mixern. Spara utkastet som ett spår innan du stänger panelen.
+7. I **Sångstudio** kan du markera ett avsnitt i vågformen, bearbeta rösten och jämföra **Före** och **Efter**. Spara på ett separat sångspår om du vill ha kvar originalet. Med **Eget körspår** är det tyst på körspåret utanför markeringen.
+
+**Vid delning följer hela inspelningar med i projektfilen**, även delar som trimmats bort och tystade spår. Exportera WAV om du bara vill dela det som hörs. Projekt med klippnivåer, toningar, inspelningsförskjutning eller sammanfogade tagningar behöver 0.21.0 eller senare. Det gäller även om två separata snitt hamnar precis intill varandra vid ett tempobyte och behöver behålla sina egna startpunkter. Projektfiler med sparade nivåer för delade effekter behöver 0.22.0 eller senare. En äldre app i samma webbläsarprofil på samma adress kan spela lokalt sparade låtar utan de delade effekterna. Använd en separat profil om du behöver köra en äldre version.
+
+## Om en äldre version har ändrat låten
+
+Använd samma eller en senare version av Najad när du fortsätter på en dator som har egna syntklanger. En äldre installation på samma adress kan spela ett lokalt syntklipp med fel klang och förlora klanginställningarna om du redigerar det. Detta gäller även om den äldre versionen varnar när du öppnar en projektfil.
+
+Från 0.20.2 öppnas ett sådant lokalt klipp med en klassisk ersättningsklang och ett besked. Noterna finns kvar. Kontrollera **Versionshistorik** eller en sparad projektfil från före ändringen om du vill få tillbaka originalklangen. Öppning i sig skriver inte om den lokala låten. En projektfil som saknar syntens inställningar avvisas fortfarande.
+
+## Gör en egen klang
+
+1. Välj **Spela instrument** eller öppna ett befintligt notklipp med F2. Prova gärna basen från **Fyra popackord** enligt avsnittet nedan. För trummor och egna samplingar används Beatmaker respektive Sampler.
+2. Öppna **Syntstudio**. Att öppna panelen eller trycka på **Prova ton** lämnar klippet orört. Välj en av de 18 förinställningarna för att använda synten. Spela på tangenterna eller välj **Lyssna** om klippet redan har toner.
+3. Dra **Filter** åt vänster för en mörkare klang. Höj **Anslag** för en mjukare start och **Utsläpp** för en längre avslutning. Tonen kan bara klinga ut så länge det finns plats kvar i både mönstret och klippet. Under **Fördjupning** finns bland annat svävning, resonans, hållnivå, vibrato och FM. LFO-hastigheten hörs när vibrato är över noll. FM-förhållandet påverkar klangen när FM-djupet är över noll. En tangent du redan håller kvar behåller sin klang tills du släpper den.
+4. Välj **Mina klanger**, skriv ett namn och välj **Spara favorit**. Du kan spara 48 favoriter i den här webbläsarprofilen. Välj en favorit och tryck på **Använd favorit** för att lägga den i klippet. Du kan byta namn på favoriten eller ta bort den utan att ändra dina låtar eller versioner.
+5. Välj **Spara ändringar** eller **Lägg till i låten** och sedan **Exportera → Najad-projekt**. Klippet innehåller hela klangen. Den som öppnar filen behöver Najad Studio 0.20.0 eller senare och kan spela den utan nät efter installation. För att dela den färdiga mixen med någon som har en äldre version kan du exportera WAV. MIDI innehåller tonerna men saknar Najads syntinställningar.
+
+## Från vers till refräng
+
+1. Börja med **Mallar → Fyra popackord** eller skapa kompet till Rain Neon enligt beskrivningen nedan. Markera ackordklippet och öppna **Ackord → Variationer**. Välj ett avsnitt och ett källspår. Om klipp på spåret överlappar kan du välja ett av klippen.
+2. Välj **Bas**. Jämför **Original** och **Med förslag**. Tryck igen för att stoppa. Lås de två första takterna och välj **Prova igen** för en annan fortsättning. Fyra varianter finns för varje stämma. Låsen gäller det aktuella förslaget. Stäng rutan för att avbryta.
+3. Välj **Lägg till basspår**. Noterna går att redigera och hela tillägget kan ångras i ett steg. Prova även **Komp** och **Melodi**. Längre förslag delas upp i klipp vid taktgränser. Streck markerar paus. Ett frågetecken efter ett ackord betyder att tolkningen är osäker. Ett ensamt frågetecken ger inga nya toner.
+4. I fullständigt läge, markera fyra takter med ett klipp eller ett loopområde och välj **Form → Skapa låtdel från intervall**. Kontrollera taktnumren och skapa en vers. Duplicera med musik och döp kopian till Refräng. Markera refrängens ackordklipp, välj **Ackord → Variationer → Komp** och prova en annan rytm. För ett helt notmönster med tydliga ackord kan du välja **Ersätt bara markerat klipp**. Vid delade eller upprepade mönster får förslaget alltid ett eget spår.
+5. Öppna en melodi i pianorullen och välj **Tonstöd**. Välj ackordspår och skala. Du kan fortfarande lägga in vilka toner du vill. Vid upprepningar visas stödet för första varvet. Tonstöd och Variationer fungerar också i Enkelt läge.
+6. I **Text**, välj låtdel och **Hämta ackord**. Kontrollera förhandsvisningen och välj om du vill infoga, lägga till sist eller ersätta ackordfältet. Texten är en fristående kopia som du kan ändra själv.
+
+I ett delat notklipp går **Kopiera till nästa takt** att använda när båda takterna och de berörda tonerna ryms i klippet. Det skyddar toner som kan höras igen om du förlänger klippet. I **Variationer** kan du bläddra med Föregående och Nästa. Låsta takter behåller sina toner när du byter sida och väljer **Prova igen**.
 
 ## Hitta ackord i en egen inspelning
 
@@ -101,7 +181,7 @@ Den lokala adressen fungerar bara på datorn som kör servern. Använd samma adr
 
 ## Installera på Chromebook
 
-Kontrollera att **Arkiv → Installera appen** visar **0.18.3** och att det står **Redo offline** innan du stänger av wifi. Om du redan använder Najad, spara först en projektfil och följ anvisningarna för uppdatering nedan.
+Kontrollera att **Arkiv → Installera appen** visar **0.24.2** och att det står **Redo offline** innan du stänger av wifi. Om du redan använder Najad, spara först en projektfil och följ anvisningarna för uppdatering nedan.
 
 1. Öppna [Najad Studio](https://najad-studio.netlify.app/) i Chrome med nätverket på. Vid egen drift kan du i stället lägga innehållet i `dist` på en statisk HTTPS-webbserver som enheten når. Använd en stabil adress som slutar med snedstreck och behåll mappstrukturen.
 2. Kontrollera att servern levererar `sw.js` som JavaScript och `manifest.webmanifest` som `application/manifest+json`. Låt webbläsaren kontrollera om `sw.js` och `index.html` har ändrats. En inloggningssida eller omdirigering som ersätter en ljudfil eller ett skript kan förstöra offlinefunktionen. Zip-filen och dubbelklick på index.html kan inte installera en PWA.
@@ -112,7 +192,7 @@ Vid fel väljer du **Kontrollera offline → Försök igen** när du har nät. N
 
 ### Uppdatera från tidigare versioner
 
-Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.18.3** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
+Spara en projektfil. Använd samma adress och webbläsarprofil som tidigare. Lägg ut hela den nya versionen på servern och öppna appen med nätverk. Gamla versionen kan fortfarande visas medan uppdateringen hämtas. Stäng alla Najad-fönster och flikar efter nedladdningen och öppna igen. Kontrollera att installationsrutan visar **0.24.2** och att det står **Redo offline** innan nätverket kopplas bort. Rensa inte webbplatsdata, eftersom det också tar bort autosparningen.
 
 ### Prova utan wifi
 
@@ -197,7 +277,7 @@ Dubbelklicka på ett ljudklipp. Välj att behålla, tysta eller klippa bort mark
 
 ### Mastering
 
-Klicka på **Master** vid huvudvolymen eller välj **Exportera → Välj mastering**. Välj Balanserad, Pop, Varm, Dans eller Tal. Provlyssna på upp till åtta takter från markören. Växla mellan Före och Efter medan musiken spelar och justera styrkan. **Använd mastering** sparar profilen i låten. Stäng av mastering i samma fönster för att återgå till originalmixen.
+Öppna mastering på masterkanalen i mixern, klicka på **Master** vid huvudvolymen eller välj **Exportera → Välj mastering**. Välj Balanserad, Pop, Varm, Dans eller Tal. Provlyssna på upp till åtta takter från markören. Växla mellan Före och Efter medan musiken spelar och justera styrkan. **Använd mastering** sparar profilen i låten. Stäng av mastering i samma fönster för att återgå till originalmixen.
 
 Profilerna använder EQ, kompressor och mjuk toppbegränsning på stereomixen. **Automatisk nivå vid WAV-export** justerar den färdiga filens högsta samplingsvärde mot −1 dBFS med högst 12 dB höjning. Detta är toppnormalisering. Det garanterar inte samma upplevda ljudstyrka mellan låtar. Uppspelningen i studion inkluderar profilen, medan den slutliga nivåjusteringen sker först vid export.
 
@@ -286,7 +366,13 @@ Välj **Lägg till spår → Trummaskin**. I Beatmaker kan du börja med ett fä
 
 Öppna **Mixer** i vänsterkanten och spela låten. Varje spår har nivåmätare, volymregel, panorering, M för tyst och S för solo. Dubbelklicka på panoreringen för att återställa den till mitten. Master styr hela mixen. Vid många spår kan du rulla i sidled eller använda pilarna i mixerns överkant.
 
-Välj **Fx** på en kanal och öppna **Inställningar** under effekten. Alla sex effekter har två egna reglage utöver mängden, exempelvis ekotid och återkoppling för delay, eller bas och diskant för EQ. **Flytta upp** ändrar ordningen i kedjan. Lyssna på spåreffekterna från huvudfönstret. Klaviatur och förlyssning i instrumentpanelen spelar själva instrumentet.
+Välj **Fx** på en kanal och öppna **Inställningar** under effekten. Alla sex effekter har två egna reglage utöver mängden, exempelvis ekotid och återkoppling för delay, eller bas och diskant för EQ. **Flytta upp** ändrar ordningen i kedjan. Klaviaturen, MIDI och **Lyssna** i instrumentpanelen följer spårets inställningar. Om du inte hör något, kontrollera M och S på spåren och i grupperna samt volymens automation vid klippstart.
+
+Välj **Delade effekter** i mixern. Prova att höja **Rum** på både sång och piano så att de låter som om de spelas i samma rum. Höj **Eko** på pianot för en rytmisk upprepning. Spårets volym och panorering påverkar också ljudet som går till effekterna. Ställ in den sammanlagda mängden rumsklang och eko på **Returer**. Redan utskickat ljud får klinga ut, även om du tystar eller tar bort spåret. Klicka på **Delade effekter** igen för att visa volymreglarna.
+
+Varje spår börjar på 0 % för båda effekterna och returerna på 50 %. Återställ alla till dessa värden om du vill ta bort de delade inställningarna ur projektfilen. Spårets egna Fx behålls.
+
+Du kan öppna spårmenyn och ta bort ett spår medan de andra spelar vidare. Om det längsta spåret försvinner under upprepning behåller loopen sin längd tills du stoppar. När du spelar igen följer den automatiska loopen den nya låtlängden. Ett loopområde som du själv har valt ligger kvar.
 
 ## Kom igång i studion
 
